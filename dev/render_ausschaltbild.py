@@ -1,11 +1,12 @@
-"""Ausschaltbild rendern und prüfen (ohne Display, ohne systemd).
+"""Ausschalt- und Neustartbild rendern und prüfen (ohne Display, ohne systemd).
 
   python dev/render_ausschaltbild.py                      # alle Testauflösungen nach dev/out/ausschaltbild/
   python dev/render_ausschaltbild.py --time "2026-11-15 9:05"
   python dev/render_ausschaltbild.py --saturation 0.8     # Mischpalette des Treibers
-  python dev/render_ausschaltbild.py --docs               # zusätzlich docs/ausschaltbild_*.png (gelber Streifen „Beispieldaten“)
+  python dev/render_ausschaltbild.py --docs               # zusätzlich docs/ausschaltbild_*.png und neustartbild_*.png
+                                                          # (gelber Streifen „Beispieldaten“)
 
-Je Auflösung entstehen:
+Je Auflösung entstehen (Ausschaltbild aus_…, Neustartbild neu_…):
   aus_<größe>.png          in Leserichtung, eingerastet (so sieht man es auf dem Display)
   aus_<größe>_panel.png    so, wie es an den Treiber geht (hochkant gedreht)
   aus_<größe>_zoom.png     Katze und kleine Schrift 4× vergrößert, ohne Glättung
@@ -46,24 +47,26 @@ def main():
         print(f"Warnung: Jost nicht gefunden unter {aus.FONT_DIRS[0]} – Ersatzschrift")
     when = datetime.strptime(a.time, "%Y-%m-%d %H:%M")
     worst = 0
-    for name, w, h, orient in SIZES:
-        cfg = {"width": w, "height": h, "orientation": orient, "inverted": a.inverted,
-               "saturation": a.saturation}
-        logical = aus.build(*aus.logical_size(cfg), when)
-        panel = aus.for_display(logical, cfg)
-        assert panel.size == (w, h), (panel.size, w, h)
-        read = panel.rotate(180) if a.inverted else panel
-        read = read.rotate(-90, expand=1) if orient == "vertical" else read
-        read.save(out / f"aus_{name}.png")
-        panel.save(out / f"aus_{name}_panel.png")
-        changed = inky_sim.changed_by_driver(panel, a.saturation)
-        worst = max(worst, changed)
-        zoom(read, out / f"aus_{name}_zoom.png")
-        print(f"{name}: gespeichert, vom Treiber verändert: {changed} Pixel")
-        if a.docs and name in ("800x480", "480x800v"):
-            doc = ROOT / "docs" / f"ausschaltbild_{name.rstrip('v')}.png"
-            footer(read, "Beispieldaten: Zeitpunkt erfunden").save(doc)
-            print(f"  Screenshot: {doc.relative_to(ROOT)}")
+    for kind, prefix in (("poweroff", "aus"), ("reboot", "neu")):
+        for name, w, h, orient in SIZES:
+            cfg = {"width": w, "height": h, "orientation": orient, "inverted": a.inverted,
+                   "saturation": a.saturation}
+            logical = aus.build(*aus.logical_size(cfg), when, kind=kind)
+            panel = aus.for_display(logical, cfg)
+            assert panel.size == (w, h), (panel.size, w, h)
+            read = panel.rotate(180) if a.inverted else panel
+            read = read.rotate(-90, expand=1) if orient == "vertical" else read
+            read.save(out / f"{prefix}_{name}.png")
+            panel.save(out / f"{prefix}_{name}_panel.png")
+            changed = inky_sim.changed_by_driver(panel, a.saturation)
+            worst = max(worst, changed)
+            zoom(read, out / f"{prefix}_{name}_zoom.png")
+            print(f"{prefix} {name}: gespeichert, vom Treiber verändert: {changed} Pixel")
+            if a.docs and name in ("800x480", "480x800v"):
+                stem = "ausschaltbild" if kind == "poweroff" else "neustartbild"
+                doc = ROOT / "docs" / f"{stem}_{name.rstrip('v')}.png"
+                footer(read, "Beispieldaten: Zeitpunkt erfunden").save(doc)
+                print(f"  Screenshot: {doc.relative_to(ROOT)}")
     return 1 if worst else 0
 
 

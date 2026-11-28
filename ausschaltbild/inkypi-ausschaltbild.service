@@ -1,5 +1,5 @@
 [Unit]
-Description=InkyPi-Ausschaltbild: zeigt beim Ausschalten, dass der Stecker gezogen werden kann
+Description=InkyPi-Ausschaltbild: zeigt beim Ausschalten (Stecker ziehen) und beim Neustart (Kurze Pause) ein letztes Bild
 # Beim Herunterfahren stoppt systemd die Dienste in umgekehrter Startreihenfolge.
 # "Before=inkypi.service" heißt beim Start "vor InkyPi" – beim Herunterfahren also
 # "nach InkyPi": Erst ist InkyPi beendet und das Display frei, dann läuft ExecStop.

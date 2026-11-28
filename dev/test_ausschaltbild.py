@@ -2,9 +2,10 @@
 
   python dev/test_ausschaltbild.py
 
-Geprüft wird: Katze wie in katze.py, Ausschalten/Neustart erkennen, Drehung wie InkyPi,
-0 vom Treiber veränderte Pixel, Prüfsumme in device.json zurücksetzen, Ablauf von main()
-mit einem Schein-Display (zeichnet nur beim Ausschalten, hält das Herunterfahren nie auf).
+Geprüft wird: Katzen wie in katze.py (schlaeft() fürs Ausschalten, tasse() für den Neustart),
+Ausschalten/Neustart erkennen, Drehung wie InkyPi, 0 vom Treiber veränderte Pixel,
+Prüfsumme in device.json zurücksetzen, Ablauf von main() mit einem Schein-Display (zeichnet
+beim Ausschalten und beim Neustart, hält das Herunterfahren nie auf).
 """
 import json
 import os
@@ -50,6 +51,22 @@ check(mine[1:] == dash_paths[1:], "Kopf, Schwanz, Augen, Nase wie katze.schlaeft
 check(mine[0].split(" Q42")[1] == dash_paths[0].split(" Q42")[1],
       "Körper wie katze.schlaeft() (nur der Anfang liegt unter dem Kopf)")
 
+_, _, tasse_inner = katze.tasse()
+tasse_paths = re.findall(r' d="([^"]+)"', tasse_inner)
+check([d for _, d, _ in aus.PAUSE_POSE] == tasse_paths, "Neustart: alle Pfade wie katze.tasse() (gleiche Reihenfolge)")
+check(re.findall(r'rotate\(([-\d.]+) ([\d.]+) ([\d.]+)\)', tasse_inner)
+      == [("-8", "20", "13"), ("20", "56.5", "43.5")]
+      and aus._KOPF == (("rotate", -8, 20, 13),) and aus._TASSE[0] == ("rotate", 20, 56.5, 43.5),
+      "Neustart: Drehungen von Kopf und Tasse wie in katze.tasse()")
+
+# ---------------------------------------------------------------- Pfade: C, H und Drehung
+(pts, closed), = aus.path_points("M0 0 C0 10 10 10 10 0")
+check(len(pts) == 15 and pts[-1] == (10, 0) and abs(pts[7][1] - 7.5) < 0.01 and not closed, "Pfad: kubische Kurve C")
+(pts, closed), = aus.path_points("M1 2 H5 L5 4 Z")
+check(pts == [(1, 2), (5, 2), (5, 4)] and closed, "Pfad: H (absolute Waagerechte)")
+moved = aus._move([(10, 0)], (("rotate", 90, 0, 0), ("translate", 1, 1)))
+check(abs(moved[0][0] - 1) < 1e-9 and abs(moved[0][1] - 11) < 1e-9, "Drehung im Uhrzeigersinn (y nach unten), dann Verschiebung")
+
 # ---------------------------------------------------------------- Ausschalten erkennen
 POWEROFF = """\
  99 poweroff.target           start waiting
@@ -63,7 +80,7 @@ REBOOT = """\
 HALT = "120 halt.target start waiting\n"
 check(aus.shutdown_kind(POWEROFF) == "poweroff", "poweroff.target → ausschalten")
 check(aus.shutdown_kind(HALT) == "poweroff", "halt.target → ausschalten")
-check(aus.shutdown_kind(REBOOT) == "reboot", "reboot.target → Neustart (kein Bild)")
+check(aus.shutdown_kind(REBOOT) == "reboot", "reboot.target → Neustart")
 check(aus.shutdown_kind("12 kexec.target start waiting\n") == "reboot", "kexec → Neustart")
 check(aus.shutdown_kind("") is None, "keine Jobs → Dienst nur gestoppt")
 check(aus.shutdown_kind("33 poweroff.target stop waiting\n") is None, "poweroff.target stop zählt nicht")
@@ -72,21 +89,27 @@ check(aus.shutdown_kind("33 poweroff.target stop waiting\n") is None, "poweroff.
 sys.path.insert(0, str(INKYPI / "src"))
 from utils.image_utils import change_orientation  # noqa: E402
 
-for orient, inverted in [("horizontal", False), ("vertical", False), ("horizontal", True), ("vertical", True)]:
+for kind, orient, inverted in [(k, o, i) for k in ("poweroff", "reboot")
+                               for o, i in [("horizontal", False), ("vertical", False),
+                                            ("horizontal", True), ("vertical", True)]]:
     cfg = {"width": 800, "height": 480, "orientation": orient, "inverted": inverted, "saturation": 0.5}
-    logical = aus.build(*aus.logical_size(cfg), WHEN)
+    logical = aus.build(*aus.logical_size(cfg), WHEN, kind=kind)
     ours = aus.for_display(logical, cfg)
     # InkyPis Weg (display_manager): change_orientation, dann ggf. 180°
     theirs = change_orientation(aus.eink.snap(logical, 0.5), orient)
     if inverted:
         theirs = theirs.rotate(180)
     same = ours.size == (800, 480) and ImageChops.difference(ours, theirs).getbbox() is None
-    check(same, f"Drehung wie InkyPi: {orient}{', inverted' if inverted else ''}")
+    check(same, f"Drehung wie InkyPi ({kind}): {orient}{', inverted' if inverted else ''}")
 
 for sat in (0.5, 0.8, 1.0):
     cfg = {"width": 800, "height": 480, "orientation": "horizontal", "inverted": False, "saturation": sat}
-    panel = aus.for_display(aus.build(800, 480, WHEN), cfg)
-    check(inky_sim.changed_by_driver(panel, sat) == 0, f"Treiber verändert 0 Pixel (Sättigung {sat})")
+    for kind in ("poweroff", "reboot"):
+        for size in ((800, 480), (480, 800), (600, 448), (1600, 1200)):
+            cfg["width"], cfg["height"], cfg["orientation"] = *size, "horizontal"
+            panel = aus.for_display(aus.build(*size, WHEN, kind=kind), cfg)
+            check(inky_sim.changed_by_driver(panel, sat) == 0,
+                  f"Treiber verändert 0 Pixel ({kind}, {size[0]}×{size[1]}, Sättigung {sat})")
 
 img = aus.build(800, 480, WHEN)
 colours = {c for _, c in img.convert("RGB").getcolors(1 << 20)}
@@ -96,6 +119,20 @@ check(snapped <= {(0, 0, 0), (255, 255, 255), (255, 255, 0), (0, 0, 255)},
       f"eingerastet nur Schwarz, Weiß, Gelb, Blau ({len(snapped)} Farben)")
 check(img.getpixel((0, 0)) == (255, 255, 255) and img.getpixel((799, 479)) == (255, 255, 255),
       "Rand bleibt weiß (nichts läuft aus dem Bild)")
+for size in ((800, 480), (480, 800), (600, 448), (1600, 1200)):
+    im = aus.eink.snap(aus.build(*size, WHEN, kind="reboot"))
+    cols = {c for _, c in im.getcolors(1 << 20)}
+    box = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).getbbox()
+    check(cols <= {(0, 0, 0), (255, 255, 255), (255, 255, 0), (255, 0, 0)} and (255, 0, 0) in cols
+          and box and box[0] > 0 and box[1] > 0 and box[2] < size[0] and box[3] < size[1],
+          f"Neustartbild {size[0]}×{size[1]}: Schwarz, Weiß, Gelb, Rot; Tasse rot; Rand frei")
+for kind in ("poweroff", "reboot"):
+    texts = aus.TEXTS[kind]
+    check(all(len(t) < 70 for t in texts.values()), f"Texte {kind}: kurz genug für zwei Zeilen")
+check(aus.TEXTS["reboot"]["main"] == "Der Pi startet neu. Bitte den Stecker nicht ziehen."
+      and aus.TEXTS["reboot"]["title"] == "Kurze Pause", "Neustartbild: Wortlaut „Kurze Pause“ / Stecker nicht ziehen")
+check(ImageChops.difference(aus.build(800, 480, WHEN), aus.build(800, 480, WHEN, kind="reboot")).getbbox() is not None,
+      "Ausschalt- und Neustartbild unterscheiden sich")
 check(aus.when_text(datetime(2026, 11, 16, 7, 5)) == "Mo 16.11. · 7:05 Uhr", "Zeitpunkt: Mo 16.11. · 7:05 Uhr")
 
 d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
@@ -171,7 +208,20 @@ code, calls, h = run(["--beim-ausschalten"], POWEROFF)
 check(code == 0 and ("show",) in calls and ("image", (800, 480), 0.5) in calls, "Ausschalten → Bild gezeichnet")
 check(h is None, "Ausschalten → Prüfsumme zurückgesetzt")
 code, calls, h = run(["--beim-ausschalten"], REBOOT)
-check(code == 0 and not calls and h == "abc123", "Neustart → Display und device.json unberührt")
+check(code == 0 and ("show",) in calls and ("image", (800, 480), 0.5) in calls, "Neustart → Neustartbild gezeichnet")
+check(h is None, "Neustart → Prüfsumme zurückgesetzt (InkyPi zeichnet nach dem Start neu)")
+for kind_jobs in ("12 kexec.target start waiting\n", "13 soft-reboot.target start waiting\n"):
+    code, calls, h = run(["--beim-ausschalten"], kind_jobs)
+    check(code == 0 and ("show",) in calls, f"{kind_jobs.split()[1]} zählt als Neustart → gezeichnet")
+drawn = []
+_orig = aus.draw_now
+aus.draw_now = lambda cfg, when, kind="poweroff": (drawn.append(kind), _orig(cfg, when, kind))[1]
+run(["--beim-ausschalten"], POWEROFF)
+run(["--beim-ausschalten"], REBOOT)
+run(["--zeigen", "--neustart"])
+run(["--zeigen"])
+aus.draw_now = _orig
+check(drawn == ["poweroff", "reboot", "reboot", "poweroff"], f"gewählte Bildart: {drawn}")
 code, calls, h = run(["--beim-ausschalten"], "")
 check(code == 0 and not calls, "Dienst nur gestoppt (z. B. Deinstallation) → nichts")
 code, calls, h = run(["--beim-ausschalten"], POWEROFF, display_type="mock")

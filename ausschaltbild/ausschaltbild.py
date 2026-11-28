@@ -1,9 +1,14 @@
-"""Ausschaltbild für InkyPi: „Ausgeschaltet – der Stecker kann gezogen werden“.
+"""Ausschalt- und Neustartbild für InkyPi.
+
+Beim Ausschalten: „Ausgeschaltet – der Stecker kann gezogen werden“ (schlafende Katze).
+Beim Neustart:    „Kurze Pause – der Pi startet neu“ (Katze mit roter Tasse, es dampft).
 
 Ein E-Ink-Display braucht nur Strom, während es das Bild wechselt; danach bleibt das Bild
 ohne Strom stehen. Dieses Skript zeichnet beim Ausschalten des Raspberry Pi ein letztes
 Bild: die schlafende Katze aus dem Tagesdashboard auf einem Kissen, dazu der Hinweis,
-dass der Stecker gezogen werden kann, und wann heruntergefahren wurde.
+dass der Stecker gezogen werden kann, und wann heruntergefahren wurde. Bei einem Neustart
+zeigt es stattdessen die Katze mit der Tasse („Kurze Pause“): Der Stecker soll dann gerade
+nicht gezogen werden, und nach ein paar Minuten ist das Dashboard wieder da.
 
 Aufgerufen wird es vom systemd-Dienst `inkypi-ausschaltbild.service` (ExecStop). Beim
 Herunterfahren stoppt systemd die Dienste in umgekehrter Startreihenfolge; der Dienst ist
@@ -12,11 +17,13 @@ Programme gleichzeitig auf das Display schreiben) und solange die Speicherkarte 
 beschreibbar ist.
 
 Aufrufe:
-  ausschaltbild.py --beim-ausschalten   vom Dienst: nur zeichnen, wenn der Pi ausgeschaltet wird
-                                        (nicht beim Neustart – dann wäre der Hinweis falsch)
+  ausschaltbild.py --beim-ausschalten   vom Dienst: beim Ausschalten das Ausschaltbild, beim
+                                        Neustart das Neustartbild; wird der Dienst nur gestoppt
+                                        (systemctl stop), bleibt das Display unberührt
   ausschaltbild.py --zeigen             sofort aufs Display (Test; InkyPi vorher stoppen)
   ausschaltbild.py --png datei.png      nur als Bild speichern (ohne Display)
       [--size 800x480] [--vertical] [--time "2026-11-15 22:14"]
+  (bei --zeigen und --png: --neustart zeigt das Neustartbild statt des Ausschaltbilds)
   ausschaltbild.py --probe              Prüfung bei der Installation: Einstellungen, Schrift,
                                         Treiber vorhanden? Bild nach /tmp
   ausschaltbild.py --nach-dem-start     vom Dienst inkypi-ausschaltbild-start.service: sobald
@@ -28,6 +35,7 @@ Dieses Skript darf das Herunterfahren nie aufhalten: Jeder Fehler wird nur proto
 """
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -43,7 +51,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import eink  # noqa: E402  (Kopie von shared/eink.py, siehe dev/sync_lib.py)
 
-VERSION = "1.1"
+VERSION = "1.2"
 INKYPI = Path("/usr/local/inkypi")
 DEVICE_JSON = INKYPI / "src" / "config" / "device.json"
 FONT_DIRS = [INKYPI / "src" / "static" / "fonts", HERE]
@@ -57,6 +65,7 @@ BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 YELLOW = (255, 196, 0)
 BLUE = (0, 130, 201)
+RED = (227, 0, 27)
 
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 SS = 4                                   # Überabtastung für die Katze (glatte Kurven)
@@ -87,11 +96,39 @@ CUSHION_TUFTS = ["M-3.5 30.5 L-1.5 31.5", "M57.5 30.5 L55.5 31.5",       # Falte
 ZZ = ["M40 3 h6 l-6 6 h6", "M49 -4.5 h4.5 l-4.5 4.5 h4.5"]   # mit Abstand über dem Rücken
 ART_X0, ART_Y0, ART_X1, ART_Y1 = -9.5, -6, 63.5, 42.5   # Begrenzung aller Formen (Einheiten)
 
-_TOKEN = re.compile(r"[MLQZhlz]|-?\d*\.?\d+")
+# ---- Neustart: Pose „tasse“ aus tagesdashboard/katze.py (tasse()), Katze mit roter Tasse.
+# Gleiche Pfade, gleiche Reihenfolge wie dort (dev/test_ausschaltbild.py vergleicht sie).
+# Drittes Feld = Drehung/Verschiebung wie das <g transform> im SVG, von innen nach außen:
+#   ("rotate", Grad, cx, cy) im Uhrzeigersinn, ("translate", dx, dy).
+# Art: F = weiß, R = rot (Fläche mit Kontur), L = Linie, D = schwarz gefüllt.
+_KOPF = (("rotate", -8, 20, 13),)
+_TASSE = (("rotate", 20, 56.5, 43.5), ("translate", 0, -0.6))
+PAUSE_POSE = [
+    ("L", "M33 43.5 Q40 42 38.5 34 Q37.5 29.5 34 29", ()),                           # Schwanz
+    ("F", "M13.5 18 C8 25 8 35 10 43.5 L30 43.5 C32 35 32 25 26.5 18", ()),          # Körper
+    ("L", "M14.5 43.5 Q14.5 39.5 17.5 39.5 Q20 39.5 20 43.5 Q20 39.5 22.5 39.5"
+          " Q25.5 39.5 25.5 43.5", ()),                                              # Vorderpfoten
+    ("F", "M10.2 11.5 L11.0 1.5 L17.0 5.2 Q20.0 4.4 23.0 5.2 L29.0 1.5 L29.8 11.5"
+          " Q31.0 20.0 20.0 21.5 Q9.0 20.0 10.2 11.5 Z", _KOPF),                     # Kopf
+    ("D", "M18.7 15.6 L21.3 15.6 L20.0 17.0 Z", _KOPF),                              # Nase
+    ("L", "M14.0 16.0 L8.5 15.0 M14.0 18.0 L9.0 19.0 M26.0 16.0 L31.5 15.0"
+          " M26.0 18.0 L31.0 19.0", _KOPF),                                          # Schnurrhaare
+    ("L", "M14 12.5 Q16 10.6 18 12.5 M22 12.5 Q24 10.6 26 12.5", _KOPF),             # Augen zu
+    ("F", "M27 30 Q34 26.5 41.5 27 Q43.8 27.5 43 29.5 Q41.8 31.5 36 31.3"
+          " Q31 31.4 27.5 34", ()),                                                  # Pfote an der Tasse
+    ("R", "M43 28 H58 L57 42 Q56.5 43.5 55 43.5 H46 Q44.5 43.5 44 42 Z", _TASSE),    # Tasse
+    ("L", "M58 31.5 Q63.5 31.5 63 35.8 Q62.5 39 57.2 39", _TASSE),                   # Henkel
+    ("L", "M49.5 24 Q47 21 49.5 18 Q52 15 49.5 12", _TASSE),                         # Dampf
+]
+PAUSE_DX = -10.0          # Pose mittig aufs Kissen (27 - 68/2 - 3)
+PAUSE_CUSHION_DY = 14.5   # Kissen eine Etage tiefer: Unterkante der Pose (43.5) statt 29
+PAUSE_BOUNDS = (-9.5, -2.0, 63.5, 57.0)
+
+_TOKEN = re.compile(r"[MLQCHZhlz]|-?\d*\.?\d+")
 
 
 def path_points(d, steps=14):
-    """SVG-Pfad (nur M, L, Q, Z, h, l) -> Liste von (Punkte, geschlossen)."""
+    """SVG-Pfad (nur M, L, Q, C, H, Z, h, l) -> Liste von (Punkte, geschlossen)."""
     tokens = _TOKEN.findall(d)
     shapes, pts, x, y, cmd, i = [], [], 0.0, 0.0, None, 0
 
@@ -120,12 +157,23 @@ def path_points(d, steps=14):
         elif cmd == "h":
             x += num()
             pts.append((x, y))
+        elif cmd == "H":
+            x = num()
+            pts.append((x, y))
         elif cmd == "Q":
             cx, cy, ex, ey = num(), num(), num(), num()
             for s in range(1, steps + 1):
                 t = s / steps
                 pts.append(((1 - t) ** 2 * x + 2 * (1 - t) * t * cx + t * t * ex,
                             (1 - t) ** 2 * y + 2 * (1 - t) * t * cy + t * t * ey))
+            x, y = ex, ey
+        elif cmd == "C":
+            c1x, c1y, c2x, c2y, ex, ey = num(), num(), num(), num(), num(), num()
+            for s in range(1, steps + 1):
+                t = s / steps
+                m = 1 - t
+                pts.append((m ** 3 * x + 3 * m * m * t * c1x + 3 * m * t * t * c2x + t ** 3 * ex,
+                            m ** 3 * y + 3 * m * m * t * c1y + 3 * m * t * t * c2y + t ** 3 * ey))
             x, y = ex, ey
         elif cmd in ("Z", "z"):
             shapes.append((pts, True))
@@ -147,32 +195,58 @@ def _stroke(draw, pts, closed, width, colour):
         draw.ellipse([px - r, py - r, px + r, py + r], fill=colour)
 
 
-def art_size(scale):
+def art_bounds(kind="poweroff"):
+    """(x0, y0, x1, y1) der Zeichnung in Einheiten: Ausschaltbild oder Neustartbild."""
+    return PAUSE_BOUNDS if kind == "reboot" else (ART_X0, ART_Y0, ART_X1, ART_Y1)
+
+
+def art_size(scale, kind="poweroff"):
     """Breite und Höhe der Zeichnung in Pixeln bei scale Pixeln je Einheit."""
-    return (ART_X1 - ART_X0) * scale, (ART_Y1 - ART_Y0) * scale
+    x0, y0, x1, y1 = art_bounds(kind)
+    return (x1 - x0) * scale, (y1 - y0) * scale
 
 
-def draw_art(dr, x0, y0, scale, stroke):
+def _move(points, xf):
+    """Drehung/Verschiebung wie ein SVG-<g transform>; xf von innen nach außen."""
+    for op in xf:
+        if op[0] == "translate":
+            points = [(px + op[1], py + op[2]) for px, py in points]
+        else:                                    # rotate: Grad, Mittelpunkt (y nach unten)
+            a, cx, cy = math.radians(op[1]), op[2], op[3]
+            ca, sa = math.cos(a), math.sin(a)
+            points = [(cx + (px - cx) * ca - (py - cy) * sa, cy + (px - cx) * sa + (py - cy) * ca)
+                      for px, py in points]
+    return points
+
+
+def draw_art(dr, x0, y0, scale, stroke, kind="poweroff"):
     """Katze auf dem Kissen zeichnen; (x0, y0) = linke obere Ecke, scale = Pixel je Einheit,
-    stroke = Strich in Pixeln (alles schon in der überabgetasteten Größe)."""
+    stroke = Strich in Pixeln (alles schon in der überabgetasteten Größe).
+    kind "poweroff": schlafende Katze mit Z Z, "reboot": Katze mit roter Tasse."""
     sw = max(1, round(stroke))
+    bx0, by0 = art_bounds(kind)[:2]
+    fills = {"F": WHITE, "R": RED, "D": BLACK}
 
-    def tr(points):
-        return [(x0 + (px - ART_X0) * scale, y0 + (py - ART_Y0) * scale) for px, py in points]
-
-    def shape(kind, d, fill=WHITE, line=BLACK):
+    def shape(art, d, xf=(), fill=None, line=BLACK):
         for pts, closed in path_points(d):
-            p = tr(pts)
-            if kind in ("F", "D") and closed:
-                dr.polygon(p, fill=BLACK if kind == "D" else fill)
-            if kind != "D":
+            p = [(x0 + (px - bx0) * scale, y0 + (py - by0) * scale) for px, py in _move(pts, xf)]
+            if art in fills and len(p) > 2:      # wie SVG: auch ein offener Pfad wird gefüllt
+                dr.polygon(p, fill=fill or fills[art])
+            if art != "D":
                 _stroke(dr, p, closed, sw, line)
 
+    if kind == "reboot":
+        shape("F", CUSHION, (("translate", 0, PAUSE_CUSHION_DY),), fill=YELLOW)
+        for d in CUSHION_TUFTS:
+            shape("L", d, (("translate", 0, PAUSE_CUSHION_DY),))
+        for art, d, xf in PAUSE_POSE:
+            shape(art, d, tuple(xf) + (("translate", PAUSE_DX, 0),))
+        return
     shape("F", CUSHION, fill=YELLOW)
     for d in CUSHION_TUFTS:
         shape("L", d)
-    for kind, d in CAT:
-        shape(kind, d)
+    for art, d in CAT:
+        shape(art, d)
     for d in ZZ:
         shape("L", d, line=BLUE)
 
@@ -214,6 +288,18 @@ def wrap(draw, text, fnt, width):
     return lines
 
 
+TEXTS = {
+    "poweroff": {"title": "Ausgeschaltet",
+                 "main": "Der Stecker kann jetzt gezogen werden.",
+                 "when": "Heruntergefahren {}",
+                 "note": "Grüne LED am Pi aus? Dann ist er fertig."},
+    "reboot": {"title": "Kurze Pause",
+               "main": "Der Pi startet neu. Bitte den Stecker nicht ziehen.",
+               "when": "Neustart gestartet {}",
+               "note": "Das dauert ein paar Minuten, dann ist das Dashboard wieder da."},
+}
+
+
 def when_text(when):
     return f"{WEEKDAYS[when.weekday()]} {when.day}.{when.month}. · {when.hour}:{when.minute:02d} Uhr"
 
@@ -225,8 +311,8 @@ def unit(width, height):
     return min(width * 1.45 / 100, height * 0.98 / 100)
 
 
-def build(width, height, when, font_path=None):
-    """Bild in Leserichtung (hochkant schon gedreht), Gestaltungsfarben, noch nicht eingerastet.
+def build(width, height, when, font_path=None, kind="poweroff"):
+    """Bild (kind "poweroff" = Ausschaltbild, "reboot" = Neustartbild) in Leserichtung (hochkant schon gedreht), Gestaltungsfarben, noch nicht eingerastet.
 
     Gezeichnet wird ss-mal so groß und am Ende verkleinert: Kurven werden glatt, und die
     Schrift bekommt gleichmäßige Abstände (bei Originalgröße rundet FreeType jeden Buchstaben
@@ -243,16 +329,18 @@ def build(width, height, when, font_path=None):
     # Texte: Titel groß, Hinweis mittel, Zeitpunkt und LED-Hinweis klein (≥ 1,7 u)
     sizes = {"title": 7 * u, "main": 3.2 * u, "small": 2.3 * u}
     f = {k: font(font_path, v) for k, v in sizes.items()}
+    t = TEXTS["reboot" if kind == "reboot" else "poweroff"]
     blocks = [
-        ("Ausgeschaltet", "title", 1.4 * u),
-        ("Der Stecker kann jetzt gezogen werden.", "main", 2.4 * u),
-        (f"Heruntergefahren {when_text(when)}", "small", 0.7 * u),
-        ("Grüne LED am Pi aus? Dann ist er fertig.", "small", 0),
+        (t["title"], "title", 1.4 * u),
+        (t["main"], "main", 2.4 * u),
+        (t["when"].format(when_text(when)), "small", 0.7 * u),
+        (t["note"], "small", 0),
     ]
 
     # Zeichnung (Kissen samt Katze) 38 u breit quer, 46 u hochkant
-    art_scale = (46 if portrait else 38) * u / (ART_X1 - ART_X0)
-    art_w, art_h = art_size(art_scale)
+    bx0, _, bx1, _ = art_bounds(kind)
+    art_scale = (46 if portrait else 38) * u / (bx1 - bx0)
+    art_w, art_h = art_size(art_scale, kind)
     margin, gap = 4 * u, (3 if portrait else 4) * u
     text_w = W - 2 * margin if portrait else W - 2 * margin - art_w - gap
 
@@ -274,14 +362,14 @@ def build(width, height, when, font_path=None):
     if portrait:
         total = art_h + gap + text_h
         y0 = (H - total) / 2
-        draw_art(dr, (W - art_w) / 2, y0, art_scale, 0.6 * u)
+        draw_art(dr, (W - art_w) / 2, y0, art_scale, 0.6 * u, kind)
         y = y0 + art_h + gap
         for text, fn, h, after in lines:
             put((W - dr.textlength(text, font=fn)) / 2, y, text, fn, h)
             y += h + after
     else:
         x0 = (W - (art_w + gap + longest)) / 2
-        draw_art(dr, x0, (H - art_h) / 2, art_scale, 0.6 * u)
+        draw_art(dr, x0, (H - art_h) / 2, art_scale, 0.6 * u, kind)
         x, y = x0 + art_w + gap, (H - text_h) / 2
         for text, fn, h, after in lines:
             put(x, y, text, fn, h)
@@ -405,13 +493,14 @@ def log(msg):
         pass
 
 
-def draw_now(cfg, when):
+def draw_now(cfg, when, kind="poweroff"):
     t0 = time.monotonic()
-    img = for_display(build(*logical_size(cfg), when), cfg)
+    img = for_display(build(*logical_size(cfg), when, kind=kind), cfg)
     display = show(img)
     display.set_image(img, saturation=cfg["saturation"])
     display.show()                       # wartet, bis das Display fertig ist (bis ~30 s)
-    log(f"Ausschaltbild gezeichnet in {time.monotonic() - t0:.1f} s")
+    name = "Neustartbild" if kind == "reboot" else "Ausschaltbild"
+    log(f"{name} gezeichnet in {time.monotonic() - t0:.1f} s")
 
 
 # ---------------------------------------------------------------- nach dem Start sofort neu zeichnen
@@ -528,6 +617,8 @@ def main(argv=None):
                       help="vom Dienst inkypi-ausschaltbild-start: InkyPi sofort neu zeichnen lassen")
     ap.add_argument("--size", help="z. B. 800x480 (nur mit --png; sonst aus device.json)")
     ap.add_argument("--vertical", action="store_true", help="hochkant (nur mit --png)")
+    ap.add_argument("--neustart", action="store_true",
+                    help="Neustartbild statt Ausschaltbild (mit --png oder --zeigen)")
     ap.add_argument("--time", help='Zeitpunkt, z. B. "2026-11-15 22:14" (nur mit --png)')
     ap.add_argument("--device", default=str(DEVICE_JSON), help="Pfad zu InkyPis device.json")
     a = ap.parse_args(argv)
@@ -540,7 +631,7 @@ def main(argv=None):
         else:
             cfg = settings_of(load_device(a.device))
         when = datetime.strptime(a.time, "%Y-%m-%d %H:%M") if a.time else local_now(cfg["timezone"])
-        img = build(*logical_size(cfg), when)
+        img = build(*logical_size(cfg), when, kind="reboot" if a.neustart else "poweroff")
         eink.snap(img, 0.5).save(a.png)     # in Leserichtung, reine Farben
         print(f"gespeichert: {a.png} {img.size}")
         return 0
@@ -573,15 +664,16 @@ def main(argv=None):
         if cfg["display_type"] != "inky":
             log(f"display_type = {cfg['display_type']!r}, nichts zu tun (nur Inky-Displays)")
             return 0
+        kind = "reboot" if a.neustart else "poweroff"
         if a.beim_ausschalten:
             kind = current_shutdown()
-            if kind != "poweroff":
-                log(f"kein Ausschalten ({kind or 'Dienst nur gestoppt'}) – Display bleibt, wie es ist")
+            if kind is None:
+                log("kein Ausschalten oder Neustart (Dienst nur gestoppt) – Display bleibt, wie es ist")
                 return 0
         elif inkypi_active():
             print("InkyPi läuft noch und belegt das Display. Erst: sudo systemctl stop inkypi.service")
             return 1
-        draw_now(cfg, local_now(cfg["timezone"]))
+        draw_now(cfg, local_now(cfg["timezone"]), kind)
         if forget_image_hash(a.device):
             log("Prüfsumme in device.json zurückgesetzt – InkyPi zeichnet nach dem Start neu")
     except Exception as e:  # nie das Herunterfahren aufhalten

@@ -14,7 +14,7 @@ device.json (STATE_FILE), die der Dienst schreibt und dieses Modul liest:
   hilfe_bis   Unix-Zeit, bis zu der das Hilfsbild (Taste D) stehen soll; 0 oder in der Vergangenheit =
               kein Hilfsbild.
   wetter_bis  dasselbe für die Seite „Wetter groß“ (Taste B, seit 1.56).
-  ruhig_bis   dasselbe für das ruhige Bild, die Tageskunst mit Wetterkarte (Taste C, seit 1.57).
+  ruhig_bis   dasselbe für das ruhige Bild, die Tageskunst mit Wetterkarte (Taste C, seit 1.57); seit 1.58 ohne Ablauf (zehn Jahre).
               Es steht immer nur eine der drei Seiten; geraten mehrere in die Datei, gewinnt das Hilfsbild, dann
               die Wetterseite, dann das ruhige Bild.
 
@@ -38,7 +38,7 @@ STATE_FILE = "tasten_zustand.json"
 HILFE_SEKUNDEN = 180   # so lange steht das Hilfsbild (der Dienst setzt hilfe_bis = jetzt + HILFE_SEKUNDEN);
                        # Zeichnen und Display brauchen davon etwa eine Minute – zu sehen ist es rund zwei
 WETTER_SEKUNDEN = 180  # ebenso für die Wetterseite (Taste B, seit 1.56); muss zu tasten.WETTER_SEKUNDEN passen
-RUHIG_SEKUNDEN = 180   # ebenso für das ruhige Bild (Taste C, seit 1.57); muss zu tasten.RUHIG_SEKUNDEN passen
+RUHIG_SEKUNDEN = 10 * 365 * 86400   # das ruhige Bild (Taste C) hat kein Ende, bis C noch einmal gedrückt wird (seit 1.58); muss zu tasten.RUHIG_SEKUNDEN passen
 SEITEN = [("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
 LANG_SEKUNDEN = 5      # so lange hält man eine Taste für den langen Druck (seit 1.56); muss zu tasten.LANG_SEKUNDEN passen
 
@@ -135,7 +135,7 @@ KEYS = [
     # (Buchstabe, Titel, Zusatz, Titel bei langem Druck) – Titel None = nicht belegt
     ("A", "Neu zeichnen", f"Holt frische Daten, dauert etwa eine Minute. {LANG_SEKUNDEN} s halten: Update jetzt", "Update"),
     ("B", "Wetter groß", f"Noch einmal drücken schließt es, sonst nach {WETTER_SEKUNDEN // 60} Minuten", None),
-    ("C", "Ruhiges Bild", f"Tageskunst mit Wetter. Noch einmal drücken schließt es, sonst nach {RUHIG_SEKUNDEN // 60} Minuten", None),
+    ("C", "Ruhiges Bild", f"Tageskunst mit Wetter. Bleibt bis zum nächsten Druck auf C oder bis zur Nacht", None),
     ("D", "Diese Hilfe", f"Noch einmal drücken schließt sie, sonst nach {HILFE_SEKUNDEN // 60} Minuten. {LANG_SEKUNDEN} s halten: Pi herunterfahren", "Ausschalten"),
 ]
 

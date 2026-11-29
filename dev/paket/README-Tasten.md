@@ -6,7 +6,7 @@ Der Inky Impression hat vier Tasten (A bis D) an der linken Seite. InkyPi selbst
 |---|---|---|
 | **A** | **Jetzt neu zeichnen** – das Dashboard zeichnet mit frischen Daten, ohne seinen Bild-Cache (dauert etwa eine Minute) | **Update jetzt** – startet das signierte Update (`inkypi-update`), dasselbe wie der Knopf in den Einstellungen |
 | **B** | **Wetterseite „Wetter groß“** – aktuelles Wetter, fünf Tage mit Regen, Sonne und Wind, dazu die Stunden bis morgen; noch einmal B schließt sie, sonst nach 3 Minuten | nicht belegt |
-| **C** | **Ruhiges Bild** – Tageskunst (jeden Tag ein anderes Muster) mit Wetterkarte unten links; noch einmal C schließt es, sonst nach 3 Minuten | nicht belegt |
+| **C** | **Ruhiges Bild** – Tageskunst (jeden Tag ein anderes Muster) mit Wetterkarte unten links; noch einmal C schließt es; es bleibt sonst stehen, bis das Nachtbild beginnt (Dienst 1.4) | nicht belegt |
 | **D** | **Hilfsbild** – Belegung der Tasten, Version, Zustand des Pi; noch einmal D schließt es, sonst nach 3 Minuten | **Ausschalten** – fährt den Pi herunter (`systemctl poweroff`), das Ausschaltbild erscheint; die LED bleibt an |
 
 - **Langer Druck:** Wer eine Taste länger als 1 Sekunde hält, sieht die **LED blinken** – das heißt „langer Druck läuft“. **Loslassen vor 5 Sekunden bricht ab**, es passiert nichts. Nach 5 Sekunden löst die Aktion aus, noch bevor man loslässt. Bei **A lang** blinkt die LED danach dreimal kurz (Update gestartet) oder zweimal lang (nicht gestartet: nicht eingerichtet oder läuft schon).

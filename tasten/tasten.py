@@ -8,7 +8,7 @@ Belegung (kurz = unter 1 s, lang = 5 s halten):
   A  kurz  Jetzt neu zeichnen – das Dashboard zeichnet mit frischen Daten, ohne seinen Bild-Cache
      lang  Update jetzt       – startet `inkypi-update` (signiertes Update, wie der Knopf in den Einstellungen)
   B  kurz  Wetterseite        – „Wetter groß“ (Dashboard, seit 1.56); noch einmal B schließt sie, sonst nach 3 Minuten
-  C  kurz  Ruhiges Bild       – Tageskunst mit Wetterkarte (Dashboard, seit 1.57); noch einmal C schließt es, sonst nach 3 Minuten
+  C  kurz  Ruhiges Bild       – Tageskunst mit Wetterkarte (Dashboard, seit 1.57); noch einmal C schließt es, ebenso der Beginn des Nachtbilds (kein Zeitablauf)
   D  kurz  Hilfsbild          – Belegung, Version, Zustand des Pi; noch einmal D schließt es, sonst nach 3 Minuten
      lang  Ausschalten        – `systemctl poweroff` (das Ausschaltbild zeigt dann „Bis bald“); die LED bleibt an
 Der lange Druck (seit 1.1): Wer eine Taste länger als 1 s hält, bei dem blinkt die LED – das heißt „langer Druck
@@ -48,7 +48,7 @@ import urllib.request
 from datetime import datetime, timedelta, time as dtime
 from pathlib import Path
 
-VERSION = "1.2"
+VERSION = "1.4"
 INKYPI = Path("/usr/local/inkypi")
 DEVICE_JSON = INKYPI / "src" / "config" / "device.json"
 STATE_FILE = DEVICE_JSON.with_name("tasten_zustand.json")   # muss zu hilfsbild.STATE_FILE im Dashboard passen
@@ -61,7 +61,7 @@ LED_PIN = 13                                # LED des Boards (Pimoroni-Beispiel:
 DEBOUNCE_MS = 20                            # Kontaktprellen
 HILFE_SEKUNDEN = 180                        # muss zu hilfsbild.HILFE_SEKUNDEN im Dashboard passen
 WETTER_SEKUNDEN = 180                       # ebenso hilfsbild.WETTER_SEKUNDEN (Wetterseite, Taste B, seit 1.1)
-RUHIG_SEKUNDEN = 180                        # ebenso hilfsbild.RUHIG_SEKUNDEN (ruhiges Bild, Taste C, seit 1.2)
+RUHIG_SEKUNDEN = 10 * 365 * 86400               # „ohne Ende“ (zehn Jahre): das ruhige Bild (Taste C) bleibt, bis C noch einmal gedrückt wird (seit 1.3); ebenso hilfsbild.RUHIG_SEKUNDEN
 LANG_SEKUNDEN = 5                           # so lange hält man für den langen Druck; muss zu hilfsbild.LANG_SEKUNDEN passen
 KURZ_MAX = 1.0                              # s: kürzer = kurzer Druck; ab hier blinkt die LED („langer Druck läuft“)
 BLINK_TAKT = 0.25                           # s, Wechsel der LED beim Warnblinken
@@ -354,7 +354,7 @@ class Dienst:
         self.ends[key] = now_ts + dauer()
         changes[key] = self.ends[key]
         self._set_state(**changes)
-        log(f"{titel} für {dauer()} s")
+        log(f"{titel} für {dauer()} s" if dauer() < 86400 else f"{titel} bis zum nächsten Druck")
         ok = self._display(playlist, plugin_id, name)
         if not ok:
             self.ends[key] = None
@@ -409,6 +409,18 @@ class Dienst:
         """Fällige Arbeit ohne Tastendruck: Eine Seite (Hilfsbild, Wetter) ist abgelaufen → das Dashboard einmal frisch
         zeichnen. Der Zeitpunkt sitzt in der Zustandsdatei; hier muss nur noch jemand InkyPi anstoßen."""
         now_ts = self.clock()
+        if self.ends.get("ruhig_bis"):   # das ruhige Bild hat kein Ablaufdatum – aber die Nacht beendet es (seit 1.4)
+            try:
+                device = load_device(self.device_path)
+                dash = dashboard_instance(device, self._local_now(device))
+                nacht = bool(dash) and is_night(dash[3], self._local_now(device))
+            except (OSError, ValueError):
+                nacht = False
+            if nacht:   # still beenden: das Dashboard zeigt nachts ohnehin das Nachtbild, ein Neuzeichnen wäre zu viel
+                self.ends["ruhig_bis"] = None
+                self._set_state(ruhig_bis=0)
+                log("Ruhiges Bild: Nachtbild beginnt – beendet")
+                return "ruhig-nacht"
         abgelaufen = [k for k, v in self.ends.items() if v is not None and now_ts >= v]
         if not abgelaufen:
             return None

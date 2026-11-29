@@ -149,6 +149,10 @@ def main():
     ap.add_argument("--hilfe", action="store_true",
                     help="Tagesdashboard: Hilfsbild der Tasten (Taste D, seit 1.49) statt des Dashboards; ohne --hilfe "
                          "liegt eine leere Zustandsdatei bereit, damit nie eine fremde aus /tmp mitspielt")
+    ap.add_argument("--wetter-seite", action="store_true",
+                    help="Tagesdashboard: Wetterseite (Taste B, seit 1.56) statt des Dashboards")
+    ap.add_argument("--kunst", action="store_true",
+                    help="Tagesdashboard: ruhiges Bild mit Tageskunst und Wetterkarte (Taste C, seit 1.57) statt des Dashboards")
     ap.add_argument("--display", default="inky", choices=["inky", "mock"])
     ap.add_argument("--font", default="eink", choices=["eink", "mono", "aa"])
     ap.add_argument("--inky-saturation", type=float, default=0.5)
@@ -246,6 +250,10 @@ def main():
             with open(state_file, "w", encoding="utf-8") as f:
                 json.dump({"v": 1, "neu": 1, "hilfe_bis": now.timestamp() + hb.HILFE_SEKUNDEN}, f)
             hb.note_draw(now - timedelta(minutes=12), now + timedelta(minutes=18), 30)  # „Zuletzt gezeichnet“ (seit 1.52)
+        if args.wetter_seite or args.kunst:
+            with open(state_file, "w", encoding="utf-8") as f:
+                json.dump({"v": 1, "neu": 1, **({"wetter_bis": now.timestamp() + 180} if args.wetter_seite else {}),
+                           **({"ruhig_bis": now.timestamp() + hb.RUHIG_SEKUNDEN} if args.kunst else {})}, f)
         hb.state_path = lambda device_config: state_file
     cls = getattr(module, PLUGINS[args.plugin])
     cls.current_time = lambda self, tz: now.astimezone(tz)
@@ -298,6 +306,10 @@ def main():
         tag += f"_xkcd-{args.xkcd}"
     if args.hilfe:
         tag += "_hilfe"
+    if args.wetter_seite:
+        tag += "_wetterseite"
+    if args.kunst:
+        tag += "_kunst"
     if args.seit:
         tag += f"_seit-{args.seit.replace(':', '').replace('gestern ', 'g')}"
     if args.display == "mock" or args.font != "eink":

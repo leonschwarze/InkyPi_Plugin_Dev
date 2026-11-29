@@ -1,5 +1,5 @@
 [Unit]
-Description=InkyPi-Tasten: die Tasten A bis D des Inky Impression (A neu zeichnen, D Hilfsbild)
+Description=InkyPi-Tasten: die Tasten A bis D des Inky Impression (A neu zeichnen / Update, B Wetter, D Hilfsbild / Ausschalten)
 # Der Dienst fasst das Display nie an, er ruft nur InkyPis Weboberfläche auf. Er soll deshalb erst nach InkyPi
 # starten; läuft InkyPi gerade nicht, wird ein Tastendruck protokolliert und verworfen.
 After=inkypi.service

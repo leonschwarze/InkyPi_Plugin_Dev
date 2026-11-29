@@ -144,12 +144,12 @@ check([go(), go(5), go(5), go(5)] == ["neu", "cache", "cache", "cache"], "ohne Z
 
 # Gegenprobe: Ohne die Datei bliebe ein Tastendruck unsichtbar
 fresh()
-orig = hb.check
+orig = hb.pruefen   # seit 1.56 ruft das Dashboard pruefen() auf (check() ist nur noch die Hilfsbild-Hülle darum)
 go()
-hb.check = lambda *a, **k: (False, False)
+hb.pruefen = lambda *a, **k: (None, False)
 state(neu=1)
-check(go(5) == "cache", "Gegenprobe: ohne check() bliebe der Druck von A im Bild-Cache hängen (der Fehler aus der Recherche)")
-hb.check = orig
+check(go(5) == "cache", "Gegenprobe: ohne pruefen() bliebe der Druck von A im Bild-Cache hängen (der Fehler aus der Recherche)")
+hb.pruefen = orig
 
 # ---------------------------------------------------------------- Taste A
 fresh()

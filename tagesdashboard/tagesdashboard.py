@@ -50,14 +50,14 @@ try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
-                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten)
+                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten)
+                                        hilfsdaten, tageskunst)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -427,15 +427,34 @@ class Tagesdashboard(BasePlugin):
         if mode != "normal":
             news_now = train_now = False  # Sonderansichten zeigen weder Nachrichten noch Live-Zug
 
-        # ---- Tasten (seit 1.49): Hilfsbild (Taste D) und „Jetzt neu zeichnen“ (Taste A) laut Zustandsdatei ----
+        # ---- Tasten (seit 1.49): Hilfsbild (Taste D), Wetterseite (Taste B, seit 1.56), ruhiges Bild (Taste C, seit 1.57)
+        # und „Jetzt neu zeichnen“ (Taste A) laut Zustandsdatei ----
         tasten_frisch = False
         try:
-            hilfe_an, tasten_frisch = hilfsbild.check(hilfsbild.state_path(device_config), now, mode == "night")
+            seite, tasten_frisch = hilfsbild.pruefen(hilfsbild.state_path(device_config), now, mode == "night")
         except Exception:  # Zusatz: nie das ganze Bild verlieren
-            hilfe_an = False
+            seite = None
             logger.exception("Zustand der Tasten konnte nicht gelesen werden")
-        if hilfe_an:
+        if seite == "hilfe":
             return self.hilfe_image(settings, device_config, now, dimensions, night_win, flag, week_win, month_win)
+        if seite == "wetter":
+            try:
+                image = self.wetter_image(settings, device_config, now, dimensions, tz, flag)
+            except Exception:  # Zusatz: ohne Wetterseite lieber das normale Bild als gar keins
+                image = None
+                logger.exception("Wetterseite konnte nicht gezeichnet werden")
+            if image is not None:
+                return image
+            tasten_frisch = True  # die Seite ist ausgefallen: das normale Bild frisch zeichnen, nicht aus dem Cache
+        if seite == "ruhig":
+            try:
+                image = self.ruhig_image(settings, device_config, now, dimensions, tz, flag)
+            except Exception:  # Zusatz: ohne ruhiges Bild lieber das normale Bild als gar keins
+                image = None
+                logger.exception("Ruhiges Bild konnte nicht gezeichnet werden")
+            if image is not None:
+                return image
+            tasten_frisch = True
         if tasten_frisch:
             logger.info("Tasten: neu gezeichnet, Bild-Caches übersprungen")
         forced = tasten_frisch or self._manual_refresh()  # „Jetzt aktualisieren“ oder Taste A: nie den Cache nutzen
@@ -924,6 +943,108 @@ class Tagesdashboard(BasePlugin):
             hilfsbild.note_draw(now, next_at, every)
         except Exception:  # Zusatz fürs Hilfsbild – nie das Bild kosten
             logger.exception("Zeichenvorgang fürs Hilfsbild nicht gemerkt")
+
+    def wetter_image(self, settings, device_config, now, dimensions, tz, flag):
+        """Wetterseite „Wetter groß“ (seit 1.56, Taste B): aktuelles Wetter, fünf Tage als Karten mit Symbolen und ein
+        3-Stunden-Streifen für heute und die Nacht. Wie das Hilfsbild: nie im Bild-Cache, nicht in der Statusanzeige.
+        Gibt None zurück, wenn es keine Vorhersage gibt (dann zeichnet der Aufrufer das normale Bild)."""
+        today = now.date()
+        weather = self.load_weather(settings, tz, now, today, flag, days=6)
+        w, recs, sun = weather["dwd_plugin"], weather["records"], weather["sun_cache"]
+        if not recs:
+            return None
+
+        def ic(r):
+            sd = sun(r["dt"].date())
+            isd = sd[0] <= r["dt"] < sd[1] if sd[0] and sd[1] else 7 <= r["dt"].hour < 18
+            return dwd.refine_icon(r.get("icon"), r.get("precipitation"), r.get("cloud_cover"), isd)
+
+        # Streifen: die nächsten 24 Stunden, davon jede dritte volle Stunde (0, 3, 6 … 21 Uhr)
+        nxt = [r for r in recs if r["dt"] >= now - timedelta(minutes=30) and r.get("temperature") is not None][:24]
+        hours = []
+        for r in nxt:
+            if r["dt"].hour % 3:
+                continue
+            p = r.get("precipitation") or 0
+            hours.append({"h": r["dt"].hour, "temp": dwd.de_num(r["temperature"]), "svg": icons.weather_icon(ic(r), "wg-hi"),
+                          "p": p, "prob": r.get("precipitation_probability"),
+                          "wind": dwd.de_num(r.get("wind_speed") or 0), "dir": icons.wind_arrow(r.get("wind_direction"), "wg-wa")})
+        days = []
+        for i in range(5):
+            d = today + timedelta(days=i)
+            dd = [r for r in recs if r["dt"].date() == d]
+            sm = ansichten.day_summary(w, dwd, icons, recs, d, "wg-di")
+            if not sm:
+                continue
+            mid = [r for r in dd if 9 <= r["dt"].hour <= 18 and r.get("wind_direction") is not None]
+            gust = max([r.get("wind_gust_speed") or 0 for r in dd] or [0])
+            sunh = sum((r.get("sunshine") or 0) for r in dd) / 60.0
+            wavg = sum((r.get("wind_speed") or 0) for r in dd) / max(len(dd), 1)
+            days.append(dict(sm, short="Heute" if i == 0 else ("Morgen" if i == 1 else WOCHENTAGE_KURZ[d.weekday()]),
+                             date=f"{d.day}.{d.month}.", sun=dwd.de_num(sunh), wavg=dwd.de_num(wavg), gust=dwd.de_num(gust),
+                             dir=icons.wind_arrow(mid[len(mid) // 2]["wind_direction"], "wg-wa") if mid else ""))
+        if not days:
+            return None
+        sr, ss = sun(today)
+        extra = {}
+        try:  # Pollen nur, wenn es welche gibt (Einstellungen wie die Wetter-Kachel)
+            pc = pollen.read_config(lambda k: self._opt(settings, k), flag)
+            pd = pollen.load(pc, now) if pc else None
+            if pd:
+                extra["pollen"] = f"{pd['lead']} · {pd['word']}" + (f" +{pd['more']}" if pd["more"] else "")
+        except Exception:  # Zusatz: die Seite braucht keine Pollen
+            logger.exception("Pollen für die Wetterseite nicht gelesen")
+        if sr and ss:
+            extra["daylen"] = (lambda m: f"{m // 60}:{m % 60:02d} h")(int((ss - sr).total_seconds() // 60))
+        alert = weather.get("alert")
+        wetter = {
+            "place": weather["place"], "stand": f"{now.hour}:{now.minute:02d}",
+            "hours": hours, "days": days, "extra": extra, "uv": weather.get("uv"),
+            "alert": (alert.get("event") if isinstance(alert, dict) else alert) or None,
+            "sr": sr.strftime("%-H:%M") if sr else "", "ss": ss.strftime("%-H:%M") if ss else "",
+            "mic": {k: icons.metric_icon(k, "wg-mi") for k in ("sunrise", "sunset", "sunshine", "precip", "gust", "pollen")},
+        }
+        params = {"wetter": wetter, "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
+                  "plugin_settings": settings}
+        logger.info("Tasten: Wetterseite")
+        zeichensatz.utf8_templates(self)
+        image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
+        if not image:
+            raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
+        if eink is not None:
+            image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
+        return image
+
+    def ruhig_image(self, settings, device_config, now, dimensions, tz, flag):
+        """Ruhiges Bild (seit 1.57, Taste C): Tageskunst (tageskunst.py, das Datum bestimmt Farben und Formen) mit einer
+        Wetterkarte unten links – Datum, Symbol, Temperatur, Zustand, Höchst-/Tiefstwert und Regenwahrscheinlichkeit.
+        Wie die Wetterseite: nie im Bild-Cache, nicht in der Statusanzeige. Fällt das Wetter aus, steht die Karte
+        nur mit dem Datum da – das Bild selbst braucht keine Daten."""
+        today = now.date()
+        karte = {"date": f"{WOCHENTAGE[today.weekday()]}, {today.day}. {MONATE[today.month - 1]}"}
+        try:
+            weather = self.load_weather(settings, tz, now, today, flag, days=2)
+            sm = ansichten.day_summary(weather["dwd_plugin"], dwd, icons, weather["records"], today)
+            if weather.get("temp") is not None:
+                karte.update(
+                    icon=weather["icon"].replace('class="cur-icon"', 'class="ru-icon"'),
+                    temp=weather["temp"], text=weather["text"],
+                    sub=" · ".join(p for p in (
+                        f"↑{sm['tmax']}° ↓{sm['tmin']}°" if sm else None,
+                        f"Regen {sm['prob']} %" if sm and sm.get("prob") is not None else None) if p))
+        except Exception:  # Zusatz: die Karte braucht kein Wetter
+            logger.exception("Wetter für das ruhige Bild nicht gelesen")
+        w, h = dimensions
+        params = {"ruhig": {"art": tageskunst.svg(today, w, h), "karte": karte},
+                  "orientation": "portrait" if h > w else "landscape", "plugin_settings": settings}
+        logger.info("Tasten: ruhiges Bild (Tageskunst %s)", today.isoformat())
+        zeichensatz.utf8_templates(self)
+        image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
+        if not image:
+            raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
+        if eink is not None:
+            image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
+        return image
 
     def hilfe_image(self, settings, device_config, now, dimensions, night_win, flag, week_win=None, month_win=None):
         """Hilfsbild (seit 1.49, Taste D): Belegung der Tasten, Version, Zustand des Pi. Ohne Datenabrufe, geht

@@ -192,7 +192,19 @@ check(w.dienst.press("A") == "neu", "Nacht, aber ohne Dashboard (kein Nachtbild)
 
 # ---------------------------------------------------------------- B und C
 w = Welt([pl("Tag", "00:00", "24:00", [DASH])], at(10), "bc")
-check(w.dienst.press("B") == "frei" and w.dienst.press("C") == "frei" and not w.posts and not w.state.exists(), "B und C: nicht belegt, nichts passiert")
+check(w.dienst.press("B") == "wetter-auf" and w.zustand().get("wetter_bis") == w.t + tasten.WETTER_SEKUNDEN, "B: Wetterseite auf (seit 1.1)")
+check(w.dienst.press("B") == "wetter-zu" and w.zustand().get("wetter_bis") == 0, "B nochmal: Wetterseite zu")
+check(w.dienst.press("C") == "ruhig-auf" and w.zustand().get("ruhig_bis") == w.t + tasten.RUHIG_SEKUNDEN, "C: ruhiges Bild auf (seit 1.2)")
+check(w.zustand().get("hilfe_bis") in (None, 0) and w.zustand().get("wetter_bis") in (None, 0), "C: andere Seiten bleiben zu")
+check(w.posts[-1][1]["plugin_id"] == "tagesdashboard", "C: das Dashboard wird angestoßen")
+check(w.dienst.press("C") == "ruhig-zu" and w.zustand().get("ruhig_bis") == 0, "C nochmal: ruhiges Bild zu")
+w.dienst.press("C")
+check(w.dienst.press("D") == "hilfe-auf" and w.zustand().get("ruhig_bis") == 0, "D während C: Hilfsbild ersetzt das ruhige Bild")
+w = Welt([pl("Tag", "00:00", "24:00", [DASH])], at(10), "bc2")
+check(w.dienst.press("C", lang=True) == "frei", "C lang: nicht belegt")
+check(tasten.RUHIG_SEKUNDEN == hilfsbild.RUHIG_SEKUNDEN, "RUHIG_SEKUNDEN stimmt mit hilfsbild.py überein")
+w = Welt([pl("Tag", "00:00", "24:00", [DASH_NACHT])], at(2), "bc3")
+check(w.dienst.press("C") == "nacht" and not w.posts, "C nachts: nichts getan")
 
 # ---------------------------------------------------------------- Fehler
 for how, label in (("http", "InkyPi lehnt ab (400)"), ("net", "InkyPi nicht erreichbar")):
@@ -217,8 +229,12 @@ FALL, RISE = "fall", "rise"
 
 
 class Ev:
+    _t = 0  # Attrappe der Flankenzeit: jede Flanke 10 ms nach der vorigen (kurzer Druck, seit Dienst 1.1 nötig)
+
     def __init__(self, pin, kind):
         self.line_offset, self.event_type = pin, kind
+        Ev._t += 10_000_000
+        self.timestamp_ns = Ev._t
 
 
 class Req:
@@ -261,7 +277,7 @@ class Skript:
     def next_deadline(self):
         return None
 
-    def press(self, letter):
+    def press(self, letter, lang=False):
         self.pressed.append(letter)
         # Während des „Auftrags“ kommen zwei weitere Drücke und ein Loslassen an
         self.req.batches.append([Ev(24, FALL), Ev(5, FALL), Ev(5, RISE)])

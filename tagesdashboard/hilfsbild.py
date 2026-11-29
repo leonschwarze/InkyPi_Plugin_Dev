@@ -13,6 +13,10 @@ device.json (STATE_FILE), die der Dienst schreibt und dieses Modul liest:
               bliebe unsichtbar.
   hilfe_bis   Unix-Zeit, bis zu der das Hilfsbild (Taste D) stehen soll; 0 oder in der Vergangenheit =
               kein Hilfsbild.
+  wetter_bis  dasselbe für die Seite „Wetter groß“ (Taste B, seit 1.56).
+  ruhig_bis   dasselbe für das ruhige Bild, die Tageskunst mit Wetterkarte (Taste C, seit 1.57).
+              Es steht immer nur eine der drei Seiten; geraten mehrere in die Datei, gewinnt das Hilfsbild, dann
+              die Wetterseite, dann das ruhige Bild.
 
 Warum eine Datei und nicht „Jetzt aktualisieren“: InkyPis Weg für externe Aufrufe,
 /display_plugin_instance, ist kein ManualRefresh – `_manual_refresh()` im Dashboard erkennt ihn nicht.
@@ -33,9 +37,13 @@ logger = logging.getLogger(__name__)
 STATE_FILE = "tasten_zustand.json"
 HILFE_SEKUNDEN = 180   # so lange steht das Hilfsbild (der Dienst setzt hilfe_bis = jetzt + HILFE_SEKUNDEN);
                        # Zeichnen und Display brauchen davon etwa eine Minute – zu sehen ist es rund zwei
+WETTER_SEKUNDEN = 180  # ebenso für die Wetterseite (Taste B, seit 1.56); muss zu tasten.WETTER_SEKUNDEN passen
+RUHIG_SEKUNDEN = 180   # ebenso für das ruhige Bild (Taste C, seit 1.57); muss zu tasten.RUHIG_SEKUNDEN passen
+SEITEN = [("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
+LANG_SEKUNDEN = 5      # so lange hält man eine Taste für den langen Druck (seit 1.56); muss zu tasten.LANG_SEKUNDEN passen
 
 _seen_neu = None       # zuletzt gesehener Zähler (Modulspeicher; nach einem Neustart zählt der erste Blick als neu)
-_hilfe_war = False     # beim letzten Zeichnen stand das Hilfsbild → danach einmal frisch zeichnen
+_hilfe_war = False     # beim letzten Zeichnen stand eine Seite (Hilfsbild, Wetter, ruhiges Bild) → danach einmal frisch zeichnen
 _last_draw = None      # letzter echter Zeichenvorgang des Dashboards (seit 1.51), siehe note_draw
 
 
@@ -56,11 +64,18 @@ def load(path):
         return {}
 
 
-def check(path, now, night=False):
-    """Was haben die Tasten dem Dashboard aufgetragen? -> (hilfe_an, frisch).
+def _bis(state, key, now):
+    """Läuft die Seite, deren Ende unter `key` steht, noch? (Zahl, kein bool, in der Zukunft)"""
+    until = state.get(key)
+    return isinstance(until, (int, float)) and not isinstance(until, bool) and now.timestamp() < until
 
-    hilfe_an  Hilfsbild statt des Dashboards zeichnen (nie im Nachtbild)
-    frisch    Bild-Caches diesmal überspringen (neuer Zähler, oder das Hilfsbild ist gerade vorbei)
+
+def pruefen(path, now, night=False):
+    """Was haben die Tasten dem Dashboard aufgetragen? -> (seite, frisch)   (seit 1.56)
+
+    seite     None (normales Bild), "hilfe" (Taste D), "wetter" (Taste B) oder "ruhig" (Taste C, seit 1.57) – nie im
+              Nachtbild
+    frisch    Bild-Caches diesmal überspringen (neuer Zähler, oder eine Seite ist gerade vorbei)
 
     Der Zähler gilt mit diesem Aufruf als gesehen – auch nachts (dann ist der Tastendruck zu spät
     gekommen und wird nicht später nachgeholt)."""
@@ -69,16 +84,22 @@ def check(path, now, night=False):
     neu = state.get("neu")
     frisch = neu is not None and neu != _seen_neu and not night   # nachts bleibt der Cache (das Nachtbild friert ein)
     _seen_neu = neu
-    until = state.get("hilfe_bis")
-    hilfe = (not night and isinstance(until, (int, float)) and not isinstance(until, bool)
-             and now.timestamp() < until)
-    if hilfe:
+    seite = None
+    if not night:
+        seite = next((name for key, name in SEITEN if _bis(state, key, now)), None)
+    if seite:
         _hilfe_war = True
-        return True, frisch
+        return seite, frisch
     if _hilfe_war:
         _hilfe_war = False
-        frisch = frisch or not night   # nach dem Hilfsbild einmal frisch zeichnen – nachts gilt wie immer der Cache
-    return False, frisch
+        frisch = frisch or not night   # nach einer Seite einmal frisch zeichnen – nachts gilt wie immer der Cache
+    return None, frisch
+
+
+def check(path, now, night=False):
+    """Wie pruefen(), aber nur für das Hilfsbild (seit 1.49) -> (hilfe_an, frisch). Bleibt für die Tests."""
+    seite, frisch = pruefen(path, now, night)
+    return seite == "hilfe", frisch
 
 
 def note_draw(at, next_at=None, every_min=None):
@@ -111,11 +132,11 @@ def reset():
 
 
 KEYS = [
-    # (Buchstabe, Titel, Zusatz) – Titel None = nicht belegt
-    ("A", "Jetzt neu zeichnen", "Holt frische Daten, dauert etwa eine Minute"),
-    ("B", None, None),
-    ("C", None, None),
-    ("D", "Diese Hilfe", f"Noch einmal drücken schließt sie, sonst nach {HILFE_SEKUNDEN // 60} Minuten"),
+    # (Buchstabe, Titel, Zusatz, Titel bei langem Druck) – Titel None = nicht belegt
+    ("A", "Neu zeichnen", f"Holt frische Daten, dauert etwa eine Minute. {LANG_SEKUNDEN} s halten: Update jetzt", "Update"),
+    ("B", "Wetter groß", f"Noch einmal drücken schließt es, sonst nach {WETTER_SEKUNDEN // 60} Minuten", None),
+    ("C", "Ruhiges Bild", f"Tageskunst mit Wetter. Noch einmal drücken schließt es, sonst nach {RUHIG_SEKUNDEN // 60} Minuten", None),
+    ("D", "Diese Hilfe", f"Noch einmal drücken schließt sie, sonst nach {HILFE_SEKUNDEN // 60} Minuten. {LANG_SEKUNDEN} s halten: Pi herunterfahren", "Ausschalten"),
 ]
 
 
@@ -141,7 +162,8 @@ def pi_lines(pi_parts):
 def build(version, now, pi_parts, night_text=None):
     """Alles, was das Template fürs Hilfsbild braucht."""
     return {
-        "tasten": [{"letter": k, "title": t, "sub": s} for k, t, s in KEYS],
+        "tasten": [{"letter": k, "title": t, "sub": s, "lang": lg} for k, t, s, lg in KEYS],
+        "lang_s": LANG_SEKUNDEN,
         "version": version or "",
         "stand": f"{now.hour}:{now.minute:02d}",
         "pi": pi_lines(pi_parts),

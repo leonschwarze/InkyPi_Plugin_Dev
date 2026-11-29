@@ -37,7 +37,7 @@
       {% for k in hilfe.tasten %}
       <li class="hf-key{% if not k.title %} free{% endif %}">
         <span class="hf-cap">{{ k.letter }}</span>
-        <span class="hf-txt">{% if k.title %}<b>{{ k.title }}</b><small>{{ k.sub }}</small>{% else %}<b>nicht belegt</b>{% endif %}</span>
+        <span class="hf-txt">{% if k.title %}<b>{{ k.title }}</b>{% if k.lang %}<em>{{ hilfe.lang_s }} s: {{ k.lang }}</em>{% endif %}<small>{{ k.sub }}</small>{% else %}<b>nicht belegt</b>{% endif %}</span>
       </li>
       {% endfor %}
     </ul>
@@ -72,6 +72,66 @@
     <span><i class="hf-led"></i>Die LED leuchtet, solange das Display arbeitet.</span>
     {% if hilfe.night_text %}<span>{{ hilfe.night_text }}</span>{% endif %}
   </footer>
+</div>
+{% elif wetter %}
+<!-- ===================== Wetterseite „Wetter groß“ (seit 1.56, Taste B) ===================== -->
+<div lang="de" class="wg {{ orientation }}">
+  <header class="wg-head">
+    <span class="wg-title">Wetter</span>
+    <span class="wg-place">{{ wetter.place }} · Stand {{ wetter.stand }}</span>
+  </header>
+  {% if wetter.alert %}<div class="wg-alert">▲ {{ wetter.alert }}</div>{% endif %}
+  <div class="wg-body">
+    <div class="wg-info">
+      <span>{{ wetter.mic.sunrise | safe }}{{ wetter.sr }}</span>
+      <span>{{ wetter.mic.sunset | safe }}{{ wetter.ss }}</span>
+      {% if wetter.extra.pollen %}<span class="pol">{{ wetter.mic.pollen | safe }}{{ wetter.extra.pollen }}</span>{% endif %}
+      {% if wetter.uv is not none %}<span class="uv"><b class="uvb">UV</b>{{ wetter.uv }}</span>{% endif %}
+      {% if wetter.extra.daylen %}<span class="dl">{{ wetter.extra.daylen }}</span>{% endif %}
+    </div>
+    <div class="wg-days" style="--n: {{ wetter.days|length }}">
+      {% for d in wetter.days %}
+      <div class="wg-day{% if d.rainy %} wet{% endif %}">
+        <div class="wg-dl">{{ d.short }}<small>{{ d.date }}</small></div>
+        <div class="wg-dm"><span class="wg-dsv">{{ d.icon | safe }}</span><span class="wg-dt"><b>{{ d.tmax }}°</b><span>{{ d.tmin }}°</span></span></div>
+        <div class="wg-r">{{ wetter.mic.precip | safe }}<b>{{ d.prob if d.prob is not none else 0 }} %</b>{% if d.precip != '0' %}<small>{{ d.precip }} mm</small>{% endif %}</div>
+        <div class="wg-r">{{ wetter.mic.sunshine | safe }}<b>{{ d.sun }} h</b></div>
+        <div class="wg-r">{{ d.dir | safe }}<b>{{ d.wavg }}</b><span class="wg-g">{{ wetter.mic.gust | safe }}<b>{{ d.gust }}</b></span></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if wetter.hours %}
+    <div class="wg-sec">Heute und die Nacht</div>
+    <div class="wg-hours" style="--n: {{ wetter.hours|length }}">
+      {% for h in wetter.hours %}
+      <div class="wg-h">
+        <div class="wg-hh">{{ h.h }}</div>
+        <div class="wg-hs">{{ h.svg | safe }}</div>
+        <div class="wg-ht">{{ h.temp }}°</div>
+        <div class="wg-hr">{% if h.p >= 0.05 %}<i class="{{ 'r' if h.p >= 4 else ('m' if h.p >= 1 else 'l') }}" style="height: {{ [[h.p / 4 * 100, 28]|max, 100]|min }}%"></i>{% endif %}</div>
+        <div class="wg-hp">{% if h.prob is not none and h.prob >= 20 %}{{ h.prob }} %{% else %}&nbsp;{% endif %}</div>
+        <div class="wg-hw">{{ h.dir | safe }}{{ h.wind }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% elif ruhig %}
+<!-- ===================== Ruhiges Bild: Tageskunst mit Wetterkarte (seit 1.57, Taste C) ===================== -->
+<div lang="de" class="ru {{ orientation }}">
+  <div class="ru-art">{{ ruhig.art | safe }}</div>
+  <div class="ru-card">
+    <div class="ru-date">{{ ruhig.karte.date }}</div>
+    {% if ruhig.karte.temp is defined %}
+    <div class="ru-row">
+      <span class="ru-sv">{{ ruhig.karte.icon | safe }}</span>
+      <span class="ru-temp">{{ ruhig.karte.temp }}°</span>
+      <span class="ru-cond">{{ ruhig.karte.text }}</span>
+    </div>
+    {% if ruhig.karte.sub %}<div class="ru-sub">{{ ruhig.karte.sub }}</div>{% endif %}
+    {% endif %}
+  </div>
 </div>
 {% elif urlaub %}
 <!-- ===================== Urlaubsbild (Abfahrtstafel) ===================== -->

@@ -37,10 +37,10 @@ systemctl daemon-reload
 systemctl enable --now "$DIENST"
 
 echo
-echo "Fertig. Taste A zeichnet das Dashboard neu, Taste D zeigt das Hilfsbild (noch einmal D schließt es)."
-echo "Nachts (im Nachtbild) tun die Tasten nichts. Die LED leuchtet, solange das Display arbeitet."
+echo "Fertig. A kurz: neu zeichnen · A 5 s halten: Update jetzt · B: Wetterseite · C: ruhiges Bild · D: Hilfsbild · D 5 s halten: ausschalten."
+echo "Nachts (im Nachtbild) tun die Tasten nichts. Die LED leuchtet, solange das Display arbeitet; bei langem Druck blinkt sie."
 echo "Mitlesen:  journalctl -u $DIENST -f"
-echo "Ohne Taste ausprobieren:  sudo $PY $ZIEL/tasten.py --druck A   (oder D)"
+echo "Ohne Taste ausprobieren:  sudo $PY $ZIEL/tasten.py --druck A   (oder B, C, D; mit --lang der lange Druck – D --lang fährt wirklich herunter)"
 echo
-echo "Das Hilfsbild braucht das Tagesdashboard ab Version 1.49 (Ordner tagesdashboard/ ersetzen,"
+echo "Die Wetterseite (B) braucht das Tagesdashboard ab Version 1.56, das ruhige Bild (C) ab 1.57, das Hilfsbild ab 1.49 (Ordner tagesdashboard/ ersetzen,"
 echo "sudo systemctl restart inkypi.service). Taste A wirkt auch ohne – dann aber mit dem Bild-Cache des Dashboards."

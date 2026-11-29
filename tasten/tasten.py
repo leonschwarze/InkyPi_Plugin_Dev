@@ -4,12 +4,16 @@ InkyPi kennt keine Tasten. Dieser kleine Dienst läuft deshalb neben InkyPi (sys
 `inkypi-tasten.service`), liest die Tasten und spricht InkyPi über dessen Weboberfläche an – genau wie der
 Knopf „Display“ dort. Das Display selbst gehört weiter InkyPi; der Dienst fasst es nie an.
 
-Belegung (Druck, kein langer Druck):
-  A  Jetzt neu zeichnen   – das Dashboard zeichnet mit frischen Daten, ohne seinen Bild-Cache
-  B  (frei)
-  C  (frei)
-  D  Hilfsbild            – Belegung, Version, Zustand des Pi; noch einmal D schließt es, sonst nach 3 Minuten
-Nachts (im Nachtbild des Dashboards) tun die Tasten nichts.
+Belegung (kurz = unter 1 s, lang = 5 s halten):
+  A  kurz  Jetzt neu zeichnen – das Dashboard zeichnet mit frischen Daten, ohne seinen Bild-Cache
+     lang  Update jetzt       – startet `inkypi-update` (signiertes Update, wie der Knopf in den Einstellungen)
+  B  kurz  Wetterseite        – „Wetter groß“ (Dashboard, seit 1.56); noch einmal B schließt sie, sonst nach 3 Minuten
+  C  kurz  Ruhiges Bild       – Tageskunst mit Wetterkarte (Dashboard, seit 1.57); noch einmal C schließt es, sonst nach 3 Minuten
+  D  kurz  Hilfsbild          – Belegung, Version, Zustand des Pi; noch einmal D schließt es, sonst nach 3 Minuten
+     lang  Ausschalten        – `systemctl poweroff` (das Ausschaltbild zeigt dann „Bis bald“); die LED bleibt an
+Der lange Druck (seit 1.1): Wer eine Taste länger als 1 s hält, bei dem blinkt die LED – das heißt „langer Druck
+läuft“. Loslassen vor 5 s bricht ab (es passiert nichts); nach 5 s löst die Aktion aus, noch bevor man loslässt.
+Nachts (im Nachtbild des Dashboards) tun die Tasten nichts, auch nicht lang.
 
 Die Antwort von InkyPi kommt erst, wenn das Display fertig ist (Zeichnen plus Bildwechsel, grob 30–60 s).
 Die LED des Boards (GPIO 13) leuchtet in dieser Zeit. Tasten, die währenddessen gedrückt werden, zählen
@@ -20,8 +24,9 @@ device.json (siehe tagesdashboard/hilfsbild.py). Der Dienst schreibt sie, das Da
 
 Aufrufe:
   tasten.py                 der Dienst (systemd): Tasten lesen, Aufträge ausführen
-  tasten.py --druck A|D     die Aktion einer Taste ausführen, ohne die Taste zu drücken (Test des Weges bis
-                            zum Display; der Dienst darf dabei laufen)
+  tasten.py --druck A|B|D   die Aktion einer Taste ausführen, ohne die Taste zu drücken (Test des Weges bis
+                            zum Display; der Dienst darf dabei laufen); mit --lang die des langen Drucks
+                            (Achtung: D --lang fährt den Pi wirklich herunter)
   tasten.py --probe         Prüfung bei der Installation: Einstellungen, Dashboard in der Playlist, GPIO-Chip
   tasten.py --version
 
@@ -32,7 +37,9 @@ import glob
 import json
 import os
 import re
+import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -41,7 +48,7 @@ import urllib.request
 from datetime import datetime, timedelta, time as dtime
 from pathlib import Path
 
-VERSION = "1.0"
+VERSION = "1.2"
 INKYPI = Path("/usr/local/inkypi")
 DEVICE_JSON = INKYPI / "src" / "config" / "device.json"
 STATE_FILE = DEVICE_JSON.with_name("tasten_zustand.json")   # muss zu hilfsbild.STATE_FILE im Dashboard passen
@@ -53,6 +60,13 @@ PINS = {"A": 5, "B": 6, "C": 16, "D": 24}   # BCM-Nummern, von oben nach unten (
 LED_PIN = 13                                # LED des Boards (Pimoroni-Beispiel: an, solange das Display arbeitet)
 DEBOUNCE_MS = 20                            # Kontaktprellen
 HILFE_SEKUNDEN = 180                        # muss zu hilfsbild.HILFE_SEKUNDEN im Dashboard passen
+WETTER_SEKUNDEN = 180                       # ebenso hilfsbild.WETTER_SEKUNDEN (Wetterseite, Taste B, seit 1.1)
+RUHIG_SEKUNDEN = 180                        # ebenso hilfsbild.RUHIG_SEKUNDEN (ruhiges Bild, Taste C, seit 1.2)
+LANG_SEKUNDEN = 5                           # so lange hält man für den langen Druck; muss zu hilfsbild.LANG_SEKUNDEN passen
+KURZ_MAX = 1.0                              # s: kürzer = kurzer Druck; ab hier blinkt die LED („langer Druck läuft“)
+BLINK_TAKT = 0.25                           # s, Wechsel der LED beim Warnblinken
+UPDATE_BEFEHL = Path("/usr/local/bin/inkypi-update")
+UPDATE_UNIT = "inkypi-update-jetzt"         # wie freigabe.UNIT im Dashboard (zwei Läufe zugleich lehnt systemd ab)
 POLL = 1.0                                  # s, höchstens so lange wartet die Schleife auf eine Taste
 
 # Nachtfenster so lesen wie das Dashboard (Standardwerte und Regeln aus tagesdashboard.py: DEFAULTS, SINCE_VERSION, _opt)
@@ -195,21 +209,48 @@ def _http(url, data=None, timeout=10):
         return r.status, r.read().decode("utf-8", "replace")
 
 
+SEITEN = {  # Schlüssel in der Zustandsdatei -> (Name im Protokoll und im Rückgabewort, Dauer in s)
+    "hilfe_bis": ("hilfe", "Hilfsbild", lambda: HILFE_SEKUNDEN),
+    "wetter_bis": ("wetter", "Wetterseite", lambda: WETTER_SEKUNDEN),
+    "ruhig_bis": ("ruhig", "Ruhiges Bild", lambda: RUHIG_SEKUNDEN),
+}
+BELEGUNG = {   # (Taste, lang?) -> Aktion; alles andere ist nicht belegt
+    ("A", False): "neu", ("A", True): "update",
+    ("B", False): "wetter",
+    ("C", False): "ruhig",
+    ("D", False): "hilfe", ("D", True): "ausschalten",
+}
+
+
 class Dienst:
     """Die Aktionen der Tasten, ohne GPIO (so lässt sich alles ohne Hardware prüfen).
 
-    led(an: bool) schaltet die LED; clock() liefert die Unix-Zeit; post(url, daten, timeout) ruft InkyPi."""
+    led(an: bool) schaltet die LED; clock() liefert die Unix-Zeit; post(url, daten, timeout) ruft InkyPi;
+    run_cmd(args, ...) startet Programme (systemd-run, systemctl); sleep(s) wartet beim LED-Blinken."""
 
     def __init__(self, device_path=DEVICE_JSON, state_path=STATE_FILE, base=INKYPI_URL, led=None, clock=time.time,
-                 post=_http, now=None):
+                 post=_http, now=None, run_cmd=subprocess.run, sleep=time.sleep, update_cmd=UPDATE_BEFEHL):
         self.device_path, self.state_path, self.base = device_path, state_path, base
         self.led = led or (lambda on: None)
         self.clock, self.post = clock, post
+        self.run_cmd, self.sleep, self.update_cmd = run_cmd, sleep, update_cmd
         self.now = now or None           # Tests: feste Ortszeit; sonst aus der Zeitzone in device.json
-        self.help_end = None             # Unix-Zeit, zu der das Hilfsbild abläuft (dann noch einmal zeichnen)
-        until = read_state(state_path).get("hilfe_bis")
-        if isinstance(until, (int, float)) and until > self.clock():
-            self.help_end = float(until)  # nach einem Neustart des Dienstes das Ende des laufenden Hilfsbilds nicht verlieren
+        # Unix-Zeit, zu der die jeweilige Seite abläuft (dann noch einmal frisch zeichnen); es steht nur eine zugleich
+        self.ends = dict.fromkeys(SEITEN)
+        state = read_state(state_path)
+        for key in SEITEN:
+            until = state.get(key)
+            if isinstance(until, (int, float)) and not isinstance(until, bool) and until > self.clock():
+                self.ends[key] = float(until)  # nach einem Neustart des Dienstes das Ende der laufenden Seite nicht verlieren
+
+    @property
+    def help_end(self):
+        """Ende des Hilfsbilds (wie bis 1.0; die Wetterseite hat `ends["wetter_bis"]`)."""
+        return self.ends["hilfe_bis"]
+
+    @help_end.setter
+    def help_end(self, value):
+        self.ends["hilfe_bis"] = value
 
     # -- Hilfen
     def _local_now(self, device):
@@ -226,6 +267,11 @@ class Dienst:
         """Zähler `neu` um eins erhöhen (das Dashboard zeichnet dann ohne Bild-Cache)."""
         n = read_state(self.state_path).get("neu")
         return self._set_state(neu=(n if isinstance(n, int) and not isinstance(n, bool) else 0) + 1, **changes)
+
+    def _seiten_zu(self):
+        """Alle Seiten als beendet merken -> die Änderungen für die Zustandsdatei (alle Enden auf 0)."""
+        self.ends = dict.fromkeys(SEITEN)
+        return dict.fromkeys(SEITEN, 0)
 
     def _display(self, playlist, plugin_id, name):
         """InkyPis Knopf „Display“: zeigt die Instanz, antwortet erst nach dem Bildwechsel. LED an, solange das läuft."""
@@ -246,26 +292,41 @@ class Dienst:
         log(f"Display fertig: {name} ({plugin_id}, Playlist {playlist}) nach {time.monotonic() - t0:.1f} s")
         return True
 
+    def _blink(self, n, dauer=0.15):
+        """Rückmeldung an der LED: n-mal kurz an und aus."""
+        for _ in range(n):
+            self.led(True)
+            self.sleep(dauer)
+            self.led(False)
+            self.sleep(dauer)
+
     # -- Tasten
-    def press(self, letter):
-        """Aktion einer Taste. Gibt ein Stichwort zurück (fürs Protokoll und die Tests):
-        „neu“, „hilfe-auf“, „hilfe-zu“, „nacht“, „frei“, „keine-playlist“, „kein-dashboard“, „fehler“."""
-        if letter not in ("A", "D"):
-            log(f"Taste {letter}: nicht belegt")
+    def press(self, letter, lang=False):
+        """Aktion einer Taste (lang = 5 s gehalten). Gibt ein Stichwort zurück (fürs Protokoll und die Tests):
+        „neu“, „hilfe-auf“, „hilfe-zu“, „wetter-auf“, „wetter-zu“, „ruhig-auf“, „ruhig-zu“, „update“, „update-laeuft“, „kein-update“, „aus“,
+        „nacht“, „frei“, „keine-playlist“, „kein-dashboard“, „fehler“."""
+        art = "lang" if lang else "kurz"
+        aktion = BELEGUNG.get((letter, bool(lang)))
+        if not aktion:
+            log(f"Taste {letter} ({art}): nicht belegt")
             return "frei"
         try:
             device = load_device(self.device_path)
         except (OSError, ValueError) as e:
-            log(f"Taste {letter}: device.json nicht lesbar ({e})")
+            log(f"Taste {letter} ({art}): device.json nicht lesbar ({e})")
             return "fehler"
         now = self._local_now(device)
         dash = dashboard_instance(device, now)
         if dash and is_night(dash[3], now):   # ohne Dashboard gibt es kein Nachtbild, an dem man sich richten könnte
-            log(f"Taste {letter}: Nachtbild – nichts getan")
+            log(f"Taste {letter} ({art}): Nachtbild – nichts getan")
             return "nacht"
-        if letter == "A":
+        if aktion == "neu":
             return self._neu(device, now)
-        return self._hilfe(dash)
+        if aktion == "update":
+            return self._update()
+        if aktion == "ausschalten":
+            return self._ausschalten()
+        return self._seite(f"{aktion}_bis", dash)  # „hilfe“ -> hilfe_bis, „wetter“ -> wetter_bis, „ruhig“ -> ruhig_bis
 
     def _neu(self, device, now):
         target = active_instance(device, now)
@@ -273,54 +334,161 @@ class Dienst:
             log("Taste A: keine aktive Playlist mit Plugins – nichts zu zeichnen")
             return "keine-playlist"
         playlist, plugin_id, name, _ = target
-        self.help_end = None
-        self._bump(hilfe_bis=0)   # auch ein laufendes Hilfsbild schließt A
+        self._bump(**self._seiten_zu())   # auch eine offene Seite schließt A
         log(f"Taste A: neu zeichnen ({name})")
         return "neu" if self._display(playlist, plugin_id, name) else "fehler"
 
-    def _hilfe(self, dash):
+    def _seite(self, key, dash):
+        """Hilfsbild (Taste D) oder Wetterseite (Taste B): auf, wenn zu; zu, wenn schon offen. Es steht nur eine."""
+        wort, titel, dauer = SEITEN[key]
         if not dash or not dash[4]:
-            log("Taste D: kein Dashboard in der aktiven Playlist – kein Hilfsbild")
+            log(f"{titel}: kein Dashboard in der aktiven Playlist – keine Seite")
             return "kein-dashboard"
         playlist, plugin_id, name = dash[:3]
         now_ts = self.clock()
-        if self.help_end and self.help_end > now_ts:   # läuft schon → schließen
-            self.help_end = None
-            self._bump(hilfe_bis=0)
-            log("Taste D: Hilfsbild schließen")
-            return "hilfe-zu" if self._display(playlist, plugin_id, name) else "fehler"
-        self.help_end = now_ts + HILFE_SEKUNDEN
-        self._set_state(hilfe_bis=self.help_end)
-        log(f"Taste D: Hilfsbild für {HILFE_SEKUNDEN} s")
+        if self.ends[key] and self.ends[key] > now_ts:   # läuft schon → schließen
+            self._bump(**self._seiten_zu())
+            log(f"{titel} schließen")
+            return f"{wort}-zu" if self._display(playlist, plugin_id, name) else "fehler"
+        changes = self._seiten_zu()   # die andere Seite (falls offen) fällt weg, das Dashboard zeigt nur eine
+        self.ends[key] = now_ts + dauer()
+        changes[key] = self.ends[key]
+        self._set_state(**changes)
+        log(f"{titel} für {dauer()} s")
         ok = self._display(playlist, plugin_id, name)
         if not ok:
-            self.help_end = None
-            self._set_state(hilfe_bis=0)
-        return "hilfe-auf" if ok else "fehler"
+            self.ends[key] = None
+            self._set_state(**{key: 0})
+        return f"{wort}-auf" if ok else "fehler"
+
+    def _update(self):
+        """A lang: das signierte Update jetzt starten – dasselbe wie der Knopf in den Einstellungen des Dashboards
+        (freigabe.starten): als eigene systemd-Einheit, weil `inkypi-update` InkyPi neu startet und ein Kindprozess
+        dieses Dienstes dabei nicht sicher wäre. Rückmeldung an der LED: dreimal kurz = gestartet."""
+        if not Path(self.update_cmd).exists():
+            log("Taste A (lang): Update – signierte Updates sind nicht eingerichtet (/usr/local/bin/inkypi-update fehlt)")
+            self._blink(2, 0.6)
+            return "kein-update"
+        programm = shutil.which("systemd-run") or "/usr/bin/systemd-run"
+        try:
+            r = self.run_cmd([programm, f"--unit={UPDATE_UNIT}", "--collect", "--quiet",
+                              "--description=InkyPi: signiertes Update (Taste A)", str(self.update_cmd)],
+                             capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log(f"Taste A (lang): Update konnte nicht gestartet werden ({type(e).__name__}: {e})")
+            self._blink(2, 0.6)
+            return "fehler"
+        if r.returncode != 0:
+            text = (r.stderr or "").strip()[:160]
+            log(f"Taste A (lang): Update nicht gestartet: {text}")
+            self._blink(2, 0.6)
+            return "update-laeuft" if "already" in text else "fehler"
+        log("Taste A (lang): Update gestartet (inkypi-update-jetzt)")
+        self._blink(3)
+        return "update"
+
+    def _ausschalten(self):
+        """D lang: den Pi herunterfahren. Das ist das normale Ausschalten (wie „Shutdown“ in InkyPi): Das Ausschaltbild
+        des Ausschaltbild-Dienstes reagiert darauf. Die LED bleibt an, bis das System sie ausmacht."""
+        log("Taste D (lang): Pi wird heruntergefahren")
+        self.led(True)
+        try:
+            r = self.run_cmd(["systemctl", "poweroff"], capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            self.led(False)
+            log(f"Taste D (lang): Herunterfahren fehlgeschlagen ({type(e).__name__}: {e})")
+            return "fehler"
+        if r.returncode != 0:
+            self.led(False)
+            log(f"Taste D (lang): systemctl poweroff meldet: {(r.stderr or '').strip()[:160]}")
+            return "fehler"
+        return "aus"
 
     # -- Zeit
     def due(self):
-        """Fällige Arbeit ohne Tastendruck: Das Hilfsbild ist abgelaufen → das Dashboard einmal frisch zeichnen.
-        Der Zeitpunkt des Hilfsbilds sitzt in der Zustandsdatei; hier muss nur noch jemand InkyPi anstoßen."""
-        if self.help_end is None or self.clock() < self.help_end:
+        """Fällige Arbeit ohne Tastendruck: Eine Seite (Hilfsbild, Wetter) ist abgelaufen → das Dashboard einmal frisch
+        zeichnen. Der Zeitpunkt sitzt in der Zustandsdatei; hier muss nur noch jemand InkyPi anstoßen."""
+        now_ts = self.clock()
+        abgelaufen = [k for k, v in self.ends.items() if v is not None and now_ts >= v]
+        if not abgelaufen:
             return None
-        self.help_end = None
+        key = abgelaufen[0]
+        wort, titel, _ = SEITEN[key]
+        self.ends[key] = None
         try:
             device = load_device(self.device_path)
         except (OSError, ValueError) as e:
-            log(f"Hilfsbild abgelaufen, device.json nicht lesbar ({e})")
+            log(f"{titel} abgelaufen, device.json nicht lesbar ({e})")
             return "fehler"
         now = self._local_now(device)
         dash = dashboard_instance(device, now)
         if not dash or not dash[4]:
             return "kein-dashboard"
-        self._bump(hilfe_bis=0)
-        log("Hilfsbild abgelaufen: Dashboard zeichnet neu")
-        return "hilfe-ende" if self._display(*dash[:3]) else "fehler"
+        self._bump(**{key: 0})
+        log(f"{titel} abgelaufen: Dashboard zeichnet neu")
+        return f"{wort}-ende" if self._display(*dash[:3]) else "fehler"
 
     def next_deadline(self):
         """Sekunden bis zur nächsten Aufgabe ohne Taste (None = keine)."""
-        return None if self.help_end is None else max(0.0, self.help_end - self.clock())
+        ends = [v for v in self.ends.values() if v is not None]
+        return max(0.0, min(ends) - self.clock()) if ends else None
+
+
+class Halter:
+    """Wer hält welche Taste, seit wann? (ohne GPIO; Zeiten in Sekunden einer monotonen Uhr)
+
+    Eine Taste löst erst beim Loslassen aus (kurz, unter KURZ_MAX), außer beim langen Druck: Der löst nach
+    LANG_SEKUNDEN aus, ohne dass man loslässt. Dazwischen (KURZ_MAX bis LANG_SEKUNDEN) blinkt die LED, und
+    Loslassen bricht ab. Ein Loslassen ohne Druck (der Druck ging in einem Auftrag verloren) zählt nicht."""
+
+    def __init__(self, lang=LANG_SEKUNDEN, kurz_max=KURZ_MAX):
+        self.lang, self.kurz_max = lang, kurz_max
+        self.runter_seit = {}    # Taste -> Zeit des Drückens
+        self.ausgeloest = set()  # Tasten, deren langer Druck schon ausgelöst hat (das Loslassen danach zählt nicht)
+
+    def runter(self, letter, t):
+        self.runter_seit[letter] = t   # ein neuer Druck ersetzt einen alten (dessen Loslassen ging verloren)
+        self.ausgeloest.discard(letter)
+
+    def hoch(self, letter, t):
+        """-> "kurz", "abbruch" oder None (nichts zu tun)."""
+        t0 = self.runter_seit.pop(letter, None)
+        if t0 is None:
+            return None
+        if letter in self.ausgeloest:
+            self.ausgeloest.discard(letter)
+            return None
+        dauer = t - t0
+        if dauer < self.kurz_max:
+            return "kurz"
+        return "abbruch" if dauer < self.lang else "lang"   # „lang“ nur, wenn faellig() ihn verpasst hat
+
+    def faellig(self, jetzt):
+        """Eine Taste, die jetzt lang genug gehalten wurde (und noch nicht ausgelöst hat), sonst None."""
+        for letter, t0 in self.runter_seit.items():
+            if letter not in self.ausgeloest and jetzt - t0 >= self.lang:
+                self.ausgeloest.add(letter)
+                return letter
+        return None
+
+    def blinken(self, jetzt):
+        """Läuft gerade ein langer Druck (länger als KURZ_MAX gehalten, noch nicht ausgelöst)?"""
+        return any(jetzt - t0 >= self.kurz_max for l, t0 in self.runter_seit.items() if l not in self.ausgeloest)
+
+    def naechste(self, jetzt):
+        """Sekunden bis zum nächsten Ereignis ohne GPIO-Flanke (Blinken beginnt/wechselt, langer Druck fällig), sonst None."""
+        waits = []
+        for letter, t0 in self.runter_seit.items():
+            if letter in self.ausgeloest:
+                continue
+            waits.append(t0 + self.lang - jetzt)
+            waits.append(BLINK_TAKT if jetzt - t0 >= self.kurz_max else t0 + self.kurz_max - jetzt)
+        return max(0.0, min(waits)) if waits else None
+
+    def vergessen(self):
+        """Nach einem Auftrag: alles Gemerkte verwerfen (die Flanken dazu wurden mit drain() verworfen)."""
+        self.runter_seit.clear()
+        self.ausgeloest.clear()
 
 
 # ------------------------------------------------------------------ GPIO
@@ -398,37 +566,74 @@ def drain(req):
     return events
 
 
-def run(dienst_factory=Dienst):
+def run(dienst_factory=Dienst, mono=time.monotonic):
     gpiod = import_gpiod()
     chip = find_chip(gpiod)
     by_pin = {pin: letter for letter, pin in PINS.items()}
     req = request_buttons(gpiod, chip, PINS)
     led = request_led(gpiod, chip)
     dienst = dienst_factory(led=led)
+    halter = Halter()
+    state = {"blink": False}
     stop = []
     signal.signal(signal.SIGTERM, lambda *_: stop.append(1))
     signal.signal(signal.SIGINT, lambda *_: stop.append(1))
-    log(f"Tasten {VERSION}: A=GPIO {PINS['A']} neu zeichnen, D=GPIO {PINS['D']} Hilfsbild – bereit")
+    FALLING, RISING = gpiod.EdgeEvent.Type.FALLING_EDGE, gpiod.EdgeEvent.Type.RISING_EDGE
+
+    def ausfuehren(letter, lang):
+        led(False)
+        state["blink"] = False
+        try:
+            dienst.press(letter, lang=lang)
+        except Exception as e:  # Zusatz: der Dienst läuft weiter, was auch passiert
+            log(f"Taste {letter}: unerwarteter Fehler {type(e).__name__}: {e}")
+        skipped = [e for e in drain(req) if e.event_type == FALLING]
+        if skipped:   # Loslassen zählt nicht mit, nur Drücke
+            log(f"{len(skipped)} Tastendrücke während des Auftrags verworfen")
+        halter.vergessen()
+
+    log(f"Tasten {VERSION}: A=GPIO {PINS['A']} neu zeichnen/Update, B=GPIO {PINS['B']} Wetter, "
+        f"C=GPIO {PINS['C']} ruhiges Bild, D=GPIO {PINS['D']} Hilfsbild/Ausschalten – bereit")
     try:
         while not stop:
+            timeout = POLL
             wait = dienst.next_deadline()
-            timeout = POLL if wait is None else max(0.05, min(POLL, wait))
+            if wait is not None:
+                timeout = min(timeout, max(0.05, wait))
+            hold = halter.naechste(mono())
+            if hold is not None:
+                timeout = min(timeout, max(0.02, hold))
             if req.wait_edge_events(timedelta(seconds=timeout)):
-                presses = [ev for ev in req.read_edge_events() if ev.event_type == gpiod.EdgeEvent.Type.FALLING_EDGE]
-                if presses:   # nur der Druck zählt, nicht das Loslassen; bei mehreren zugleich gilt der erste
-                    letter = by_pin.get(presses[0].line_offset)
-                    try:
-                        dienst.press(letter)
-                    except Exception as e:  # Zusatz: der Dienst läuft weiter, was auch passiert
-                        log(f"Taste {letter}: unerwarteter Fehler {type(e).__name__}: {e}")
-                    skipped = [e for e in drain(req) if e.event_type == gpiod.EdgeEvent.Type.FALLING_EDGE]
-                    if skipped:   # Loslassen zählt nicht mit, nur Drücke
-                        log(f"{len(skipped)} Tastendrücke während des Auftrags verworfen")
+                for ev in req.read_edge_events():
+                    letter = by_pin.get(ev.line_offset)
+                    t = ev.timestamp_ns / 1e9   # Zeit der Flanke selbst (monotone Uhr wie time.monotonic), nicht der Verarbeitung
+                    if ev.event_type == FALLING:
+                        halter.runter(letter, t)
+                    elif ev.event_type == RISING:
+                        art = halter.hoch(letter, t)
+                        if art in ("kurz", "lang"):
+                            ausfuehren(letter, art == "lang")
+                            break   # der Rest dieser Lieferung gehört zum Auftrag und ist verworfen
+                        if art == "abbruch":
+                            log(f"Taste {letter}: langer Druck abgebrochen (vor {LANG_SEKUNDEN} s losgelassen)")
+            lang = halter.faellig(mono())
+            if lang:
+                log(f"Taste {lang}: {LANG_SEKUNDEN} s gehalten")
+                ausfuehren(lang, True)
+            blink = halter.blinken(mono())   # LED blinkt, solange ein langer Druck läuft
+            if blink:
+                an = int(mono() / BLINK_TAKT) % 2 == 0
+                led(an)
+                state["blink"] = True
+            elif state["blink"]:
+                led(False)
+                state["blink"] = False
             try:
                 if dienst.due() is not None:
                     drain(req)   # während des Neuzeichnens Gedrücktes zählt nicht
+                    halter.vergessen()
             except Exception as e:
-                log(f"Hilfsbild-Ende: unerwarteter Fehler {type(e).__name__}: {e}")
+                log(f"Ablauf einer Seite: unerwarteter Fehler {type(e).__name__}: {e}")
     finally:
         led(False)
         req.release()
@@ -474,6 +679,8 @@ def probe():
     req.release()
     chip.close()
     print("GPIO: Chip gefunden, Tasten-Leitungen frei")
+    print("Update (A lang): " + ("inkypi-update ist eingerichtet" if UPDATE_BEFEHL.exists()
+                                 else "inkypi-update fehlt – A lang tut dann nichts (siehe README, signierte Updates)"))
     return 0 if ok else 1
 
 
@@ -481,6 +688,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Tasten A–D des Inky Impression für InkyPi",
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     ap.add_argument("--druck", choices=["A", "B", "C", "D"], help="Aktion dieser Taste ausführen, ohne die Taste zu drücken")
+    ap.add_argument("--lang", action="store_true", help="mit --druck: die Aktion des langen Drucks (D --lang fährt den Pi herunter!)")
     ap.add_argument("--probe", action="store_true", help="Installationsprüfung")
     ap.add_argument("--version", action="store_true")
     args = ap.parse_args(argv)
@@ -490,7 +698,7 @@ def main(argv=None):
     if args.probe:
         return probe()
     if args.druck:
-        print(Dienst().press(args.druck))
+        print(Dienst().press(args.druck, lang=args.lang))
         return 0
     return run()
 

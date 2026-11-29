@@ -894,6 +894,7 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 .hf-key.free .hf-cap { background: #fff; color: #000; border-style: dashed; }
 .hf-txt { display: flex; flex-direction: column; min-width: 0; }
 .hf-txt b { font-size: calc(var(--u) * 2.5); line-height: 1.1; }
+.hf-txt em { font-style: normal; font-size: calc(var(--u) * 1.7); line-height: 1.15; margin-top: calc(var(--u) * 0.2); }
 .hf-txt small { font-size: calc(var(--u) * 1.7); line-height: 1.15; margin-top: calc(var(--u) * 0.2); }
 .hf-key.free .hf-txt b { font-size: calc(var(--u) * 1.9); }
 .hf-info { min-width: 0; min-height: 0; }
@@ -925,3 +926,75 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
   line-height: 1.25; }
 .hf-led { display: inline-block; width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.4); border-radius: 50%;
   background: #E3001B; margin-right: calc(var(--u) * 0.8); vertical-align: -0.1em; }
+
+/* ===== Wetterseite „Wetter groß“ (seit 1.56, Taste B): Symbole statt Text, Zahlen daneben ===== */
+.wg { --u: min(1vw, 1.667vh); --line: calc(var(--u) * 0.35);
+  width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6) calc(var(--u) * 1); color: #000; background: #fff;
+  font-family: "Jost", sans-serif; font-weight: 600; line-height: 1.1; }
+.wg.portrait { --u: min(1.45vw, 0.98vh); }
+.wg-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: var(--line) solid currentColor; padding-bottom: calc(var(--u) * 0.6); }
+.wg-title { font-size: calc(var(--u) * 3.6); }
+.wg-place { font-size: calc(var(--u) * 1.9); white-space: nowrap; }
+.wg-alert { font-size: calc(var(--u) * 2); color: #E3001B; padding-top: calc(var(--u) * 0.4); }
+.wg-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); padding-top: calc(var(--u) * 0.6); }
+.wg-info { display: flex; align-items: center; gap: calc(var(--u) * 3); font-size: calc(var(--u) * 2.3); }
+.wg-info span { display: inline-flex; align-items: center; }
+.wg-info .dl { margin-left: auto; font-size: .85em; }
+.wg-info .uvb { font-size: .75em; border: var(--line) solid #000; border-radius: calc(var(--u) * .5); padding: 0 .3em; margin-right: .4em; }
+.wg-info .pol { color: #E3001B; }
+.wg-mi { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); display: inline-block; vertical-align: middle; margin-right: .3em; }
+.wg-sec { font-size: calc(var(--u) * 2); border-bottom: var(--line) solid currentColor; padding-bottom: calc(var(--u) * 0.2); }
+.wg-days { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: calc(var(--u) * 1); }
+.wg-day { border: var(--line) solid #000; border-radius: calc(var(--u) * 1); padding: calc(var(--u) * 0.5) calc(var(--u) * 0.3);
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u) * 0.2); min-width: 0; }
+.wg-day.wet { border-color: #0082C9; }
+.wg-dl { font-size: calc(var(--u) * 2.2); display: flex; gap: .4em; align-items: baseline; }
+.wg-dl small { font-size: .75em; }
+.wg-dm { display: flex; align-items: center; gap: calc(var(--u) * 0.6); }
+.wg-dsv svg { width: calc(var(--u) * 5.2); height: calc(var(--u) * 5.2); display: block; }
+.wg-dt { text-align: left; }
+.wg-dt b { font-size: calc(var(--u) * 3.4); display: block; }
+.wg-dt span { font-size: calc(var(--u) * 2); }
+.wg-r { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 2); min-height: calc(var(--u) * 3); white-space: nowrap; }
+.wg-r .wg-mi { margin: 0; }
+.wg-r small { font-size: .8em; }
+.wg-r .wg-wa { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); }
+.wg-r .wg-g { display: inline-flex; align-items: center; gap: calc(var(--u) * 0.2); margin-left: calc(var(--u) * 0.8); }
+.wg-r .wg-g .wg-mi { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); }
+.wg-hours { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 calc(var(--u) * 0.4); text-align: center; }
+.wg-h { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.25); }
+.wg-hh { font-size: calc(var(--u) * 1.9); }
+.wg-hs svg { width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); display: block; }
+.wg-ht { font-size: calc(var(--u) * 2.4); }
+.wg-hr { width: 56%; height: calc(var(--u) * 2.6); display: flex; align-items: flex-end; }
+.wg-hr i { display: block; width: 100%; background: #0082C9; }
+.wg-hr i.l { background: #fff; border: calc(var(--u) * 0.3) solid #0082C9; box-sizing: border-box; }
+.wg-hr i.r { background: #E3001B; }
+.wg-hp { font-size: calc(var(--u) * 1.7); }
+.wg-hw { font-size: calc(var(--u) * 1.9); }
+.wg-hw .wg-wa { width: calc(var(--u) * 2); height: calc(var(--u) * 2); vertical-align: middle; margin-right: .2em; }
+/* hochkant: die fünf Tage als Zeilen, der Streifen in zwei Reihen zu je vier */
+.wg.portrait .wg-days { grid-template-columns: 1fr; gap: calc(var(--u) * 0.8); }
+.wg.portrait .wg-day { flex-direction: row; justify-content: space-between; padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2); gap: calc(var(--u) * 1); }
+.wg.portrait .wg-dl { flex: 0 0 22%; flex-direction: column; align-items: flex-start; gap: 0; }
+.wg.portrait .wg-r { min-height: 0; }
+.wg.portrait .wg-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: calc(var(--u) * 1); }
+.hf.portrait .hf-txt em { display: none; }
+
+/* ===================== Ruhiges Bild (seit 1.57, Taste C): Tageskunst + Wetterkarte unten links ===================== */
+body:has(> .container > .ru) { padding: 0 !important; margin: 0 !important; }
+body:has(> .container > .ru) > .container { width: 100vw; height: 100vh; }
+.ru { --u: min(1vw, 1.667vh); --line: calc(var(--u) * 0.35); position: relative; width: 100%; height: 100%; overflow: hidden;
+  color: #000; background: #fff; font-family: "Jost", sans-serif; font-weight: 600; line-height: 1.1; }
+.ru.portrait { --u: min(1.45vw, 0.98vh); }
+.ru-art, .ru-art .ru-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ru-card { position: absolute; left: calc(var(--u) * 3); bottom: calc(var(--u) * 3); width: calc(var(--u) * 39);
+  background: #fff; border: var(--line) solid #000; border-radius: calc(var(--u) * 1.25);
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 2.2) calc(var(--u) * 1.2); display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); }
+.ru-date { font-size: calc(var(--u) * 2.75); white-space: nowrap; border-bottom: var(--line) solid #000; padding-bottom: calc(var(--u) * 0.5); line-height: 1.1; }
+.ru-row { display: flex; align-items: center; gap: calc(var(--u) * 1); }
+.ru-sv .ru-icon { width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); display: block; }
+.ru-temp { font-size: calc(var(--u) * 7); line-height: 0.9; white-space: nowrap; }
+.ru-cond { font-size: calc(var(--u) * 3.25); white-space: nowrap; margin-left: calc(var(--u) * 0.6); }
+.ru-sub { font-size: calc(var(--u) * 2.75); white-space: nowrap; }

@@ -133,14 +133,14 @@ check("fetch_records: Fehler -> leere Liste", urlaub.fetch_records((1.0, 2.0), T
 wx = lambda tmax, tmin, text: {"icon": '<svg viewBox="0 0 10 10"></svg>', "tmax": tmax, "tmin": tmin,  # noqa: E731
                                 "text": text, "prob": 5}
 info = v
-quer = urlaub.scene(800, 480, info, heute, wx("16", "8", "Heiter"), wx("12", "4", "Regenschauer"))
-hoch = urlaub.scene(480, 800, info, heute, wx("16", "8", "Heiter"), wx("12", "4", "Regenschauer"))
+quer = urlaub.scene(800, 480, info, heute, wx("16", "8", "Heiter"), wx("12", "4", "Regenschauer"), "Bonn")
+hoch = urlaub.scene(480, 800, info, heute, wx("16", "8", "Heiter"), wx("12", "4", "Regenschauer"), "Bonn")
 check("Tafel quer: ist ein SVG mit viewBox 800x480", quer.startswith("<svg") and 'viewBox="0 0 800 480"' in quer)
 check("Tafel hoch: viewBox 480x800", 'viewBox="0 0 480 800"' in hoch)
 lesbar = "".join(re.findall(r">([^<]+)</text>", quer))   # je Kärtchen ein Zeichen, Leerzeichen = leeres Kärtchen
 check("Tafel zeigt Ziel, Rückkehr und Resttage", "ReisezielLYONZurückSO15.11.Noch5TAGE" in lesbar)
 check("Beide Wetterspalten", "Lyon heute" in quer and "Zuhause in Bonn" in quer and "16° / 8°" in quer)
-ohne = urlaub.scene(800, 480, info, heute, None, wx("12", "4", "Regenschauer"))
+ohne = urlaub.scene(800, 480, info, heute, None, wx("12", "4", "Regenschauer"), "Bonn")
 check("Ohne Zielwetter: nur Zuhause, Tafel bleibt", "Lyon heute" not in ohne and "Zuhause in Bonn" in ohne)
 check("Ohne Zielwetter: Zuhause rückt nach links (x < 100)", 'x="26' in ohne)
 nichts = urlaub.scene(800, 480, info, heute, None, None)

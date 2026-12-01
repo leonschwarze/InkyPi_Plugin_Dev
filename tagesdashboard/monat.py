@@ -10,7 +10,7 @@ Termine, freie Abende (wie in der Wochenvorschau), Feiertage.
 Wann: am 1. eines Monats im Fenster monthFrom–monthTo (Standard 6–10 Uhr). Nachtbild und Festbild
 haben Vorrang; fällt der Erste auf einen Sonntag, kommt abends wie gewohnt die Wochenvorschau.
 
-Feiertage NRW: Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag,
+Feiertage (Standard NRW, sonst nach Bundesland, siehe ort.py): Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag,
 Fronleichnam, Tag der Deutschen Einheit, Allerheiligen, 1. und 2. Weihnachtstag. Ostern aus
 ostereier.easter.
 """
@@ -21,31 +21,20 @@ from datetime import date, datetime, time, timedelta
 try:
     from .ostereier import easter
     from .festtage import birthdays_on
+    from . import ort
 except ImportError:  # Tests ohne Paket
     from ostereier import easter
     from festtage import birthdays_on
+    import ort
 
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
           "November", "Dezember"]
 KURZ = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 
-def holidays(year):
-    """Gesetzliche Feiertage in NRW: {date: Name}."""
-    e = easter(year)
-    return {
-        date(year, 1, 1): "Neujahr",
-        e - timedelta(days=2): "Karfreitag",
-        e + timedelta(days=1): "Ostermontag",
-        date(year, 5, 1): "Tag der Arbeit",
-        e + timedelta(days=39): "Himmelfahrt",
-        e + timedelta(days=50): "Pfingstmontag",
-        e + timedelta(days=60): "Fronleichnam",
-        date(year, 10, 3): "Tag der Einheit",
-        date(year, 11, 1): "Allerheiligen",
-        date(year, 12, 25): "1. Weihnachtstag",
-        date(year, 12, 26): "2. Weihnachtstag",
-    }
+def holidays(year, state="NW"):
+    """Gesetzliche Feiertage {date: Name} des Bundeslands (Standard NRW; None = nur bundesweite), siehe ort.py."""
+    return ort.holidays(year, state)
 
 
 LIST_MAX = {"landscape": 10, "portrait": 8}
@@ -69,14 +58,14 @@ def boundaries(now, start, end):
     return out
 
 
-def grid(year, month, events, tz, birthdays=(), free_evening=None, today=None):
+def grid(year, month, events, tz, birthdays=(), free_evening=None, today=None, state="NW"):
     """Raster des Monats.
 
     events: Rohtermine (start, end, all_day, title, color, fg) – abgelehnte sind schon weg.
     free_evening(items, d) → bool, oder None (keine Aussage über Abende).
     Gibt {"title", "head", "weeks": [{"kw", "days": [...]}], "summary", "entries", "free_days"} zurück.
     """
-    hol = holidays(year)
+    hol = holidays(year, state)
     first = date(year, month, 1)
     last = date(year, month, pycal.monthrange(year, month)[1])
     weeks = pycal.Calendar(firstweekday=0).monthdatescalendar(year, month)

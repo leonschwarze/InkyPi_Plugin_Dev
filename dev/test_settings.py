@@ -94,7 +94,17 @@ DB_9 = {**DB_BASE, **DB_TRAIN, **DB_NEWS, **DB_LATER, "tripEnabled": "true", "tr
         "festXmas": "true", "festNye": "true", "festBday": "true",
         "birthdays": '[{"name":"Mia","day":12,"month":11,"year":1992}]'}
 
+# Anderer Wetter-Ort: die Bonn-Felder sind leer (Funktion aus), das Bundesland kommt aus der Ortssuche
+DB_HH = {**DB_BASE, "latitude": "53.5511", "longitude": "9.9937", "homeState": "HH", "cfgVersion": "30",
+         "newsEnabled": "true", "newsFrom": "06:00", "newsTo": "09:30", "newsWeekendFrom": "08:00",
+         "newsWeekendTo": "10:30", "newsBonnUrl": "", "newsBonnFilter": "", "newsBundUrl": "https://www.tagesschau.de/index~rss2.xml",
+         "trainStation": "", "trainLine": "", "weiterStops": "", "liveUrl": "", "airStation": "", "ninaArs": "",
+         "pollenRegion": ""}
+
 DB_CASES = {
+    "v30 Hamburg: Bonn-Felder leer bleiben leer": dict(DB_HH),
+    "v30 Hamburg ohne Bundesland (vor 1.65)": {k: v for k, v in DB_HH.items() if k != "homeState"},
+    "v30 Köln: GA/Bonn-Felder leer, NRW": {**DB_HH, "latitude": "50.9375", "longitude": "6.9603", "homeState": "NW"},
     "v9 wie bei Leon (vor 1.11)": {**DB_9, "cfgVersion": "9"},
     "v9 Nachrichten aus, Wäsche überdacht": {**DB_9, "cfgVersion": "9", "newsEnabled": None, "laundryCovered": "true"},
     "v7 vor Anfahrt und Festtagen": {**DB_BASE, **DB_TRAIN, **DB_NEWS, **DB_LATER, "cfgVersion": "7"},
@@ -426,7 +436,7 @@ def effective_db(mod, settings):
         eff["birthdays"] = json.loads(eff["birthdays"] or "[]")
     except ValueError:
         pass
-    for k in ("latitude", "longitude", "nextcloudUrl", "username", "calendars"):
+    for k in ("latitude", "longitude", "nextcloudUrl", "username", "calendars", "homeState"):
         eff[k] = (settings.get(k) or "").strip()
     eff["style"] = {k: settings.get(k) for k in STYLE}
     return eff

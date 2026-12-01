@@ -56,7 +56,7 @@ _cache = {}   # Schlüssel -> (monotonic, payload)
 # ----------------------------------------------------------------------
 # Einstellungen
 # ----------------------------------------------------------------------
-def read_config(opt, flag):
+def read_config(opt, flag, bonn=True):
     if not flag("pollenEnabled"):
         return None
     level = (opt("pollenLevel") or "1").strip()
@@ -64,11 +64,10 @@ def read_config(opt, flag):
     types = [t for t in TYPES if flag(f"pollen{t}")]
     if not types:  # alle Arten abgewählt: nichts zu zeigen
         return None
-    return {
-        "level": int(level),
-        "types": types,
-        "partregion": (opt("pollenRegion") or "").strip() or DEFAULT_PARTREGION,
-    }
+    partregion = (opt("pollenRegion") or "").strip() or (DEFAULT_PARTREGION if bonn else "")
+    if not partregion:  # außerhalb von Bonn ohne eingetragene Teilregion: aus (nie stillschweigend Bonn)
+        return None
+    return {"level": int(level), "types": types, "partregion": partregion}
 
 
 # ----------------------------------------------------------------------

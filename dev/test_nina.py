@@ -41,7 +41,8 @@ def check(name, condition):
 check("ARS: 05314 → 053140000000", nina.read_ars("05314") == "053140000000")
 check("ARS: zwölf Stellen werden auf den Kreis gekürzt", nina.read_ars("053140003003") == "053140000000")
 check("ARS: Leerzeichen egal", nina.read_ars("05 314 000") == "053140000000")
-check("ARS: leer/ungültig → Bonn", nina.read_ars("") == nina.read_ars("ab") == "053140000000")
+check("ARS: leer/ungültig mit Rückfall Bonn", nina.read_ars("", nina.DEFAULT_ARS) == nina.read_ars("ab", nina.DEFAULT_ARS) == "053140000000")
+check("ARS: leer/ungültig ohne Rückfall → None (anderswo keine Bonner Warnungen)", nina.read_ars("") is None and nina.read_ars("ab") is None)
 
 # ---------------------------------------------------------------- Punkt im Polygon
 square = [[[7.0, 50.7], [7.2, 50.7], [7.2, 50.8], [7.0, 50.8], [7.0, 50.7]]]

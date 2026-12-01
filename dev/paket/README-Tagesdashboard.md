@@ -44,7 +44,7 @@ Regenradar, Schnee-Karte, Luftqualität, Pollenflug, Lauf-Fenster, Glätte-Hinwe
 
 | Bild | Wann |
 |---|---|
-| Nachtbild (Bonner Silhouette, Rhein auf Pegel Bonn, lebende Stadt) | 23–6 Uhr |
+| Nachtbild (Bonner Silhouette, Rhein auf Pegel Bonn, lebende Stadt; nur bei Wetter-Orten um Bonn, sonst als Text) | 23–6 Uhr |
 | Wochenvorschau (freie Abende, Auslastung, Laufen, Zustand des Pi) | Sonntagabend |
 | Monatsbild | am Monatsersten, 6–10 Uhr |
 | Festbilder (Weihnachten, Silvester, Neujahr, Geburtstag) | an den Festtagen |
@@ -117,7 +117,7 @@ Nicht über den Plugin Manager aktualisieren: Er lädt `main` ohne Prüfung. Das
 ## Einrichtung
 
 1. In InkyPi das Plugin **Tagesdashboard** öffnen. Die Einstellungen sind nach dem Tagesablauf gegliedert: Wetter-Ort, Nextcloud, Wetter, Termine, Nachrichten, Zug, Anfahrt, Wäsche, Wochenvorschau, Nachtbild, Festtage und Geburtstage, Aktualisierung, Erweitert, Updates.
-2. **Wetter-Ort:** Ort oder Koordinaten eintragen.
+2. **Wetter-Ort:** Ort oder Koordinaten eintragen. Die Ortssuche trägt auch das **Bundesland** ein (Feiertage im Monatsbild, Schwelle für Polarlicht, Schnee-Orte im Umland). Einige Standardwerte gibt es nur für Bonn (Zug, Ziele der Seite „Abfahrt“, lokale Nachrichten, Luft-Messstation, Pollen-Teilregion, Warnregion, Livestream); anderswo bleiben diese Felder leer, und die Funktion ist aus, bis du etwas einträgst.
 3. **Nextcloud:** Adresse (`https://…`), Benutzername und App-Passwort. Das Passwort wird als Schlüssel in InkyPi gespeichert, dessen Name mit `NEXTCLOUD_` oder `NC_` beginnen muss. `http://` und abgeschaltete Zertifikatsprüfung gehen nur im Heimnetz.
 4. **Einstellungen speichern.** Nach einem Update musst du nichts neu speichern, außer der Changelog nennt es ausdrücklich.
 5. Optional: Anfahrt (Startort, „Eigene Orte“ wie `Rathaus = Beispielstraße 1, 12345 Musterstadt`), Zug (Strecke, Ausstieg, Wochentage), Geburtstage, Warnungen (Regionalschlüssel deines Kreises), Laufbuch.

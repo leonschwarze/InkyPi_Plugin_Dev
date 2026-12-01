@@ -24,6 +24,11 @@
         <button type="button" id="openMap" class="action-button compact">Karte</button>
     </div>
     <div class="st-field">
+        <label for="homeState">Bundesland</label>
+        <select id="homeState" name="homeState" class="form-input st-select"><option value="">automatisch (Bonn: NRW) / unbekannt</option><option value="BW">Baden-Württemberg</option><option value="BY">Bayern</option><option value="BE">Berlin</option><option value="BB">Brandenburg</option><option value="HB">Bremen</option><option value="HH">Hamburg</option><option value="HE">Hessen</option><option value="MV">Mecklenburg-Vorpommern</option><option value="NI">Niedersachsen</option><option value="NW">Nordrhein-Westfalen</option><option value="RP">Rheinland-Pfalz</option><option value="SL">Saarland</option><option value="SN">Sachsen</option><option value="ST">Sachsen-Anhalt</option><option value="SH">Schleswig-Holstein</option><option value="TH">Thüringen</option></select>
+    </div>
+    <div class="st-hint">Die Ortssuche trägt das Bundesland ein. Es bestimmt die Feiertage im Monatsbild; ohne Angabe zeigt das Dashboard nur die bundesweiten (in Bonn gilt NRW). Das Bonn-Paket (Silhouette im Nachtbild, Festtagsbilder) gibt es nur für Orte bei Bonn, anderswo steht das Nachtbild als Text.</div>
+    <div class="st-field">
         <label for="customTitle">Ortsname im Kopf</label>
         <input type="text" id="customTitle" name="customTitle" class="form-input" placeholder="leer = Ortsname vom DWD" />
     </div>
@@ -77,7 +82,7 @@
         <label class="st-check"><input type="checkbox" class="db-check" name="airGases" value="true" data-default="false" data-since="11"><span>Auch Ozon und Stickstoffdioxid der Messstation bewerten</span></label>
         <div class="st-field">
             <label for="airStation">Messstation (Code beim Umweltbundesamt)</label>
-            <input type="text" id="airStation" name="airStation" class="form-input" placeholder="DENW062 = Bonn-Auerberg" autocapitalize="characters" />
+            <input type="text" id="airStation" name="airStation" class="form-input" placeholder="Stationskennung des UBA, z. B. DENW062" autocapitalize="characters" />
         </div>
         <details class="st-why">
             <summary>So wird entschieden</summary>
@@ -107,8 +112,8 @@
             <label class="st-check"><input type="checkbox" class="db-check" name="pollenAmbrosia" value="true" data-default="true" data-since="15"><span>Ambrosia</span></label>
         </div>
         <div class="st-field">
-            <label for="pollenRegion">Teilregion beim DWD (nur wenn nicht Bonn)</label>
-            <input type="text" id="pollenRegion" name="pollenRegion" class="form-input" placeholder="leer = 41 (Bonn, Rhein.-Westf. Tiefland)" inputmode="numeric" />
+            <label for="pollenRegion">Teilregion beim DWD (in Bonn automatisch)</label>
+            <input type="text" id="pollenRegion" name="pollenRegion" class="form-input" placeholder="leer = Pollen aus (Bonn: 41)" inputmode="numeric" />
         </div>
         <details class="st-why">
             <summary>So wird entschieden</summary>
@@ -129,7 +134,7 @@
     </div>
     <div class="st-field">
         <label for="uvCity">Ort für den UV-Index</label>
-        <input type="text" id="uvCity" name="uvCity" class="form-input" placeholder="leer = Ortsname vom DWD, z. B. Bonn" />
+        <input type="text" id="uvCity" name="uvCity" class="form-input" placeholder="leer = Ortsname vom DWD" />
     </div>
     <div class="st-hint">Der DWD berechnet den UV-Index nur für ausgewählte Orte. Liegt dein Ort nicht dabei, trag den nächstgelegenen ein (z. B. Köln). Ohne Treffer zeigt die Kachel die Bewölkung.</div>
     <label class="st-check"><input type="checkbox" class="db-check" name="iceEnabled" value="true" data-default="true" data-since="24"><span>Glätte-Hinweis fürs Rad <span class="st-note">morgens (5–10 Uhr) eine Karte über den Terminen, wenn Reif, überfrierende Nässe oder Schnee drohen; entfällt, wenn der DWD selbst vor Glätte warnt</span></span></label>
@@ -210,15 +215,15 @@
 
 <section class="st-sec">
     <h3 class="st-h">Nachrichten am Morgen</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="newsEnabled" value="true" data-default="true" data-since="3"><span>Schlagzeilen für Bonn, NRW und Bund zeigen (dann nur die heutigen Termine)</span></label>
+    <label class="st-check"><input type="checkbox" class="db-check" name="newsEnabled" value="true" data-default="true" data-since="3"><span>Schlagzeilen für Ort, Land und Bund zeigen (dann nur die heutigen Termine)</span></label>
     <div class="st-sub" data-parent="newsEnabled">
         <div class="st-line"><span class="st-lbl">Mo–Fr</span><input type="time" id="newsFrom" name="newsFrom" class="form-input st-time" /><span>bis</span><input type="time" id="newsTo" name="newsTo" class="form-input st-time" /></div>
         <div class="st-line"><span class="st-lbl">Sa/So</span><input type="time" id="newsWeekendFrom" name="newsWeekendFrom" class="form-input st-time" /><span>bis</span><input type="time" id="newsWeekendTo" name="newsWeekendTo" class="form-input st-time" /></div>
-        <div class="st-field"><label for="newsBonnUrl">Bonn (Feed)</label><input type="text" id="newsBonnUrl" name="newsBonnUrl" class="form-input" inputmode="url" /></div>
+        <div class="st-field"><label for="newsBonnUrl">Ort (Feed)</label><input type="text" id="newsBonnUrl" name="newsBonnUrl" class="form-input" inputmode="url" /></div>
         <div class="st-line"><span>… nur Links mit</span><input type="text" id="newsBonnFilter" name="newsBonnFilter" class="form-input st-grow" placeholder="leer = alle Artikel" /></div>
         <div class="st-field"><label for="newsNrwUrl">NRW (Feed)</label><input type="text" id="newsNrwUrl" name="newsNrwUrl" class="form-input" inputmode="url" /></div>
         <div class="st-field"><label for="newsBundUrl">Bund (Feed)</label><input type="text" id="newsBundUrl" name="newsBundUrl" class="form-input" inputmode="url" /></div>
-        <div class="st-hint">Standard: General-Anzeiger (nur Bonner Artikel), WDR, tagesschau. Pro Ebene bis zu zwei Schlagzeilen der letzten 24 Stunden, ohne Liveblogs, Podcasts und doppelte Themen. Findet der GA zu wenig, ergänzt das Dashboard WDR-Meldungen mit „Bonn“.</div>
+        <div class="st-hint">Standard in Bonn: General-Anzeiger (nur Bonner Artikel), WDR, tagesschau. Anderswo gilt nur die tagesschau; eigene Feeds für Ort und Land lassen sich eintragen (der WDR-Standard gilt nur in NRW). Pro Ebene bis zu zwei Schlagzeilen der letzten 24 Stunden, ohne Liveblogs, Podcasts und doppelte Themen. Findet der GA zu wenig, ergänzt das Dashboard WDR-Meldungen, in denen der Ortsname vorkommt.</div>
         <label class="st-check"><input type="checkbox" class="db-check" name="newsFrEnabled" value="true" data-default="false" data-since="10"><span>Dazu eine Schlagzeile aus Frankreich, auf Französisch</span></label>
         <div class="st-sub" data-parent="newsFrEnabled">
             <div class="st-field"><label for="newsFrUrl">France (Feed)</label><input type="text" id="newsFrUrl" name="newsFrUrl" class="form-input" inputmode="url" /></div>
@@ -606,6 +611,16 @@
         urlaubWords: 'Urlaub, Ferien, Reise', urlaubMinDays: '2',
         wahlArt: 'landtag', wahlWords: 'Haustür, Infostand, Wahlkampf, Plakat, Verteilaktion',
         liveWords: 'Ratssitzung', liveUrl: 'https://www.bonn.de/livestream' };
+    // Standardwerte, die nur für Bonn stimmen (gleiche Regel wie ort.py: bis 15 km um die Stadtmitte). Anderswo
+    // bleiben die Felder leer = Funktion aus, nie stillschweigend Bonn.
+    const BONN_ONLY = ['trainStation', 'trainLine', 'trainTarget', 'weiterStops', 'newsBonnUrl', 'airStation', 'ninaArs', 'liveUrl'];
+    const nearBonn = (lat, lon) => {
+        const a = Number(String(lat).replace(',', '.')), b = Number(String(lon).replace(',', '.'));
+        if (!String(lat).trim() || !String(lon).trim() || !Number.isFinite(a) || !Number.isFinite(b)) return false;
+        const r = Math.PI / 180, dLat = (a - 50.7374) * r, dLon = (b - 7.0982) * r;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(50.7374 * r) * Math.cos(a * r) * Math.sin(dLon / 2) ** 2;
+        return 6371 * 2 * Math.asin(Math.sqrt(h)) <= 15;
+    };
     const DEFAULT_KEY = 'NEXTCLOUD_APP_PASSWORD';
     const isNum = v => typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v.replace(',', '.')));
 
@@ -736,7 +751,7 @@
         box.innerHTML = '<span class="st-hint">Suche …</span>';
         try {
             const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=de'
-                + '&countrycodes=de,at,ch,lu,li,be,nl,dk,pl,cz,fr&q=' + encodeURIComponent(q);
+                + '&addressdetails=1&countrycodes=de,at,ch,lu,li,be,nl,dk,pl,cz,fr&q=' + encodeURIComponent(q);
             const items = await (await fetch(url, { headers: { 'Accept': 'application/json' } })).json();
             box.innerHTML = items.length ? '' : '<span class="st-hint">Kein Ort gefunden.</span>';
             items.forEach(item => {
@@ -745,6 +760,8 @@
                 b.textContent = item.display_name;
                 b.addEventListener('click', () => {
                     setLocation(item.lat, item.lon);
+                    const iso = String((item.address || {})['ISO3166-2-lvl4'] || '');
+                    document.getElementById('homeState').value = iso.startsWith('DE-') ? iso.slice(3) : '';
                     box.innerHTML = '';
                     const hint = document.createElement('span');
                     hint.className = 'st-hint';
@@ -797,12 +814,15 @@
             cb.addEventListener('change', syncSubs);
         });
         // Filter darf bewusst leer sein; nur ohne gespeicherten Wert den Standard eintragen
-        document.getElementById('newsBonnFilter').value = ('newsBonnFilter' in saved) ? saved.newsBonnFilter : '/bonn/';
+        const near = nearBonn(saved.latitude ?? '', saved.longitude ?? '');
+        document.getElementById('newsBonnFilter').value = ('newsBonnFilter' in saved) ? saved.newsBonnFilter : (near ? '/bonn/' : '');
         ['latitude', 'longitude', 'customTitle', 'uvCity', 'nextcloudUrl', 'username', 'passwordKey', 'calendars',
-         'tripStart', 'tripPlaces', 'pollenRegion', 'wahlTag'].forEach(id => {
+         'tripStart', 'tripPlaces', 'pollenRegion', 'wahlTag', 'homeState'].forEach(id => {
             document.getElementById(id).value = saved[id] ?? '';
         });
-        Object.entries(DEFAULTS).forEach(([id, def]) => { document.getElementById(id).value = saved[id] || def; });
+        Object.entries(DEFAULTS).forEach(([id, def]) => {
+            document.getElementById(id).value = saved[id] || ((BONN_ONLY.includes(id) && !near) ? '' : def);
+        });
         let birthdays = [];
         try { birthdays = JSON.parse(saved.birthdays || '[]'); } catch (e) { birthdays = []; }
         (Array.isArray(birthdays) ? birthdays : []).forEach(addBirthday);

@@ -120,8 +120,8 @@ def hourly(now, scenario="herbst", shift=None):
             "wind_speed": wind,
         })
     return {"weather": recs, "sources": [
-        {"id": 1234, "station_name": "BONN-ROLEBER", "distance": 7800, "observation_type": "current"},
-        {"id": 5678, "station_name": "BONN-ROLEBER", "distance": 7800, "observation_type": "forecast"},
+        {"id": 1234, "station_name": PLACE["station"], "distance": 7800, "observation_type": "current"},
+        {"id": 5678, "station_name": PLACE["station"], "distance": 7800, "observation_type": "forecast"},
     ]}
 
 
@@ -134,12 +134,16 @@ def current(now, scenario="herbst"):
         "precipitation_60": 0.6 if scenario == "winter" else 0.0, "pressure_msl": 1013.4,
         "relative_humidity": 45 if scenario == "sommer" else 78, "temperature": temp, "visibility": 24000,
         "wind_direction_10": 230, "wind_speed_10": 17.3, "wind_gust_speed_10": 38.9, "sunshine_60": 12,
-    }, "sources": [{"id": 1234, "station_name": "BONN-ROLEBER", "distance": 7800}]}
+    }, "sources": [{"id": 1234, "station_name": PLACE["station"], "distance": 7800}]}
+
+
+# Wetter-Ort der Simulation (render.py --ort ändert das); Standard Bonn wie bisher
+PLACE = {"short": "Bonn", "name": "Stadt Bonn", "state": "Nordrhein-Westfalen", "state_short": "NW", "station": "BONN-ROLEBER"}
 
 
 def alerts(now, scenario="herbst"):
-    loc = {"warn_cell_id": 105314000, "name": "Stadt Bonn", "name_short": "Bonn",
-           "district": "Bonn", "state": "Nordrhein-Westfalen", "state_short": "NW"}
+    loc = {"warn_cell_id": 105314000, "name": PLACE["name"], "name_short": PLACE["short"],
+           "district": PLACE["short"], "state": PLACE["state"], "state_short": PLACE["state_short"]}
     if scenario in ("ruhig", "klar", "trocken", "nebel", "bedeckt", "reif"):
         return {"alerts": [], "location": loc}
     sev = "severe" if scenario == "sommer" else "moderate"

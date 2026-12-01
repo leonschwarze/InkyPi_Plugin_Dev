@@ -44,6 +44,15 @@ PLUGINS = {
 }
 TZ = ZoneInfo("Europe/Berlin")
 
+# Wetter-Orte zum Ausprobieren (--ort): Breite, Länge, Kurzname, Bundesland (Kürzel und Name)
+ORTE = {
+    "bonn": (50.7374, 7.0982, "Bonn", "NW", "Nordrhein-Westfalen"),
+    "koeln": (50.9375, 6.9603, "Köln", "NW", "Nordrhein-Westfalen"),
+    "hamburg": (53.5511, 9.9937, "Hamburg", "HH", "Hamburg"),
+    "muenchen": (48.1374, 11.5755, "München", "BY", "Bayern"),
+    "dresden": (51.0504, 13.7373, "Dresden", "SN", "Sachsen"),
+}
+
 BASE_SETTINGS = {
     "latitude": "50.7374", "longitude": "7.0982",
     "textColor": "#000000", "backgroundOption": "color", "backgroundColor": "#ffffff",
@@ -99,6 +108,9 @@ def main():
     ap.add_argument("--time", default="2026-11-10 15:07", help='feste Uhrzeit, z. B. "2026-11-10 21:12"')
     ap.add_argument("--scenario", default="herbst", choices=["herbst", "winter", "sommer", "ruhig", "klar", "trocken", "nebel", "bedeckt", "regenbogen", "gewitter", "nebeltag", "reif", "regennacht"])
     ap.add_argument("--sizes", default="800x480,480x800v,1600x1200")
+    ap.add_argument("--ort", default="bonn", choices=sorted(ORTE),
+                    help="Tagesdashboard: anderer Wetter-Ort (Koordinaten, Bundesland, Name in den Wetterdaten); "
+                         "Standard Bonn. Außerhalb von Bonn entfallen Bonn-Paket und Bonn-Standardquellen.")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="Plugin-Einstellung setzen")
     ap.add_argument("--fail", choices=["wetter", "kalender", "uv"], help="Ausfall einer Datenquelle simulieren")
     ap.add_argument("--seit", metavar="HH:MM", help="Statusanzeige: simulierte Ausfälle laufen schon seit dieser "
@@ -214,6 +226,10 @@ def main():
     os.environ["DEV_LAUF"] = args.lauf  # Laufbuch im CalDAV-Testserver (WebDAV-Datei)
 
     settings = dict(BASE_SETTINGS)
+    lat, lon, short, code, state_name = ORTE[args.ort]
+    settings.update({"latitude": str(lat), "longitude": str(lon), "homeState": code if args.ort != "bonn" else ""})
+    mock_brightsky.PLACE.update({"short": short, "name": f"Stadt {short}", "state": state_name, "state_short": code,
+                                 "station": short.upper()})
     env = {}
     if args.plugin in ("nextcloud_kalender", "tagesdashboard"):
         import caldav_server

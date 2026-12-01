@@ -28,6 +28,21 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.65] – Beliebiger Wetter-Ort
+### FEATURE
+- Neues Feld „Bundesland“ unter „Wetter-Ort“; die Ortssuche füllt es aus. Es bestimmt die Feiertage im Monatsbild (alle 16 Länder; ohne Angabe nur die bundesweiten, in Bonn NRW).
+- Polarlicht-Schwelle nach geografischer Breite (Bonn unverändert Kp 7, weiter nördlich niedriger, im Süden höher).
+- Schnee im Umland: Orte nach Region (Bonn unverändert Winterberg, Hohe Acht, Ölberg); wo im Umkreis nichts Höheres liegt, entfällt die Zeile.
+- `dev/render.py --ort` rendert mit einem anderen Wetter-Ort (Köln, Hamburg, München, Dresden) für Tests.
+### ÄNDERUNG
+- Texte nennen den Namen des Wetter-Orts statt „Bonn“ (Schneeregen, „bis in die Stadt“ statt „bis ins Rheintal“, Weiße Weihnachten, „Zuhause in …“, Ebene „vor Ort“ in den Schlagzeilen, Ersatzmeldungen).
+- Silhouette im Nachtbild (mit Rhein-Pegel und Schneekappen) und in den Weihnachts- und Silvesterbildern nur bei Wetter-Orten bis 15 km um Bonn; anderswo steht das Nachtbild als Text, die Festbilder zeigen die Landschaft ohne Stadt.
+- Standardquellen für Bonn (Zug, Ziele „Abfahrt“, General-Anzeiger, WDR-Feed nur in NRW, Luft-Messstation, Pollen-Teilregion, Warnregion, Livestream-Adresse) gelten nur nahe Bonn; anderswo bleiben die Felder leer und die Funktion ist aus, bis du etwas einträgst. Bereits gespeicherte Werte gelten unverändert.
+- Einige kleine Überraschungen erscheinen nur in Bonn und Umgebung.
+### UPGRADE
+- cfgVersion bleibt 30 (keine neue Checkbox). Neu speichern ist nicht nötig; Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+- Wer nicht in Bonn wohnt: Ort einmal neu suchen, damit das Bundesland eingetragen wird.
+
 ## [1.64] – Seite „Abfahrt“
 ### FEATURE
 - Neue Seite „Abfahrt“ auf Taste C (kurz, 180 s; erneut C schließt): je Haltestelle eine Karte mit den nächsten drei Verbindungen von zu Hause, darunter „Wann es weitergeht“ mit den Aufbruchzeiten der nächsten Termine (braucht die Anfahrt). Verbindungen von Transitous.

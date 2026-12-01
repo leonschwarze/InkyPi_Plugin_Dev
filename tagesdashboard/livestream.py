@@ -25,7 +25,7 @@ QUIET = 2  # Ruhezone in Modulen (Norm: 4; die weiße Karte drumherum gibt noch 
 
 
 def normalize_url(text):
-    """Adresse aus der Einstellung: leer → Standard, ohne Schema → https:// davor."""
+    """Adresse aus der Einstellung: leer → Standard (Bonn), ohne Schema → https:// davor."""
     u = (text or "").strip()
     if not u:
         return DEFAULT_URL

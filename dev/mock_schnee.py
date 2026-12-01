@@ -73,20 +73,35 @@ def series(records, elev, kind, base=0.0, home=True):
     return out
 
 
+def _umland_ort(lat, lon):
+    """Name und Höhe des angefragten Umland-Orts (Bonn: Winterberg, Hohe Acht, Ölberg; sonst aus ort.HEIGHTS)."""
+    try:  # Dev-Tests importieren die Module ohne Paket, render.py als plugins.tagesdashboard
+        import ort
+    except ImportError:
+        ort = __import__("plugins.tagesdashboard.ort", fromlist=["x"])
+    for name, a, b in ort.BONN_UMLAND:
+        if abs(a - lat) < 1e-6 and abs(b - lon) < 1e-6:
+            return name, ELEV[name]
+    for name, a, b, h in ort.HEIGHTS:
+        if abs(a - lat) < 1e-6 and abs(b - lon) < 1e-6:
+            return name, h
+    return "?", 400
+
+
 def payload(now, kind, scenario, params):
     import mock_brightsky
     records = mock_brightsky.hourly(now, scenario)["weather"]
     lats = params["latitude"].split(",")
     items = []
-    names = list(ELEV) + ["home"]
+    lons = params["longitude"].split(",")
     for i, _ in enumerate(lats):
-        name = names[i] if i < len(names) else "home"
         if i == len(lats) - 1:
             items.append({"elevation": HOME_ELEV,
                           "hourly": series(records, HOME_ELEV, kind, HOME_BASE.get(kind, 0.0), home=True)})
         else:
-            items.append({"elevation": ELEV[name],
-                          "hourly": series(records, ELEV[name], kind, BASE.get(kind, {}).get(name, 0.0), home=False)})
+            name, elev = _umland_ort(float(lats[i]), float(lons[i]))
+            items.append({"elevation": elev,
+                          "hourly": series(records, elev, kind, BASE.get(kind, {}).get(name, 0.0), home=False)})
     return items
 
 

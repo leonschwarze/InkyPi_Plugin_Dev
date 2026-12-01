@@ -43,9 +43,10 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 try:
-    from . import status
+    from . import status, ort
 except ImportError:  # Tests importieren die Module ohne Paket
     import status
+    import ort
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +111,7 @@ def read_config(opt, flag, lat, lon):
         "lat": lat, "lon": lon,
         "radius": round(radius, 1),
         "level": 4 if level == "4" else 3,
-        "station": (opt("airStation") or "").strip().upper() or DEFAULT_STATION,
+        "station": (opt("airStation") or "").strip().upper() or (DEFAULT_STATION if ort.is_bonn(lat, lon) else ""),
         "gases": flag("airGases"),
     }
 
@@ -357,7 +358,7 @@ def load(cfg, now, records, session=None):
     com = community(cfg, now, session)
     # Die Station brauchen wir nur, wenn sie etwas ändern kann – spart Abrufe
     need_station = cfg["gases"] or com is None or (rh is not None and rh >= HUMID_RH)
-    station = uba(cfg, now, session) if need_station else None
+    station = uba(cfg, now, session) if need_station and cfg["station"] else None
     card = assess(com, station, rh, cfg)
     logger.info("Luft: Sensoren %s, Station %s, Feuchte %s %% → %s",
                 {k: round(v, 1) for k, v in com.items() if k in ("pm10", "pm25")} if com else "–",

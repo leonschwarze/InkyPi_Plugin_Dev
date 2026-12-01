@@ -149,17 +149,18 @@ def fetch(places, tz, session=None):
     return parse(r.json(), [p[0] for p in places], tz)
 
 
-def load(lat, lon, tz, home_name="Bonn", session=None):
+def load(lat, lon, tz, home_name="", session=None, umland=None, valley=""):
     """Schneedaten für den Wetter-Ort und die Umlandorte oder None (Zusatz: nie das Bild verlieren)."""
-    places = PLACES + [(home_name or "Bonn", lat, lon)]
-    key = (round(lat, 3), round(lon, 3), home_name)
+    near = list(PLACES if umland is None else umland)  # Umland-Orte: Standard Bonn, sonst aus ort.snow_places
+    places = near + [(home_name or "Zuhause", lat, lon)]
+    key = (round(lat, 3), round(lon, 3), home_name, tuple(p[0] for p in near), valley)
     status.use(STATUS_NAME)
     hit = _cache.get(key)
     if hit and _time.monotonic() - hit[0] < CACHE_MIN * 60:
         return hit[1]
     try:
         data = fetch(places, tz, session)
-        data = {"places": data, "home": places[-1][0]}
+        data = {"places": data, "home": places[-1][0], "umland": [p[0] for p in near], "valley": valley}
         status.ok(STATUS_NAME)
         logger.info("Schnee: Open-Meteo %s", ", ".join(
             f"{n} {depth_now(data, n, datetime.now(tz)):.0f} cm" for n, *_ in places))
@@ -274,21 +275,22 @@ def card(records, data, now):
     depths = [h["depth"] for h in hours if end <= h["dt"] <= end + timedelta(hours=6) and h["depth"] is not None]
     lies = bool(depths) and max(depths) >= LIE_CM
     sub = []
-    if line is not None and elev is not None and line > elev + VALLEY_M:
-        sub = ["in Bonn eher Schneeregen"]  # das Abzeichen nennt dann die Höhe, ab der es schneit
+    home = (data or {}).get("home") or "hier"  # Name des Wetter-Orts (kein fest verdrahtetes Bonn)
+    sleety = line is not None and elev is not None and line > elev + VALLEY_M
+    if sleety:
+        sub = [f"in {home} eher Schneeregen"]  # das Abzeichen nennt dann die Höhe, ab der es schneit
     else:
         if lies:
             sub.append("bleibt liegen")
         elif cm is not None and cm >= 0.3:
             sub.append("taut wohl gleich weg")
         if line is not None:
-            sub.append("bis ins Rheintal")
+            sub.append("bis " + ((data or {}).get("valley") or "in die Stadt"))  # Bonn: „bis ins Rheintal“; gleich lang, lange Ortsnamen würden abgeschnitten
     if not hours:  # ohne Open-Meteo: wenigstens die Temperatur aus Bright Sky
         temps = [r["temperature"] for r in group if r.get("temperature") is not None]
         if temps:
             lo, hi = min(temps), max(temps)
             sub.append(f"bei {_de(lo)}°" if round(lo) == round(hi) else f"bei {_de(lo)} bis {_de(hi)}°")
-    sleety = bool(sub) and sub[0].startswith("in Bonn eher")
     badge = f"ab {round(line / 50) * 50:.0f} m" if sleety else range_text(cm)
     if cm is not None and badge is None:
         sub.insert(0, "kaum Neuschnee")
@@ -386,7 +388,7 @@ def umland(data, now):
     if not data:
         return None
     parts, any_snow = [], False
-    names = [p[0] for p in PLACES] + [data.get("home")]
+    names = list(data.get("umland") or []) + [data.get("home")]
     for name in names:
         hours = _hours(data, name)
         if not hours:
@@ -408,7 +410,7 @@ XMAS_FROM = (12, 15)
 
 
 def christmas(data, today, now):
-    """Weiße Weihnachten in Bonn? (15.–24.12.) Text oder None.
+    """Weiße Weihnachten am Wetter-Ort? (15.–24.12.) Text oder None.
     Meteorologisch: Schneedecke ≥ 1 cm am Morgen (7 Uhr) eines der drei Festtage. Modellwert."""
     if not (today.month == 12 and XMAS_FROM[1] <= today.day <= 24):
         return None
@@ -420,14 +422,15 @@ def christmas(data, today, now):
     if not mornings:
         return "Weiße Weihnachten? Noch zu weit für die Vorhersage"
     best = max(mornings, key=lambda h: h["depth"])
+    home = (data or {}).get("home") or "hier"
     if best["depth"] >= LIE_CM:
-        return f"Weiße Weihnachten in Bonn: möglich · Modell {round(best['depth'])} cm am {best['dt'].day}.12."
+        return f"Weiße Weihnachten in {home}: möglich · Modell {round(best['depth'])} cm am {best['dt'].day}.12."
     tz = hours[0]["dt"].tzinfo
     a = datetime.combine(date(today.year, 12, 23), datetime.min.time(), tz)
     fall = snowfall(hours, a, a + timedelta(days=4)) or 0
     if fall >= 0.5:
-        return "Weiße Weihnachten in Bonn: eher Flocken als Schneedecke"
-    return "Weiße Weihnachten in Bonn: eher nicht"
+        return f"Weiße Weihnachten in {home}: eher Flocken als Schneedecke"
+    return f"Weiße Weihnachten in {home}: eher nicht"
 
 
 # ----------------------------------------------------------------------

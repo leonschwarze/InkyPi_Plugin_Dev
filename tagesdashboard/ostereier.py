@@ -55,21 +55,23 @@ def karneval(d):
 SESSION_START = time(11, 11)
 
 
-def today(now):
-    """Osterei für jetzt: {name, pose, greeting} oder None (greeting: Text für den Kopf oder None)."""
+def today(now, local=True):
+    """Osterei für jetzt: {name, pose, greeting} oder None (greeting: Text für den Kopf oder None).
+
+    local: Wetter-Ort in Bonn-Nähe (ort.has_eggs) – nur dann Sessionsbeginn, Karneval, Beethoven, Grundgesetz."""
     d = now.date()
     md = (d.month, d.day)
-    if md == (11, 11):
+    if local and md == (11, 11):
         if now.time() >= SESSION_START:
             return {"name": "sessionsbeginn", "pose": "narr", "greeting": "Bonn Alaaf!"}
         return None
-    jeck = karneval(d)
+    jeck = karneval(d) if local else None
     if jeck:
         greeting = {"Weiberfastnacht": "Beuel Alaaf!", "Rosenmontag": "Bonn Alaaf!"}.get(jeck)
         return {"name": "karneval", "pose": "narr", "greeting": greeting}
-    if md == (12, 17):
+    if local and md == (12, 17):
         return {"name": "beethoven", "pose": "dirigent", "greeting": None}
-    if md == (5, 23) and d.year > 1949:
+    if local and md == (5, 23) and d.year > 1949:
         return {"name": "grundgesetz", "pose": "grundgesetz", "greeting": f"{d.year - 1949} Jahre Grundgesetz"}
     if md == (3, 14):
         return {"name": "pi-tag", "pose": "himbeerkuchen", "greeting": None}

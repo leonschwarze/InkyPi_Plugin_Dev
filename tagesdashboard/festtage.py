@@ -158,7 +158,7 @@ def _free(x, y, r, boxes):
     return True
 
 
-def scene_weihnachten(W, H, seed=0, greeting="Frohe Weihnachten"):
+def scene_weihnachten(W, H, seed=0, greeting="Frohe Weihnachten", bonn=True):
     rnd = random.Random(seed)
     port = W < H * 1.6
     out = [f'<svg viewBox="0 0 {W} {H}" class="fest-svg" xmlns="http://www.w3.org/2000/svg">',
@@ -187,11 +187,12 @@ def scene_weihnachten(W, H, seed=0, greeting="Frohe Weihnachten"):
                f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="4" fill="{WHITE}"/>')
     # Stadt mit Schnee auf den Dächern, warmes Licht in den Fenstern
     hill_s = s * (0.95 if not port else 0.7)  # Berge hinter der Stadt
-    out.append(hills(W - 300 * hill_s, base, hill_s, BLACK, cap=WHITE, cap_w=4, lights=YELLOW))
-    out.append(city(0, base, s, BLACK, windows=[YELLOW, RED], rnd=rnd, cap=WHITE, cap_w=4))
+    if bonn:
+        out.append(hills(W - 300 * hill_s, base, hill_s, BLACK, cap=WHITE, cap_w=4, lights=YELLOW))  # Bonner Silhouette nur in Bonn (ort.is_bonn); anderswo bleibt die Landschaft ohne Stadt
+        out.append(city(0, base, s, BLACK, windows=[YELLOW, RED], rnd=rnd, cap=WHITE, cap_w=4))
     # Rhein mit Spiegelungen, vorne ein verschneites Ufer
     out.append(f'<rect y="{base}" width="{W}" height="{H - base}" fill="{BLACK}"/>')
-    for x in (222 * s, 281 * s, 330 * s, sx):
+    for x in ((222 * s, 281 * s, 330 * s, sx) if bonn else ()):  # Spiegelungen der Stadtlichter nur mit Stadt
         for k in range(3):
             out.append(f'<rect x="{x - 10 + k * 5:.0f}" y="{base + 5 + k * 6}" width="{20 - k * 6}" height="2.4" fill="{YELLOW}"/>')
     bank = H - (20 if not port else 24)
@@ -331,7 +332,7 @@ def glasses(cx, cy, h):
     return "".join(out)
 
 
-def scene_silvester(W, H, year, after_midnight, seed=0):
+def scene_silvester(W, H, year, after_midnight, seed=0, bonn=True):
     rnd = random.Random(seed + (7 if after_midnight else 0))
     port = W < H * 1.6
     out = [f'<svg viewBox="0 0 {W} {H}" class="fest-svg" xmlns="http://www.w3.org/2000/svg">',
@@ -375,8 +376,9 @@ def scene_silvester(W, H, year, after_midnight, seed=0):
         out.append(burst(kinds[i % len(kinds)], x, y, r, c1, rnd, c2))
     # Stadt in Blau vor schwarzem Himmel, gelbe Fenster
     hill_s = s * (0.95 if not port else 0.7)
-    out.append(hills(W - 300 * hill_s, base, hill_s, BLUE, lights=YELLOW))
-    out.append(city(0, base, s, BLUE, windows=[YELLOW, WHITE], rnd=rnd))
+    if bonn:
+        out.append(hills(W - 300 * hill_s, base, hill_s, BLUE, lights=YELLOW))
+        out.append(city(0, base, s, BLUE, windows=[YELLOW, WHITE], rnd=rnd))
     # Rhein: Spiegelungen
     out.append(f'<rect y="{base}" width="{W}" height="{H - base}" fill="{BLACK}"/>')
     for (x, y, r), (c1, _) in zip(spots, colors):
@@ -525,11 +527,11 @@ def icon(kind, cls="fest-ic"):
     return ""
 
 
-def scene(kind, W, H, seed=0, year=None, names=(), age=None):
+def scene(kind, W, H, seed=0, year=None, names=(), age=None, bonn=True):
     if kind == "weihnachten":
-        return scene_weihnachten(W, H, seed)
+        return scene_weihnachten(W, H, seed, bonn=bonn)
     if kind in ("silvester", "neujahr"):
-        return scene_silvester(W, H, year, after_midnight=(kind == "neujahr"), seed=seed)
+        return scene_silvester(W, H, year, after_midnight=(kind == "neujahr"), seed=seed, bonn=bonn)
     if kind == "geburtstag":
         return scene_geburtstag(W, H, list(names), age=age, seed=seed)
     return ""

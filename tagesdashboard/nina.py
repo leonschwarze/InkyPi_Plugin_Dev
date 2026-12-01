@@ -70,12 +70,15 @@ _pending = {}  # ars -> ("ok", "") | ("fail", grund): Ergebnis des letzten echte
 _details = {}  # (id, version) -> {"instruction": str, "area": [polygone] | None}
 
 
-def read_ars(raw):
+def read_ars(raw, fallback=None):
     """Regionalschlüssel aus der Einstellung: Ziffern, auf den Kreis gekürzt, mit Nullen auf 12 Stellen.
-    „05314“, „053140000000“ und „05 314 000“ ergeben alle 053140000000. Ungültig → Bonn."""
+    „05314“, „053140000000“ und „05 314 000“ ergeben alle 053140000000. Ungültig → fallback
+    (Bonn: DEFAULT_ARS), sonst None = keine Warnungen."""
     digits = re.sub(r"\D", "", str(raw or ""))
     if len(digits) < 5:
-        digits = DEFAULT_ARS
+        if not fallback:
+            return None
+        digits = fallback
     return digits[:5] + "0000000"
 
 

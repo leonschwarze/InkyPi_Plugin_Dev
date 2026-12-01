@@ -39,7 +39,7 @@ def setup(now, scenario="winter", kind="normal"):
     schnee.reset()
     recs = [dict(r, dt=datetime.fromisoformat(r["timestamp"])) for r in mock_brightsky.hourly(now, scenario)["weather"]]
     status.begin()
-    return recs, schnee.load(50.7374, 7.0982, TZ)
+    return recs, schnee.load(50.7374, 7.0982, TZ, home_name="Bonn", valley="ins Rheintal")
 
 
 print("Spanne der Zentimeter (Open-Meteo-Wert bis Wert / 0,7)")
@@ -115,7 +115,7 @@ check("down → None", data, None)
 check("Status: Schnee fail", [e for e in status._events if e[0] == "Schnee"][-1][1], "fail")
 check("Karte trotzdem (ohne Menge)", schnee.card(recs, data, now)["top"], "Schnee 17–23 Uhr")
 status.begin()
-check("Zwischenspeicher hält auch den Fehlschlag", schnee.load(50.7374, 7.0982, TZ), None)
+check("Zwischenspeicher hält auch den Fehlschlag", schnee.load(50.7374, 7.0982, TZ, home_name="Bonn", valley="ins Rheintal"), None)
 check("… und meldet nur use", [e[1] for e in status._events if e[0] == "Schnee"], ["use"])
 
 print("Antwort einzeln (ein Ort) und mit falscher Zahl")

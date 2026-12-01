@@ -210,7 +210,7 @@ def _flaps(x, y, word, ch, max_w, fg=BLACK):
     return "".join(out), n * (cw + gap)
 
 
-def scene(W, H, info, today, wx_dest, wx_home):
+def scene(W, H, info, today, wx_dest, wx_home, home_name=""):
     portrait = H > W
     out = [f'<svg viewBox="0 0 {W} {H}" class="ur-svg" xmlns="http://www.w3.org/2000/svg">',
            f'<rect width="{W}" height="{H}" fill="{WHITE}"/>']
@@ -241,7 +241,7 @@ def scene(W, H, info, today, wx_dest, wx_home):
     # Wetter unten
     wy = bh + (34 if not portrait else 28)
     col_w = (W - 52) / (1 if portrait else 2)
-    shown = [(t, w_) for t, w_ in ((f"{info['dest']} heute", wx_dest), ("Zuhause in Bonn", wx_home)) if w_]
+    shown = [(t, w_) for t, w_ in ((f"{info['dest']} heute", wx_dest), (f"Zuhause in {home_name[:22]}" if home_name else "Zuhause", wx_home)) if w_]
     for i, (title, wx_) in enumerate(shown):
         cx = 26 + (0 if portrait else i * col_w)
         cy = wy + (i * 88 if portrait else 0)

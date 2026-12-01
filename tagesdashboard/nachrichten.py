@@ -27,9 +27,10 @@ from email.utils import parsedate_to_datetime
 import requests
 
 try:
-    from . import status
+    from . import status, ort
 except ImportError:  # Tests importieren die Module ohne Paket
     import status
+    import ort
 
 logger = logging.getLogger(__name__)
 
@@ -221,20 +222,27 @@ def load(cfg, now, session=None):
     # Auswahlreihenfolge Bonn, Bund, NRW: Ein bundesweites Thema bleibt bei der tagesschau,
     # auch wenn der WDR es mit NRW-Bezug ebenfalls bringt. Angezeigt wird Bonn, NRW, Bund.
     chosen, picked = [], {}
+    local = (cfg.get("local") or "").strip()
     for key in ("bonn", "bund", "nrw"):
+        if key not in cfg["feeds"]:
+            picked[key] = {"label": "", "items": []}
+            continue
         label, source, _ = cfg["feeds"][key]
+        if key == "bonn":  # Ebene „vor Ort“: Name = Wetter-Ort (kein fest verdrahtetes Bonn)
+            label = local or "Lokal"
         items = []
         if feeds.get(key):
             if key == "nrw":
-                # Bonner Meldungen im WDR-Feed nur, wenn sonst nichts Landesweites da ist
-                items = pick([it for it in feeds[key] if "bonn" not in it["title"].lower()], chosen, now, PER_LEVEL)
+                # Meldungen vom Wetter-Ort im WDR-Feed nur, wenn sonst nichts Landesweites da ist
+                items = pick([it for it in feeds[key] if not local or local.lower() not in it["title"].lower()],
+                             chosen, now, PER_LEVEL)
                 items += pick(feeds[key], chosen, now, PER_LEVEL - len(items))
             else:
                 items = pick(feeds[key], chosen, now, PER_LEVEL, cfg["bonn_filter"] if key == "bonn" else "")
             items = [dict(it, source=source) for it in items]
-        if key == "bonn" and len(items) < PER_LEVEL and feeds.get("nrw"):
-            # Ersatz: WDR-Meldungen, in denen Bonn vorkommt
-            extra = pick(feeds["nrw"], chosen, now, PER_LEVEL - len(items), must_contain="Bonn")
+        if key == "bonn" and local and len(items) < PER_LEVEL and feeds.get("nrw"):
+            # Ersatz: WDR-Meldungen, in denen der Wetter-Ort vorkommt
+            extra = pick(feeds["nrw"], chosen, now, PER_LEVEL - len(items), must_contain=local)
             items += [dict(it, source=cfg["feeds"]["nrw"][1]) for it in extra]
         picked[key] = {"label": label, "items": items}
     out = [picked[k] for k in ("bonn", "nrw", "bund") if picked[k]["items"]]
@@ -252,7 +260,7 @@ def load(cfg, now, session=None):
 # ----------------------------------------------------------------------
 # Einstellungen
 # ----------------------------------------------------------------------
-def read_config(opt, flag, parse_hhmm):
+def read_config(opt, flag, parse_hhmm, state="NW", bonn=True):
     if not flag("newsEnabled"):
         return None
     wd = parse_hhmm(opt("newsFrom")), parse_hhmm(opt("newsTo"))
@@ -262,11 +270,22 @@ def read_config(opt, flag, parse_hhmm):
         return None
     feeds = {}
     keys = [("bonn", "newsBonnUrl"), ("nrw", "newsNrwUrl"), ("bund", "newsBundUrl")]
+    state_name = ort.STATES.get(state or "")
     if flag("newsFrEnabled"):
         keys.append(("fr", "newsFrUrl"))
     for key, setting in keys:
         label, source, url = DEFAULT_FEEDS[key]
         custom = (opt(setting) or "").strip()
+        # Standardquellen gibt es nur, wo sie stimmen: GA = Bonn, WDR = NRW. Sonst eigene Adresse oder Ebene aus.
+        if key == "bonn" and not bonn:
+            url = ""
+        if key == "nrw":
+            label = "NRW" if state in (None, "NW") else (state_name or "Land")
+            if state not in (None, "NW"):  # der WDR-Feed (auch als vorbelegte Einstellung) gilt nur für NRW
+                custom = "" if custom == url else custom
+                url = ""
+        if not (custom or url):
+            continue
         if custom and custom != url:
             source = re.sub(r"^www\.", "", re.sub(r"^https?://([^/]+).*$", r"\1", custom))
         feeds[key] = (label, source, custom or url)

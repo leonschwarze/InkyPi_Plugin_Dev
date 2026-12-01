@@ -50,14 +50,14 @@ try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
-                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter)
+                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter)
+                                        hilfsdaten, tageskunst, weiter, ort)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -107,6 +107,7 @@ MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
           "August", "September", "Oktober", "November", "Dezember"]
 
 DEFAULTS = {
+    "homeState": "",   # Bundesland des Wetter-Orts (Kürzel, aus der Ortssuche); leer = NW in Bonn, sonst unbekannt (ort.py)
     "sensitivity": "empfindlich",
     "switchHour": "20",
     "calendarDays": "7",
@@ -346,7 +347,14 @@ class Tagesdashboard(BasePlugin):
         """Eigene Methode, damit Tests eine feste Uhrzeit einsetzen können."""
         return datetime.now(tz)
 
+    # Standardwerte, die nur für Bonn stimmen: anderswo gilt „leer = Funktion aus“, nie stillschweigend Bonn
+    BONN_ONLY = ("trainStation", "trainLine", "trainTarget", "newsBonnUrl", "weiterStops", "liveUrl", "airStation",
+                 "ninaArs", "pollenRegion", "newsBonnFilter")
+
     def _opt(self, settings, key):
+        if key in self.BONN_ONLY and not settings.get(key) and not (key == "newsBonnFilter" and key in settings) \
+                and not ort.is_bonn(*self.home_position(settings)):
+            return ""
         if key in ("newsBonnFilter", "tripStart", "tripPlaces", "birthdays") and key in settings:  # leer ist erlaubt
             return settings[key]
         if "cfgVersion" in settings and DEFAULTS.get(key) in ("true", "false"):
@@ -399,9 +407,10 @@ class Tagesdashboard(BasePlugin):
         # Außerhalb liefert es bis zu quietMinutes lang dasselbe Bild. InkyPi vergleicht die Bilder
         # und lässt das Display dann in Ruhe (kein Flackern, keine unnötigen Abrufe).
         opt = lambda k: self._opt(settings, k)  # noqa: E731
+        is_bonn = ort.is_bonn(*self.home_position(settings))
         train_cfg = bahn.read_config(opt, flag)
         train_now = bool(train_cfg) and bahn.in_window(now, train_cfg)
-        news_cfg = nachrichten.read_config(opt, flag, bahn.parse_hhmm)
+        news_cfg = nachrichten.read_config(opt, flag, bahn.parse_hhmm, state=self.home_state(settings), bonn=is_bonn)
         news_now = bool(news_cfg) and nachrichten.in_window(now, news_cfg)
         laundry_win = None
         if flag("laundryEnabled"):
@@ -477,7 +486,8 @@ class Tagesdashboard(BasePlugin):
         # Warnungen aus NINA (seit 1.38) schon vor den Bild-Caches: Eine neue Warnung soll beim nächsten
         # Takt erscheinen, auch mitten in der Nacht (Nachtbild sonst bis 6 Uhr eingefroren)
         warnings, warn_sig = [], ""
-        nina_ars = nina.read_ars(opt("ninaArs")) if flag("ninaEnabled") else None
+        nina_ars = (nina.read_ars(opt("ninaArs"), nina.DEFAULT_ARS if is_bonn else None)
+                    if flag("ninaEnabled") else None)
         if nina_ars:
             try:
                 warnings = nina.load(nina_ars, *self.home_position(settings))
@@ -585,7 +595,7 @@ class Tagesdashboard(BasePlugin):
                 logger.warning("Luftqualität nicht verfügbar: %s", exc)
 
         # ---- Pollenflug: zusätzliche Wetter-Kachel, nur wenn eine ausgewählte Art die Schwelle erreicht ----
-        pollen_cfg = pollen.read_config(opt, flag)
+        pollen_cfg = pollen.read_config(opt, flag, bonn=is_bonn)
         if pollen_cfg and mode == "normal" and weather:
             try:
                 pollen_data = pollen.load(pollen_cfg, now)
@@ -674,7 +684,9 @@ class Tagesdashboard(BasePlugin):
                 or (mode == "week" and flag("snowWeek") and schnee.in_season(today))):
             try:
                 snow_data = schnee.load(*self.home_position(settings), tz,
-                                        home_name=(weather.get("place") or "Bonn").split(",")[0].strip())
+                                        home_name=self.home_label(weather),
+                                        umland=ort.snow_places(*self.home_position(settings)),
+                                        valley="ins Rheintal" if is_bonn else "")
             except Exception:  # Zusatz: nie das ganze Bild verlieren
                 logger.exception("Schneedaten konnten nicht geladen werden")
         if mode == "normal" and records and flag("snowCard"):
@@ -711,6 +723,7 @@ class Tagesdashboard(BasePlugin):
         if laundry_win and records and waesche.in_window(now, *laundry_win):
             params["laundry"] = waesche.check(records, now, covered=flag("laundryCovered"))
         if news_now:
+            news_cfg["local"] = self.home_label(weather)
             params["news"] = nachrichten.load(news_cfg, now)
             params["news_sources"] = list(dict.fromkeys(it["source"] for g in params["news"] for it in g["items"]))
         if train_now:
@@ -720,7 +733,7 @@ class Tagesdashboard(BasePlugin):
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None
-        if mode == "night" and flag("nightArt") and flag("pegelEnabled"):
+        if mode == "night" and flag("nightArt") and flag("pegelEnabled") and is_bonn:
             try:
                 river_info = pegel.load(now)
             except Exception:  # Zusatz: nie das ganze Bild verlieren
@@ -770,7 +783,7 @@ class Tagesdashboard(BasePlugin):
             params["advent"] = advent.wreath(candles)
             logger.info("Advent: %d. Kerze", candles)
         # ---- Ostereier (seit 1.24): seltene Tage und seltenes Wetter, nur in der normalen Ansicht ----
-        egg = ostereier.today(now) if mode == "normal" else None
+        egg = ostereier.today(now, local=ort.has_eggs(*self.home_position(settings))) if mode == "normal" else None
         if egg:
             logger.info("Osterei: %s", egg["name"])
             if egg["greeting"]:  # wie die Festtage, aber ohne Symbol (die Katze ist das Symbol)
@@ -781,7 +794,7 @@ class Tagesdashboard(BasePlugin):
         # ---- Livestream (seit 1.25): QR-Code zum Stream, solange eine Ratssitzung läuft ----
         live_words = opt("liveWords") or livestream.DEFAULT_WORDS
         today_events = next((d["events"] for d in params.get("calendar") or [] if d.get("is_today")), [])
-        if mode == "normal" and flag("liveEnabled"):
+        if mode == "normal" and flag("liveEnabled") and opt("liveUrl"):
             try:
                 card = livestream.card(today_events, live_words, opt("liveUrl"), now)
             except Exception:  # Zusatz: nie das ganze Bild verlieren (z. B. Adresse zu lang für einen QR-Code)
@@ -847,16 +860,16 @@ class Tagesdashboard(BasePlugin):
             params["month"] = monat.grid(
                 year, month, events, tz, birthdays=fest_cfg["birthdays"] if fest_cfg else (),
                 free_evening=(lambda items, d: ansichten.free_evening(items, d, tz, free_win)) if free_win and not cal_error else None,
-                today=today)
+                today=today, state=self.home_state(settings))
             params["month"]["bday_icon"] = festtage.icon("geburtstag", "mo-ic")
             params["view_error"] = cal_error or params.get("wx_error")
         if mode == "urlaub":
             self.urlaub_view(params, vacation, today, weather, dimensions, tz, now)
         if mode == "fest":
-            self.fest_view(params, fest_now, now, tz, events, weather)
+            self.fest_view(params, fest_now, now, tz, events, weather, bonn=ort.is_bonn(*self.home_position(settings)))
         elif mode in ("night", "week"):
             self.special_view(params, mode, now, tz, events, weather, train_cfg, cal_error,
-                              art=flag("nightArt"), night_end=ansichten.window_end(now, *night_win) if night_win else None,
+                              art=flag("nightArt") and ort.is_bonn(*self.home_position(settings)), night_end=ansichten.window_end(now, *night_win) if night_win else None,
                               moon_cat=flag("catEnabled") and flag("catNight"), meteors=flag("meteorEnabled"),
                               eclipses=flag("eclipseEnabled"), planets=flag("planetEnabled"),
                               iss_pos=self.home_position(settings) if flag("issEnabled") else None,
@@ -868,6 +881,7 @@ class Tagesdashboard(BasePlugin):
                               run_file=laufbilanz.clean_path(opt("runFile")) if flag("runLogEnabled") else None,
                               # seit 1.43: lebende Stadt; weiße Gipfel, wenn auf dem Ölberg Schnee liegt
                               live_city=flag("liveCity"),
+                              kp_min=ort.kp_min(self.home_position(settings)[0]),
                               peaks=bool(snow_data) and mode == "night" and schnee.peaks(
                                   snow_data, now, ansichten.window_end(now, *night_win) if night_win else now + timedelta(hours=7)))
 
@@ -998,7 +1012,7 @@ class Tagesdashboard(BasePlugin):
         sr, ss = sun(today)
         extra = {}
         try:  # Pollen nur, wenn es welche gibt (Einstellungen wie die Wetter-Kachel)
-            pc = pollen.read_config(lambda k: self._opt(settings, k), flag)
+            pc = pollen.read_config(lambda k: self._opt(settings, k), flag, bonn=ort.is_bonn(*self.home_position(settings)))
             pd = pollen.load(pc, now) if pc else None
             if pd:
                 extra["pollen"] = f"{pd['lead']} · {pd['word']}" + (f" +{pd['more']}" if pd["more"] else "")
@@ -1150,7 +1164,7 @@ class Tagesdashboard(BasePlugin):
     # ==================================================================
     # Festansicht (Heiligabend, Silvester/Neujahr, später Geburtstag)
     # ==================================================================
-    def fest_view(self, params, fest, now, tz, events, weather):
+    def fest_view(self, params, fest, now, tz, events, weather, bonn=True):
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"})
         records = weather["records"] if weather else []
         w = weather["dwd_plugin"] if weather else None
@@ -1165,7 +1179,8 @@ class Tagesdashboard(BasePlugin):
             "kind": kind,
             "label": label,
             "svg": festtage.scene(kind, 480 if portrait else 800, festtage.ART_H[portrait], seed=d.toordinal(),
-                                  year=fest.get("year"), names=fest.get("names", ()), age=fest.get("age")),
+                                  year=fest.get("year"), names=fest.get("names", ()), age=fest.get("age"),
+                                  bonn=bonn),
             "wx": ansichten.day_summary(w, dwd, icons, records, d, "fe-icon") if w and records else None,
             "events": items[:4 if portrait else 3],
             "more": max(0, len(items) - (4 if portrait else 3)),
@@ -1174,6 +1189,16 @@ class Tagesdashboard(BasePlugin):
     # ==================================================================
     # Urlaubsbild und Wahlkampf-Karte
     # ==================================================================
+    def home_state(self, settings):
+        """Bundesland des Wetter-Orts (gespeichert aus der Ortssuche, sonst NW für Bonn, sonst None)."""
+        lat, lon = self.home_position(settings)
+        return ort.state_for(lat, lon, settings.get("homeState", ""))
+
+    @staticmethod
+    def home_label(weather):
+        """Kurzname des Wetter-Orts für Texte („Zuhause in …“); leer, wenn unbekannt."""
+        return ((weather or {}).get("place") or "").split(",")[0].strip()
+
     def urlaub_view(self, params, vacation, today, weather, dimensions, tz, now):
         records = weather["records"] if weather else []
         w = weather["dwd_plugin"] if weather else None
@@ -1185,7 +1210,8 @@ class Tagesdashboard(BasePlugin):
             wx_dest = ansichten.day_summary(w, dwd, icons, dest_records, today, "ur-ic") if dest_records else None
         W = 800 if dimensions[0] >= dimensions[1] else 480
         H = round(W * dimensions[1] / dimensions[0])
-        params["urlaub"] = {"svg": urlaub.scene(W, H, vacation, today, wx_dest, wx_home)}
+        params["urlaub"] = {"svg": urlaub.scene(W, H, vacation, today, wx_dest, wx_home,
+                                                   self.home_label(weather))}
 
     @staticmethod
     def wahl_card(params, cfg, today, weather, records):
@@ -1241,7 +1267,7 @@ class Tagesdashboard(BasePlugin):
     def special_view(self, params, mode, now, tz, events, weather, train_cfg, cal_error, art=False, night_end=None,
                      moon_cat=False, meteors=False, eclipses=False, planets=False, iss_pos=None, river=None,
                      polar=None, pi=False, free_win=None, dims=(800, 480), load=False, run_file=None,
-                     snow_caps=False, snow_week=None, live_city=False, peaks=False):
+                     snow_caps=False, snow_week=None, live_city=False, peaks=False, kp_min=7):
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"})
         records = weather["records"] if weather else []
         w = weather["dwd_plugin"] if weather else None
@@ -1284,7 +1310,7 @@ class Tagesdashboard(BasePlugin):
                                 txt["mins"], txt["bright"])
                     clear = (wx or {}).get("cloud", 100) < 60 and not (wx or {}).get("wet")
                     iss_svg = iss.night_arc(art_w) if clear else None
-                aurora = polarlicht.night_info(polar, now, wx, end) if polar else None
+                aurora = polarlicht.night_info(polar, now, wx, end, kp_min=kp_min) if polar else None
 
                 def first(text, prefix=""):
                     t = text.split(" · ")[0]

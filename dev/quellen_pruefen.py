@@ -104,21 +104,74 @@ def read_env_file(path):
     return values
 
 
-def load_keys(env_arg):
+def env_candidates(plugin):
+    """Mögliche .env-Dateien von InkyPi: Standardorte, Ordner über dem (aufgelösten) Plugin, Dienst-Angaben."""
+    found = list(ENV_CANDIDATES)
+    try:
+        for parent in list(Path(plugin).resolve().parents)[:5]:
+            found.append(parent / ".env")
+    except OSError:
+        pass
+    try:
+        import glob
+        import subprocess
+        found += [Path(x) for x in glob.glob("/home/*/InkyPi/.env") + glob.glob("/home/*/inkypi/.env")]
+        out = subprocess.run(["systemctl", "show", "inkypi.service", "-p", "WorkingDirectory", "-p", "EnvironmentFiles"],
+                             capture_output=True, text=True, timeout=5).stdout
+        for line in out.splitlines():
+            val = line.partition("=")[2].strip()
+            if line.startswith("WorkingDirectory=") and val.startswith("/"):
+                found.append(Path(val) / ".env")
+                found.append(Path(val).parent / ".env")
+            if line.startswith("EnvironmentFiles=") and val.startswith("/"):
+                found.append(Path(val.split()[0]))
+    except Exception:  # noqa: BLE001 – systemctl gibt es nicht überall
+        pass
+    seen, unique = set(), []
+    for path in found:
+        if str(path) not in seen:
+            seen.add(str(path))
+            unique.append(path)
+    return unique
+
+
+def describe_value(name, value):
+    """Auffälligkeiten eines Schlüsselwerts, ohne ihn zu zeigen."""
+    notes = []
+    if not value:
+        return f"{name} ist leer"
+    if value != value.strip():
+        notes.append("Leerzeichen/Zeilenumbruch am Rand")
+    if value[:1] in "\"'" or value[-1:] in "\"'":
+        notes.append("Anführungszeichen im Wert")
+    if " " in value.strip():
+        notes.append("Leerzeichen mitten im Wert")
+    return f"{name}: {len(value)} Zeichen" + (" – ACHTUNG: " + ", ".join(notes) if notes else "")
+
+
+def load_keys(env_arg, plugin):
     """(Client-ID, API-Key, Herkunft). Umgebungsvariablen gehen vor, dann die .env."""
     cid, key = os.environ.get("DB_CLIENT_ID", ""), os.environ.get("DB_API_KEY", "")
     if cid and key:
         return cid, key, "Umgebungsvariablen"
-    for path in ([Path(env_arg)] if env_arg else ENV_CANDIDATES):
+    checked, existing = [], []
+    for path in ([Path(env_arg)] if env_arg else env_candidates(plugin)):
         try:
             if not path.is_file():
                 continue
+            existing.append(path)
             values = read_env_file(path)
         except PermissionError:
             report("INFO", "Schlüssel", f"{path} ist nicht lesbar – mit sudo starten")
             continue
+        checked.append(path)
+        related = sorted(k for k in values if any(t in k.upper() for t in ("DB", "BAHN", "CLIENT", "TIMETABLE")))
+        report("INFO", "Schlüssel", f"{path}: {len(values)} Einträge; Namen mit DB/Bahn/Client: {', '.join(related) or 'keine'}")
         if values.get("DB_CLIENT_ID") or values.get("DB_API_KEY"):
             return values.get("DB_CLIENT_ID", ""), values.get("DB_API_KEY", ""), str(path)
+    if not existing:
+        report("INFO", "Schlüssel", "keine .env-Datei gefunden – mit --env DATEI angeben "
+                                  "(Fund: sudo find / -name .env 2>/dev/null)")
     return "", "", ""
 
 
@@ -250,9 +303,9 @@ def check_transitous(anfahrt, session, tz, now):
     drain_log("Transitous")
 
 
-def snippet(response):
+def snippet(response, limit=400):
     try:
-        return " ".join(response.text.split())[:140]
+        return " ".join(response.text.split())[:limit]
     except Exception:  # noqa: BLE001
         return ""
 
@@ -310,6 +363,93 @@ def check_db_sources(bahn, session, cid, key, now):
             level = "OK" if n else "WARN"
             report(level, f"DB {label}: {what}", f"{n} Halte in {sec:.1f}s" + ("" if n else " – leer"))
     drain_log("Bahn")
+
+
+OPENBOARDS = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1"
+
+
+def _biggest_list(obj, path=""):
+    """Findet die längste Liste von Objekten in einer Antwort (Pfad, Liste) – Feldnamen sind nicht bekannt."""
+    best = ("", [])
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            cand = _biggest_list(v, f"{path}.{k}" if path else k)
+            if len(cand[1]) > len(best[1]):
+                best = cand
+    elif isinstance(obj, list) and obj and all(isinstance(x, dict) for x in obj):
+        best = (path, obj)
+    return best
+
+
+def _dig(obj, *names):
+    for name in names:
+        if not isinstance(obj, dict):
+            return None
+        obj = obj.get(name)
+    return obj
+
+
+def check_openboards(session, cid, key, now, dump):
+    print("\n--- Bahn (OpenBoards, Nachfolger von Timetables) ---")
+    if not (cid and key):
+        report("INFO", "OpenBoards", "keine DB-Schlüssel gefunden – übersprungen")
+        return
+    import json
+    headers = {"DB-Api-Key": key, "DB-Client-Id": cid, "Content-Type": "application/json", "Accept": "application/json"}
+    start = now.replace(minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
+    eva = "8000044"  # Bonn Hbf
+    base = {"stopPlaceOrStation": {"evaNumbers": [eva]}, "maxViaStops": 30, "maxEntriesPerTransportType": 50, "languages": ["deu"]}
+    variants = [
+        ("Abfahrten Bonn Hbf (Beispiel der DB-Anleitung)", "departures", {**base, "timeWindow": {"timeStart": start}}),
+        ("Abfahrten Bonn Hbf (mit entryCount 40)", "departures", {**base, "timeWindow": {"timeStart": start, "entryCount": 40}}),
+        ("Ankünfte Düsseldorf Hbf", "arrivals", {**base, "stopPlaceOrStation": {"evaNumbers": ["8000085"]},
+                                                 "timeWindow": {"timeStart": start}}),
+    ]
+    dumped = {}
+    for label, endpoint, body in variants:
+        r, sec, exc = timed(lambda: session.post(f"{OPENBOARDS}/{endpoint}", headers=headers, json=body, timeout=20))
+        if exc:
+            report("FEHLER", f"OpenBoards: {label}", why(exc))
+            continue
+        if r.status_code != 200:
+            hint = ""
+            if r.status_code in (401, 403):
+                hint = " – Schlüssel abgelehnt oder OpenBoards nicht mit dieser Anwendung abonniert"
+            elif r.status_code in (400, 422):
+                hint = " – Anfrage vom Server nicht verstanden (Antworttext unten nennt das Feld)"
+            report("FEHLER", f"OpenBoards: {label}", f"HTTP {r.status_code} in {sec:.1f}s{hint} · Antwort: {snippet(r, 600)}")
+            dumped[label] = {"status": r.status_code, "request": body, "body": r.text[:5000]}
+            continue
+        try:
+            data = r.json()
+        except ValueError:
+            report("FEHLER", f"OpenBoards: {label}", f"HTTP 200, aber keine gültige JSON-Antwort: {snippet(r, 200)}")
+            continue
+        path, entries = _biggest_list(data)
+        for pref in ("departures", "arrivals", "entries", "boards"):
+            if isinstance(data, dict) and isinstance(data.get(pref), list) and data[pref]:
+                path, entries = pref, data[pref]
+                break
+        top = ", ".join(f"{k}[{len(v)}]" if isinstance(v, list) else k for k, v in data.items()) \
+            if isinstance(data, dict) else type(data).__name__
+        report("OK", f"OpenBoards: {label}", f"HTTP 200 in {sec:.1f}s, {len(r.content) // 1024} kB · oberste Felder: {top} · "
+                                               f"Liste „{path or '?'}“ mit {len(entries)} Einträgen")
+        dumped[label] = {"status": 200, "request": body, "response": data}
+        if entries:
+            print("         Felder des ersten Eintrags: " + ", ".join(entries[0].keys()))
+            for e in entries[:6]:
+                line = _dig(e, "transport", "line", "name") or _dig(e, "transport", "category") or "?"
+                num = _dig(e, "transport", "journeyNumber") or ""
+                plan, real, typ = e.get("timeSchedule"), e.get("time"), e.get("timeType")
+                plat = _dig(e, "platform", "name") or _dig(e, "platformSchedule", "name") or "?"
+                via = _dig(e, "transport", "via")
+                print(f"         · {line} {num}: Soll {plan}, Zeit {real} ({typ}), Gleis {plat}, "
+                      f"{len(via) if isinstance(via, list) else '?'} Via-Halte" + (", ABGESAGT" if e.get("cancelled") else ""))
+    if dump and dumped:
+        Path(dump).write_text(json.dumps(dumped, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"         Rohantworten gespeichert in {dump} (enthält keine Schlüssel)")
+    drain_log("OpenBoards")
+
 
 
 def pick_train(bahn, session, srcs, station, wanted, now, tz):
@@ -398,6 +538,7 @@ def main(argv=None):
     ap.add_argument("--zug", default="RE 5")
     ap.add_argument("--bahnhof", default="Bonn Hbf")
     ap.add_argument("--ausstieg", default="Düsseldorf Hbf")
+    ap.add_argument("--dump", help="Rohantworten von OpenBoards in diese Datei schreiben (ohne Schlüssel)")
     args = ap.parse_args(argv)
 
     plugin = find_plugin_dir(args.plugin)
@@ -419,17 +560,19 @@ def main(argv=None):
     now = datetime.now(tz)
     print(f"Quellen-Check {now:%d.%m.%Y %H:%M} · Dashboard-Code aus {plugin}\n")
 
-    cid, key, origin = load_keys(args.env)
+    cid, key, origin = load_keys(args.env, plugin)
     SECRETS.extend([cid, key])
     if cid or key:
-        report("INFO", "Schlüssel", f"aus {origin}: DB_CLIENT_ID {'vorhanden' if cid else 'FEHLT'} ({len(cid)} Zeichen), "
-                                  f"DB_API_KEY {'vorhanden' if key else 'FEHLT'} ({len(key)} Zeichen)")
+        report("INFO", "Schlüssel", f"aus {origin}: " + describe_value("DB_CLIENT_ID", cid) + "; " + describe_value("DB_API_KEY", key))
+        if cid and key and cid == key:
+            report("WARN", "Schlüssel", "Client-ID und API-Key sind identisch – vermutlich zweimal denselben Wert eingetragen")
     session = requests.Session()
     session.headers["User-Agent"] = anfahrt.USER_AGENT
 
     if check_control(session):
         check_transitous(anfahrt, anfahrt._session(None), tz, now)
         check_db_sources(bahn, session, cid, key, now)
+        check_openboards(session, cid, key, now, args.dump)
         check_dashboard_train(bahn, session, cid, key, args, tz, now)
         check_vrr(strecke, session)
 

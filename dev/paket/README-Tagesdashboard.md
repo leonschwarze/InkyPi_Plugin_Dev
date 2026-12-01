@@ -663,3 +663,5 @@ Mit simulierten Daten (Beispieltermine, Beispielverbindungen):
 Die übrigen Bilder stammen aus früheren Versionen: vor 1.48 haben alle Ansichten außer Fest- und Urlaubsbild noch den breiteren Rand (etwa 17 px); vor 1.38 fehlen in der Wochenvorschau die Zeile „Woche: … h Termine“ (`pi_*`, `abende_*`); vor 1.37 fehlen Lauf-Fenster und Glätte-Karte, und das Nachtbild hat noch mehrere kleine Textzeilen; vor 1.36 zeigen sie noch sechs Kacheln und die Kleidung im Rahmen, ganz alte auch die Katze noch nicht.
 
 **Neu in 1.60:** Die Anfahrt meldet sich bei Transitous jetzt mit eigener Kennung. Vorher lehnte der Dienst alle Anfragen mit „HTTP 403“ ab, die Anfahrt fiel auf Schätzungen zurück und der rote Punkt „● Anfahrt“ erschien. Neues Prüfwerkzeug `dev/quellen_pruefen.py` (nur Entwicklung).
+
+**Neu in 1.61:** Die Zugkarte fragt zuerst OpenBoards ab, den Nachfolger der Timetables-API (die Bahn schaltet sie etwa Mitte 2027 ab). Dafür muss in der DB-API-Marketplace-Anwendung die API „OpenBoards“ abonniert sein; die Schlüssel bleiben dieselben. Bei einem Fehler oder ohne Schlüssel gilt wie bisher die öffentliche IRIS-Tafel.

@@ -8,7 +8,10 @@ Die API kennt zwei Arten von Daten:
 Beides ist XML. Ein Halt ("s") hat in beiden dieselbe id; so werden Plan und
 Änderungen zusammengeführt.
 
-Zugang:
+Seit 1.61 fragt das Dashboard zuerst OpenBoards (openboards.py), den Nachfolger der Timetables-API,
+wenn Schlüssel hinterlegt sind; IRIS bleibt als Rückfall (die Bahn schaltet Timetables etwa Mitte 2027 ab).
+
+Zugang (IRIS):
   * offiziell über den DB API Marketplace (kostenlos, Client-ID und API-Key nötig,
     in der .env als DB_CLIENT_ID und DB_API_KEY)
   * ohne Schlüssel über iris.noncd.db.de (dieselben Daten; inoffiziell, kann wegfallen)
@@ -34,9 +37,11 @@ from urllib.parse import quote
 import requests
 
 try:
+    from . import openboards
     from . import strecke
     from . import status as anzeige  # Statusanzeige; „status“ ist hier der Zugstatus (Funktion unten)
 except ImportError:  # Tests importieren die Module ohne Paket
+    import openboards
     import strecke
     import status as anzeige
 
@@ -412,7 +417,7 @@ def arrival(root, name, stop, path, tz):
             "platform_changed": bool(ch.get("cp")) and ch["cp"] != stop["platform"]}
 
 
-def load(cfg, now, tz, client_id=None, api_key=None, session=None):
+def _load_iris(cfg, now, tz, client_id=None, api_key=None, session=None):
     """Live-Status des Zuges aus den Einstellungen. Wirft keine Fehler: Bei Problemen
     kommt ein Eintrag mit state "unknown" zurück, damit das Dashboard trotzdem erscheint.
 
@@ -485,3 +490,94 @@ def load(cfg, now, tz, client_id=None, api_key=None, session=None):
         logger.warning("Zugdaten nicht verfügbar: %s", exc)
         anzeige.fail(NAME, exc)
         return dict(base, state="unknown", badge="keine Daten", note="Bahn nicht erreichbar")
+
+
+# ----------------------------------------------------------------------
+# OpenBoards (seit 1.61)
+# ----------------------------------------------------------------------
+def _ob_arrival(session, cfg, entry_p, planned_dt, tz, cid, key, srcs):
+    """Ankunft am Ausstieg über die Ankunftstafel; die Fahrt wird über journeyId wiedergefunden.
+    Das Standardfenster ist nur 30 Minuten lang, deshalb zwei Fenster nacheinander (+20 und +50 min)."""
+    t_eva, _ = station(session, srcs, cfg["target"])
+    for offset in (20, 50):
+        data = openboards.fetch(session, "arrivals", t_eva, planned_dt + timedelta(minutes=offset), cid, key)
+        hit = openboards.find_journey(data.get("arrivals"), entry_p["journey_id"])
+        if hit:
+            return openboards.parse(hit, openboards.names(data), tz), hit, data.get("messages")
+    return None, None, None
+
+
+def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
+    srcs = sources(None, None)  # nur für die Bahnhofssuche unbekannter Namen
+    eva, _ = station(session, srcs, cfg["station"])
+    data = openboards.fetch(session, "departures", eva, planned_dt - timedelta(minutes=5), cid, key)
+    entry = openboards.find(data.get("departures"), cfg["cat"] + cfg["num"], planned_dt, tz)
+    if entry is None:
+        anzeige.ok(NAME)  # die Bahn hat geantwortet, der Zug fährt heute nur nicht
+        return dict(base, state="unknown", badge="nicht im Fahrplan",
+                    note=f"{cfg['label']} um {hm(planned_dt)} heute nicht gefunden")
+    p = openboards.parse(entry, openboards.names(data), tz)
+    plan = {"platform": p["planned_platform"], "path": [p["dest"]] if p["dest"] else []}
+    changes = {"ct": p["actual"].strftime("%y%m%d%H%M")}
+    if p["platform"] != p["planned_platform"]:
+        changes["cp"] = p["platform"]
+    if p["cancelled"]:
+        changes["cs"] = "c"
+    if p["diverted"] and p["new_dest"]:
+        changes["cpth"] = p["new_dest"]
+    out = dict(base, **status(plan, changes, planned_dt, now, tz))
+    msgs = openboards.messages(entry, data.get("messages"))
+    until = planned_dt + timedelta(hours=2)
+    if cfg.get("target") and short_name(cfg["target"]).lower() != short_name(cfg["station"]).lower():
+        try:
+            a, a_entry, a_msgs = _ob_arrival(session, cfg, p, planned_dt, tz, cid, key, srcs)
+            if a:
+                out["arrival"] = {"name": short_name(cfg["target"]), "planned": hm(a["planned"]),
+                                  "actual": hm(a["actual"]),
+                                  "delay": max(0, round((a["actual"] - a["planned"]).total_seconds() / 60)),
+                                  "cancelled": a["cancelled"], "platform": a["platform"],
+                                  "platform_changed": a["platform"] != a["planned_platform"]}
+                until = a["planned"]
+                msgs += openboards.messages(a_entry, a_msgs)
+        except (RuntimeError, ValueError) as exc:
+            logger.info("Ausstieg %s nicht auswertbar: %s", cfg["target"], exc)
+            anzeige.fail(NAME, f"Ausstieg: {exc}")
+    if cfg.get("alerts", True):
+        arr = out["arrival"] or {}
+        delayed = out["delay"] >= 1 or out["state"] == "cancelled" or arr.get("delay", 0) >= 1 \
+            or arr.get("cancelled", False)
+        route = []
+        if cfg.get("route"):
+            # OpenBoards kennt die Halte nur ungeordnet; für den Streckenvergleich holen wir den Laufweg
+            # aus dem Sollfahrplan der öffentlichen Adresse (geht sie nicht, entfällt nur die Vorwarnung)
+            try:
+                pt = planned_dt.strftime("%y%m%d%H%M")
+                iplan = find_planned(fetch(session, srcs, f"plan/{eva}/{pt[:6]}/{pt[6:8]}"),
+                                     cfg["cat"], cfg["num"], pt)
+                if iplan:
+                    route = strecke.load(cfg, iplan, now, until, tz, session)
+            except (RuntimeError, ET.ParseError, ValueError) as exc:
+                logger.info("Laufweg für Streckenmeldungen nicht verfügbar: %s", exc)
+        out["alerts"] = merge(alerts(msgs, now, until, tz, delayed), route)
+    if out["state"] == "cancelled":
+        out["arrival"] = None
+    elif out["arrival"] and out["arrival"]["cancelled"] and out["state"] != "gone":
+        out.update(state="partial", badge="Teilausfall")
+    anzeige.ok(NAME)
+    return out
+
+
+def load(cfg, now, tz, client_id=None, api_key=None, session=None):
+    """Live-Status des Zuges: mit Schlüsseln zuerst OpenBoards, bei Fehlern (oder ohne Schlüssel) IRIS."""
+    session = session or requests.Session()
+    if client_id and api_key:
+        planned_dt = datetime.combine(now.date(), cfg["dep"], tzinfo=tz)
+        base = {"label": cfg["label"], "planned": hm(planned_dt), "actual": hm(planned_dt), "dest": "",
+                "platform": "", "platform_changed": False, "note": "", "delay": 0,
+                "arrival": None, "alerts": []}
+        anzeige.use(NAME)
+        try:
+            return _load_openboards(cfg, now, tz, client_id, api_key, session, base, planned_dt)
+        except (RuntimeError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("OpenBoards nicht nutzbar (%s) – weiter mit IRIS", exc)
+    return _load_iris(cfg, now, tz, client_id, api_key, session)

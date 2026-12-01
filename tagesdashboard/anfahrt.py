@@ -162,8 +162,12 @@ def bike_problem(records, start, end, rain_prob):
 # Transitous
 # ======================================================================
 def _session(session):
+    """Sitzung mit eigenem User-Agent. Transitous lehnt allgemeine Kennungen mit HTTP 403 ab
+    ("Generic user-agent headers are not allowed"). `requests.Session()` bringt schon "python-requests/x.y"
+    mit, deshalb reichte `setdefault` nicht (Fehler bis 1.59): nur eine bewusst gesetzte fremde Kennung bleibt."""
     s = session or requests.Session()
-    s.headers.setdefault("User-Agent", USER_AGENT)
+    if str(s.headers.get("User-Agent") or "").lower().startswith("python-requests"):
+        s.headers["User-Agent"] = USER_AGENT
     return s
 
 

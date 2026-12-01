@@ -452,27 +452,33 @@ def check_openboards(session, cid, key, now, dump):
 
 
 
-def pick_train(bahn, session, srcs, station, wanted, now, tz):
+def pick_train(bahn, session, srcs, station, wanted, now, tz, at=None):
     """Sucht einen echten Zug der nächsten drei Stunden ab `station` (Linie `wanted`, sonst irgendeinen RE)."""
     eva, _ = bahn.station(session, srcs, station)
     cat_num = bahn.split_line(wanted)
     fallback = None
     pick_train.seen = set()
-    for h in range(4):
+    for h in range(24 if at else 4):
         t = now + timedelta(hours=h)
-        data = bahn.fetch(session, srcs, f"plan/{eva}/{t:%y%m%d}/{t:%H}")
+        try:
+            data = bahn.fetch(session, srcs, f"plan/{eva}/{t:%y%m%d}/{t:%H}")
+        except RuntimeError:
+            if h == 0:
+                raise  # schon die erste Stunde fehlt: echter Fehler
+            pick_train.seen.add(f"(Plan ab {t:%H} Uhr nicht abrufbar)")
+            break  # weiter voraus gibt die Bahn keinen Plan mehr heraus
         for s in ET.fromstring(data).iter("s"):
             dp, tl = s.find("dp"), s.find("tl")
             if dp is None or tl is None or not dp.get("pt"):
                 continue
             dep = bahn.iris_time(dp.get("pt"), tz)
-            if dep < now:
+            if dep < now or (at and f"{dep:%H:%M}" != at):
                 continue
             cat, num = (tl.get("c") or "").upper(), dp.get("l") or tl.get("n") or ""
             pick_train.seen.add(f"{cat} {num}".strip())
             hit = (dep, cat, num)
-            if cat_num and (cat, num) == cat_num:
-                return hit
+            if cat_num and ((cat, num) == cat_num or f"{cat_num[0]}{cat_num[1]}".upper() == num.replace(" ", "").upper()):
+                return (dep, cat_num[0], cat_num[1])  # RRX: Gattung "NX", Linie "RE5" im Feld l
             if fallback is None and cat == "RE":
                 fallback = hit
     return fallback
@@ -481,7 +487,7 @@ def pick_train(bahn, session, srcs, station, wanted, now, tz):
 def check_dashboard_train(bahn, session, cid, key, args, tz, now):
     print("\n--- Dashboard-Weg der Bahn (bahn.load) ---")
     srcs = bahn.sources(cid, key)
-    hit, sec, exc = timed(lambda: pick_train(bahn, session, srcs, args.bahnhof, args.zug, now, tz))
+    hit, sec, exc = timed(lambda: pick_train(bahn, session, srcs, args.bahnhof, args.zug, now, tz, args.zeit))
     if exc:
         report("FEHLER", "Zug suchen", why(exc))
         drain_log("Bahn")
@@ -538,6 +544,7 @@ def main(argv=None):
     ap.add_argument("--zug", default="RE 5")
     ap.add_argument("--bahnhof", default="Bonn Hbf")
     ap.add_argument("--ausstieg", default="Düsseldorf Hbf")
+    ap.add_argument("--zeit", help="nur den Zug mit dieser Abfahrt prüfen, z. B. 18:04 (heute, bis 24 h voraus)")
     ap.add_argument("--dump", help="Rohantworten von OpenBoards in diese Datei schreiben (ohne Schlüssel)")
     args = ap.parse_args(argv)
 

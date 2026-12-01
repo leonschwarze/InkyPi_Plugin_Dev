@@ -665,3 +665,5 @@ Die übrigen Bilder stammen aus früheren Versionen: vor 1.48 haben alle Ansicht
 **Neu in 1.60:** Die Anfahrt meldet sich bei Transitous jetzt mit eigener Kennung. Vorher lehnte der Dienst alle Anfragen mit „HTTP 403“ ab, die Anfahrt fiel auf Schätzungen zurück und der rote Punkt „● Anfahrt“ erschien. Neues Prüfwerkzeug `dev/quellen_pruefen.py` (nur Entwicklung).
 
 **Neu in 1.61:** Die Zugkarte fragt zuerst OpenBoards ab, den Nachfolger der Timetables-API (die Bahn schaltet sie etwa Mitte 2027 ab). Dafür muss in der DB-API-Marketplace-Anwendung die API „OpenBoards“ abonniert sein; die Schlüssel bleiben dieselben. Bei einem Fehler oder ohne Schlüssel gilt wie bisher die öffentliche IRIS-Tafel.
+
+**Neu in 1.62:** Die Zugerkennung versteht jetzt RRX-Züge: Dort steht in der IRIS-Tafel als Gattung der Betreiber („NX“), die Linie („RE5“) steht in einem eigenen Feld. Vorher fand der IRIS-Rückfall solche Züge nicht („nicht im Fahrplan“). `dev/quellen_pruefen.py` hat die Option `--zeit` (z. B. `--zeit 18:04`).

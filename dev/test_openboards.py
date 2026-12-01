@@ -56,5 +56,8 @@ for scn in ("down", "403"):
     except Exception as exc:  # noqa
         check(f"{scn}: kein Absturz", False, repr(exc))
 check("ohne Schlüssel kein OpenBoards-Aufruf", run("ok", keys=False)["state"] == "unknown")
+xml = b'<timetable><s id="1-2-3"><tl c="NX" n="28526"/><dp pt="2612011804" pp="1" l="RE5" ppth="A|B"/></s></timetable>'
+check("IRIS: RRX-Zug (Gattung NX, Linie RE5) wird gefunden", bahn.find_planned(xml, "RE", "5", "2612011804") is not None)
+check("IRIS: andere Linie wird nicht verwechselt", bahn.find_planned(xml, "RE", "6", "2612011804") is None)
 print("\nFehler:", fails or "keine")
 sys.exit(1 if fails else 0)

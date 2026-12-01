@@ -217,9 +217,12 @@ def find_planned(xml_bytes, cat, num, pt):
         dp, tl, ar = s.find("dp"), s.find("tl"), s.find("ar")
         if dp is None or tl is None or dp.get("pt") != pt:
             continue
-        if (tl.get("c") or "").upper() != cat:
+        # Linie "RE 5": Bei RRX-Zügen steht als Gattung der Betreiber ("NX"), die Linie "RE5" im Feld l
+        # (so ab Ende 2026 an Leons Zug); deshalb zählt auch die Linienbezeichnung cat+num.
+        line_ok = f"{cat}{num}".upper() == (dp.get("l") or "").replace(" ", "").upper()
+        if (tl.get("c") or "").upper() != cat and not line_ok:
             continue
-        if num not in (dp.get("l"), tl.get("n")):
+        if not line_ok and num not in (dp.get("l"), tl.get("n")):
             continue
         return {
             "id": s.get("id"),

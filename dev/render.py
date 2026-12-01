@@ -151,6 +151,8 @@ def main():
                          "liegt eine leere Zustandsdatei bereit, damit nie eine fremde aus /tmp mitspielt")
     ap.add_argument("--wetter-seite", action="store_true",
                     help="Tagesdashboard: Wetterseite (Taste B, seit 1.56) statt des Dashboards")
+    ap.add_argument("--weiter", action="store_true",
+                    help="Seite „Weiter“ (Taste C kurz, seit 1.64) mit simuliertem Transitous zeichnen")
     ap.add_argument("--kunst", action="store_true",
                     help="Tagesdashboard: ruhiges Bild mit Tageskunst und Wetterkarte (Taste C, seit 1.57) statt des Dashboards")
     ap.add_argument("--display", default="inky", choices=["inky", "mock"])
@@ -250,9 +252,15 @@ def main():
             with open(state_file, "w", encoding="utf-8") as f:
                 json.dump({"v": 1, "neu": 1, "hilfe_bis": now.timestamp() + hb.HILFE_SEKUNDEN}, f)
             hb.note_draw(now - timedelta(minutes=12), now + timedelta(minutes=18), 30)  # „Zuletzt gezeichnet“ (seit 1.52)
-        if args.wetter_seite or args.kunst:
+        if args.weiter:
+            import mock_transitous  # Verbindungen immer erfunden; die Fußzeile sagt es
+            wr = __import__("plugins.tagesdashboard.weiter", fromlist=["x"])
+            mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]))
+            wr.SAMPLE = "Beispieldaten: Verbindungen und Termine erfunden"
+        if args.wetter_seite or args.kunst or args.weiter:
             with open(state_file, "w", encoding="utf-8") as f:
                 json.dump({"v": 1, "neu": 1, **({"wetter_bis": now.timestamp() + 180} if args.wetter_seite else {}),
+                           **({"weiter_bis": now.timestamp() + hb.WEITER_SEKUNDEN} if args.weiter else {}),
                            **({"ruhig_bis": now.timestamp() + hb.RUHIG_SEKUNDEN} if args.kunst else {})}, f)
         hb.state_path = lambda device_config: state_file
     cls = getattr(module, PLUGINS[args.plugin])
@@ -310,6 +318,8 @@ def main():
         tag += "_wetterseite"
     if args.kunst:
         tag += "_kunst"
+    if args.weiter:
+        tag += "_weiter"
     if args.seit:
         tag += f"_seit-{args.seit.replace(':', '').replace('gestern ', 'g')}"
     if args.display == "mock" or args.font != "eink":

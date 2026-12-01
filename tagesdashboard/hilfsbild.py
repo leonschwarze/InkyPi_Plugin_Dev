@@ -14,9 +14,10 @@ device.json (STATE_FILE), die der Dienst schreibt und dieses Modul liest:
   hilfe_bis   Unix-Zeit, bis zu der das Hilfsbild (Taste D) stehen soll; 0 oder in der Vergangenheit =
               kein Hilfsbild.
   wetter_bis  dasselbe für die Seite „Wetter groß“ (Taste B, seit 1.56).
+  weiter_bis  dasselbe für die Seite „Weiter“ (Taste C kurz, seit 1.64).
   ruhig_bis   dasselbe für das ruhige Bild, die Tageskunst mit Wetterkarte (Taste C, seit 1.57); seit 1.58 ohne Ablauf (zehn Jahre).
-              Es steht immer nur eine der drei Seiten; geraten mehrere in die Datei, gewinnt das Hilfsbild, dann
-              die Wetterseite, dann das ruhige Bild.
+              Es steht immer nur eine der Seiten; geraten mehrere in die Datei, gewinnt das Hilfsbild, dann
+              die Wetterseite, dann „Weiter“, dann das ruhige Bild (seit 1.64: Taste C lang).
 
 Warum eine Datei und nicht „Jetzt aktualisieren“: InkyPis Weg für externe Aufrufe,
 /display_plugin_instance, ist kein ManualRefresh – `_manual_refresh()` im Dashboard erkennt ihn nicht.
@@ -38,8 +39,9 @@ STATE_FILE = "tasten_zustand.json"
 HILFE_SEKUNDEN = 180   # so lange steht das Hilfsbild (der Dienst setzt hilfe_bis = jetzt + HILFE_SEKUNDEN);
                        # Zeichnen und Display brauchen davon etwa eine Minute – zu sehen ist es rund zwei
 WETTER_SEKUNDEN = 180  # ebenso für die Wetterseite (Taste B, seit 1.56); muss zu tasten.WETTER_SEKUNDEN passen
+WEITER_SEKUNDEN = 180  # ebenso für die Seite „Weiter“ (Taste C kurz, seit 1.64); muss zu tasten.WEITER_SEKUNDEN passen
 RUHIG_SEKUNDEN = 10 * 365 * 86400   # das ruhige Bild (Taste C) hat kein Ende, bis C noch einmal gedrückt wird (seit 1.58); muss zu tasten.RUHIG_SEKUNDEN passen
-SEITEN = [("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
+SEITEN = [("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("weiter_bis", "weiter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
 LANG_SEKUNDEN = 5      # so lange hält man eine Taste für den langen Druck (seit 1.56); muss zu tasten.LANG_SEKUNDEN passen
 
 _seen_neu = None       # zuletzt gesehener Zähler (Modulspeicher; nach einem Neustart zählt der erste Blick als neu)
@@ -135,7 +137,7 @@ KEYS = [
     # (Buchstabe, Titel, Zusatz, Titel bei langem Druck) – Titel None = nicht belegt
     ("A", "Neu zeichnen", f"Holt frische Daten, dauert etwa eine Minute. {LANG_SEKUNDEN} s halten: Update jetzt", "Update"),
     ("B", "Wetter groß", f"Noch einmal drücken schließt es, sonst nach {WETTER_SEKUNDEN // 60} Minuten", None),
-    ("C", "Ruhiges Bild", f"Tageskunst mit Wetter. Bleibt bis zum nächsten Druck auf C oder bis zur Nacht", None),
+    ("C", "Abfahrt", f"Verbindungen zu deinen Haltestellen und wann es weitergeht. Noch einmal drücken schließt sie, sonst nach {WEITER_SEKUNDEN // 60} Minuten. {LANG_SEKUNDEN} s halten: ruhiges Bild", "Ruhiges Bild"),
     ("D", "Diese Hilfe", f"Noch einmal drücken schließt sie, sonst nach {HILFE_SEKUNDEN // 60} Minuten. {LANG_SEKUNDEN} s halten: Pi herunterfahren", "Ausschalten"),
 ]
 

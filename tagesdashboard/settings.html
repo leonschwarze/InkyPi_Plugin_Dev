@@ -286,6 +286,12 @@
 </section>
 
 <section class="st-sec">
+    <h3 class="st-h">Seite „Abfahrt“ (Taste C)</h3>
+    <div class="st-field"><label for="weiterStops">Ziele</label><input type="text" id="weiterStops" name="weiterStops" class="form-input" placeholder="Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz" /></div>
+    <div class="st-hint">Die Taste C zeigt Verbindungen <b>von zu Hause (Wetter-Ort) zu</b> diesen Haltestellen, ab jetzt – höchstens drei, getrennt durch Komma. Darunter steht, wann man zu den nächsten Terminen los muss (braucht die Anfahrt oben).</div>
+</section>
+
+<section class="st-sec">
     <h3 class="st-h">Wäsche auf dem Balkon</h3>
     <label class="st-check"><input type="checkbox" class="db-check" name="laundryEnabled" value="true" data-default="true" data-since="4"><span>Abends anzeigen, ob die Wäsche rein sollte</span></label>
     <div class="st-sub" data-parent="laundryEnabled">
@@ -586,6 +592,7 @@
         trainTarget: 'Düsseldorf Hbf',
         quietMinutes: '15',
         laundryFrom: '17:00', laundryTo: '23:00',
+        weiterStops: 'Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz',
         tripBuffer: '5', tripRainProb: '30', tripMaxGap: '90', tripLead: '120',
         tripSkip: 'Video, online, Zoom, Teams, Webex, Jitsi, Telefon',
         nightFrom: '23:00', nightTo: '06:00', weekFrom: '18:00', weekTo: '23:00', freeFrom: '18:00', freeTo: '22:00',

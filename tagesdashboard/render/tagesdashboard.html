@@ -73,6 +73,45 @@
     {% if hilfe.night_text %}<span>{{ hilfe.night_text }}</span>{% endif %}
   </footer>
 </div>
+{% elif weiter %}
+<!-- ===================== Seite „Abfahrt“ (intern „weiter“, seit 1.64, Taste C kurz) ===================== -->
+<div lang="de" class="wr {{ orientation }}">
+  <header class="wr-head">
+    <span class="wr-title">Abfahrt</span>
+    <span class="wr-place">von zu Hause · Stand {{ weiter.stand }}</span>
+  </header>
+  {% if weiter.stops %}
+  <div class="wr-top">
+    {% for st in weiter.stops %}
+    <div class="wr-card">
+      <div class="wr-sn"><span class="wr-to">Nach</span> {{ st.name }}</div>
+      {% for d in st.deps %}
+      {% if d.show_stop and d.stop %}<div class="wr-from">Einsteigen: {{ d.stop }}</div>{% endif %}
+      <div class="wr-dep">
+        <span class="wr-lbl">ab</span><span class="wr-t">{{ d.dep }}</span>
+        <b class="wr-chip {{ d.kind }}">{{ d.chip }}</b>
+        <span class="wr-arr"><span class="wr-lbl">an</span> <b>{{ d.arr }}</b>{% if d.chg %}<small>{{ d.chg }}×</small>{% endif %}</span>
+      </div>
+      {% endfor %}
+      {% if st.error %}<div class="wr-err">{{ st.error }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="wr-sec">Wann es weitergeht</div>
+  <div class="wr-rows">
+    {% for s in weiter.steps %}
+    <div class="wr-step">
+      <div class="wr-go">{{ s.go }}</div>
+      <div class="wr-what"><b>{{ s.title }}</b><span>{{ s.when }}{% if s.place %} · {{ s.place }}{% endif %}</span></div>
+      <b class="wr-chip {{ s.kind }}">{{ s.how }}</b>
+    </div>
+    {% else %}
+    <div class="wr-none">Keine Termine mit Ort in den nächsten Tagen</div>
+    {% endfor %}
+  </div>
+  {% if weiter.sample %}<footer class="wr-foot">{{ weiter.sample }}</footer>{% endif %}
+</div>
 {% elif wetter %}
 <!-- ===================== Wetterseite „Wetter groß“ (seit 1.56, Taste B) ===================== -->
 <div lang="de" class="wg {{ orientation }}">

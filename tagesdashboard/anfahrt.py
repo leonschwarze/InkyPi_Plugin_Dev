@@ -372,7 +372,7 @@ def build_chains(events, now, cfg, tz):
 
 def plan(events, records, now, tz, cfg, session=None):
     """Ergebnis: {"by_event": {id(Rohtermin): Zeile}, "card": Karte oder None, "edges": [...]}"""
-    out = {"by_event": {}, "card": None, "edges": []}
+    out = {"by_event": {}, "card": None, "edges": [], "legs": []}
     if not cfg or not events:
         return out
     status.use(NAME)
@@ -438,6 +438,7 @@ def plan(events, records, now, tz, cfg, session=None):
                                how="ÖPNV", approx=True)
             ca = "ca. " if leg["approx"] else ""
             out["by_event"][id(e)] = f"{word} {ca}{hm(leg['depart'])} · {leg['how']}"
+            out["legs"].append(dict(leg, word=word))  # strukturiert für die Seite „Weiter“ (seit 1.64)
 
         first = legs[0]
         if "depart" not in first:

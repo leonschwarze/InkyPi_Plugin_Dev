@@ -113,7 +113,7 @@ hilfsbild.reset()
 schreibe(neu=1, ruhig_bis=now.timestamp() + 100)
 check(hilfsbild.pruefen(str(f), now, night=True)[0] is None, "nachts: kein ruhiges Bild")
 check(hilfsbild.RUHIG_SEKUNDEN >= 365 * 86400, "RUHIG_SEKUNDEN: praktisch ohne Ende (seit 1.58)")
-check(any(k[0] == "C" and "Ruhiges Bild" in k[1] for k in hilfsbild.KEYS), "Hilfsbild nennt Taste C „Ruhiges Bild“")
+check(any(k[0] == "C" and k[3] == "Ruhiges Bild" for k in hilfsbild.KEYS), "Hilfsbild nennt Taste C lang „Ruhiges Bild“ (seit 1.64; kurz ist „Abfahrt“)")
 
 print(f"\n{'ALLES OK' if not fails else f'{fails} FEHLER'}")
 sys.exit(1 if fails else 0)

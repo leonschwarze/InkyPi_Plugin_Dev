@@ -50,14 +50,14 @@ try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
-                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst)
+                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst)
+                                        hilfsdaten, tageskunst, weiter)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -162,6 +162,7 @@ DEFAULTS = {
     "tripLead": "120",
     "tripStart": "",
     "tripPlaces": "",
+    "weiterStops": weiter.DEFAULT_STOPS,   # Ziele der Seite „Weiter“ (Taste C, seit 1.64); Text, deshalb keine cfgVersion nötig
     "tripSkip": anfahrt.DEFAULT_SKIP,
     # Festtage und Geburtstage (seit cfgVersion 9)
     "festXmas": "true",
@@ -446,6 +447,15 @@ class Tagesdashboard(BasePlugin):
             if image is not None:
                 return image
             tasten_frisch = True  # die Seite ist ausgefallen: das normale Bild frisch zeichnen, nicht aus dem Cache
+        if seite == "weiter":
+            try:
+                image = self.weiter_image(settings, device_config, now, dimensions, tz, flag)
+            except Exception:  # Zusatz: ohne Seite „Weiter“ lieber das normale Bild als gar keins
+                image = None
+                logger.exception("Seite „Weiter“ konnte nicht gezeichnet werden")
+            if image is not None:
+                return image
+            tasten_frisch = True
         if seite == "ruhig":
             try:
                 image = self.ruhig_image(settings, device_config, now, dimensions, tz, flag)
@@ -1007,6 +1017,39 @@ class Tagesdashboard(BasePlugin):
         params = {"wetter": wetter, "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
                   "plugin_settings": settings}
         logger.info("Tasten: Wetterseite")
+        zeichensatz.utf8_templates(self)
+        image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
+        if not image:
+            raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
+        if eink is not None:
+            image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
+        return image
+
+    def weiter_image(self, settings, device_config, now, dimensions, tz, flag):
+        """Seite „Weiter“ (seit 1.64, Taste C kurz): oben Verbindungen von zu Hause ZU den festen Haltestellen (die
+        Haltestelle ist das Ziel), unten „Wann es weitergeht“ mit den Aufbruchzeiten der nächsten Termine.
+        Wie die anderen Seiten: nie im Bild-Cache, nicht in der Statusanzeige. Netzfehler betreffen nur ihre Karte."""
+        opt = lambda k: self._opt(settings, k)  # noqa: E731
+        home = self.home_position(settings)
+        home = home if None not in home else None
+        stops = weiter.stop_cards(weiter.parse_stops(opt("weiterStops")), home, now, tz)
+        steps = []
+        trip_cfg = anfahrt.read_config(opt, flag, *self.home_position(settings))
+        if trip_cfg:  # Teil 1 braucht die Anfahrt (Termine mit Ort) – ohne sie bleibt nur die Tafel
+            try:
+                events, _ = self.load_calendar(settings, device_config, tz, now.date(), flag)
+                weather = self.load_weather(settings, tz, now, now.date(), flag, days=2)
+                trips = anfahrt.plan(events, weather["records"], now, tz, trip_cfg)
+                steps = weiter.steps(trips.get("legs"), now, tz)
+            except Exception:  # Zusatz: die Tafel steht auch ohne Termine
+                logger.exception("Weiter: Wege zu den Terminen nicht berechnet")
+        if not stops and not steps:
+            return None
+        params = {"weiter": {"stand": f"{now.hour}:{now.minute:02d}", "steps": steps, "stops": stops,
+                             "sample": weiter.SAMPLE},
+                  "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
+                  "plugin_settings": settings}
+        logger.info("Tasten: Seite Weiter")
         zeichensatz.utf8_templates(self)
         image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:

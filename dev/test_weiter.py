@@ -41,9 +41,17 @@ orig = anfahrt._get
 mock_transitous.install(NOW, anfahrt)
 cards = weiter.stop_cards(weiter.parse_stops(weiter.DEFAULT_STOPS), HOME, NOW, TZ)
 check([c["name"] for c in cards] == ["Bonn Hbf", "Juridicum Bonn", "Poppelsdorfer Platz"], "eine Karte je Ziel, in der Reihenfolge der Einstellung")
-check(all(len(c["deps"]) == weiter.PER_STOP and not c["error"] for c in cards), "je drei Verbindungen")
+check(weiter.PER_STOP == 2 and all(len(c["deps"]) == weiter.PER_STOP and not c["error"] for c in cards), "je zwei Verbindungen (seit 1.66, wegen des Kartenausschnitts)")
 d = cards[0]["deps"][0]
-check(d["dep"] == "15:11" and d["arr"] == "15:30" and d["chip"] == "62" and d["kind"] == "bus", "Abfahrt ab Zuhause, Ankunft am Ziel, Linie")
+check(d["dep"] == "15:16" and d["los"] == "15:11" and d["arr"] == "15:30" and d["chip"] == "62" and d["kind"] == "bus",
+      "Abfahrt an der Haltestelle (15:16), Aufbruch von zu Hause (15:11), Ankunft, Linie")
+check(d["walk_min"] == 5 and d["veh"] == "bus" and cards[0]["deps"][1]["veh"] == "tram", "Fußweg in Minuten, Fahrzeug Bus/Tram für das Symbol")
+d2 = cards[0]["deps"][1]
+check(d2["delay"] == 3 and d2["dep"] == "15:32" and d2["los"] == "15:27", "Verspätung zeigt sich als +3; Abfahrt und Aufbruch folgen der echten Zeit")
+check(cards[0]["deps"][0]["delay"] == 0, "pünktlich: keine Verspätungsanzeige")
+ms = weiter.map_stops(cards)
+check([m["name"] for m in ms] == ["Hbf", "Rosental"] and all(m["walk_min"] == 5 and m["lat"] for m in ms), "Kartenpunkte: jede Einstiegshaltestelle einmal, mit Fußweg")
+check(weiter.map_stops([{"deps": [{"stop": "X", "pos": None, "walk_min": 3}]}]) == [], "Haltestelle ohne Koordinaten: kein Kartenpunkt")
 check(cards[0]["deps"][1]["kind"] == "bahn", "Straßenbahn heißt Bahn (rot)")
 check(cards[2]["deps"][1]["chg"] == 1, "Umstiege werden gezählt")
 check(cards[1]["deps"][0]["stop"] == "Rosental" and cards[1]["deps"][0]["show_stop"] and not cards[1]["deps"][1]["show_stop"], "Einstiegshaltestelle: kurzer Name, nur beim ersten oder bei Wechsel")

@@ -28,6 +28,21 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.66] – Abfahrt mit Kartenausschnitt
+### FEATURE
+- Seite „Abfahrt“ zeigt einen Kartenausschnitt mit Zuhause, den Einstiegshaltestellen (gelbes Schild mit grünem H) und dem Fußweg in Minuten; Quelle OpenStreetMap (Kacheln, auf das Display-Farbset umgefärbt, Quellenangabe im Bild).
+- Jede Karte nennt die Aufbruchzeit („Los 18:24“); die große Zeit ist jetzt die Abfahrt an der Haltestelle, nicht mehr der Aufbruch von zu Hause.
+- Verspätungen stehen als rotes „+3“ neben der Linie; Bus, Straßenbahn, Zug und Rad haben ein Symbol im Linienschild.
+### ÄNDERUNG
+- Je Haltestelle zwei statt drei Verbindungen (Platz für die Karte); im Querformat höchstens zwei, im Hochformat drei Termine unter „Wann es weitergeht“.
+- Ohne Netz oder ohne Koordinaten der Haltestelle erscheint die Seite ohne Karte, die Haltestelle steht dann mit Fußweg in der Karte.
+- Kacheln werden 30 Tage im Ordner `kartenkacheln/` neben `device.json` behalten (wenige Abrufe, wie es die OSM-Nutzungsregeln verlangen).
+### DOKU
+- README: Datenquellen und Fehlersuche um den Kartenausschnitt ergänzt.
+### UPGRADE
+- cfgVersion bleibt 30 (keine neue Einstellung). Neu speichern ist nicht nötig; Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+- Der Pi braucht Zugriff auf `tile.openstreetmap.org`.
+
 ## [1.65] – Beliebiger Wetter-Ort
 ### FEATURE
 - Neues Feld „Bundesland“ unter „Wetter-Ort“; die Ortssuche füllt es aus. Es bestimmt die Feiertage im Monatsbild (alle 16 Länder; ohne Angabe nur die bundesweiten, in Bonn NRW).

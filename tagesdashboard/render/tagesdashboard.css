@@ -1009,13 +1009,32 @@ body:has(> .container > .ru) > .container { width: 100vw; height: 100vh; }
 .wr-title { font-size: calc(var(--u) * 3.6); }
 .wr-place { font-size: calc(var(--u) * 1.9); white-space: nowrap; }
 .wr-sec { font-size: calc(var(--u) * 2); border-bottom: var(--line) solid currentColor; padding-bottom: calc(var(--u) * 0.2); }
-.wr-chip { display: inline-block; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 0.2) calc(var(--u) * 0.8); border-radius: calc(var(--u) * 0.7); color: #fff; background: #000; white-space: nowrap; }
+.wr-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 0.2) calc(var(--u) * 0.8); border-radius: calc(var(--u) * 0.7); color: #fff; background: #000; white-space: nowrap; }
 .wr-chip.bus { background: #0082C9; } .wr-chip.bahn { background: #E3001B; } .wr-chip.rad { background: #000; }
-.wr-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1); }
-.wr.portrait .wr-top { grid-template-columns: 1fr; }
-.wr-card { border: var(--line) solid #000; border-radius: var(--u); padding: calc(var(--u) * 0.7) calc(var(--u) * 1); display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); }
-.wr-sn { font-size: calc(var(--u) * 2.4); white-space: nowrap; overflow: hidden; }
-.wr-to { font-size: .8em; border-bottom: var(--line) solid currentColor; }
+.wr-ic { flex: none; display: block; }
+.wr-main { display: flex; gap: calc(var(--u) * 1); }
+.wr-main.mit-karte { flex: 1 1 auto; min-height: 0; }
+.wr.portrait .wr-main { flex-direction: column; }
+.wr-kb { flex: none; width: calc(var(--u) * 37.5); border: var(--line) solid #000; border-radius: var(--u); overflow: hidden; position: relative; background: #fff; }
+.wr.portrait .wr-kb { width: auto; flex: 1 1 0; min-height: calc(var(--u) * 27); max-height: calc(var(--u) * 36); }
+.wr.portrait .wr-main.mit-karte { flex: 1 1 auto; }
+.wr.portrait .wr-main.mit-karte .wr-top { flex: none; }
+.wr.portrait .wr-main.mit-karte .wr-card { flex: none; }
+.wr-map { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; }
+.wr-sc { position: absolute; left: calc(var(--u) * 1); bottom: calc(var(--u) * 0.9); height: calc(var(--u) * 0.9); border: var(--line) solid #000; border-top: 0; box-sizing: border-box; }
+.wr-sc i { position: absolute; left: 0; bottom: calc(var(--u) * 0.6); font-style: normal; font-size: calc(var(--u) * 1.5); white-space: nowrap; background: #fff; padding: 0 calc(var(--u) * 0.3); }
+.wr-attr { position: absolute; right: 0; bottom: 0; font-size: calc(var(--u) * 1.5); background: #fff; padding: calc(var(--u) * 0.1) calc(var(--u) * 0.5); border-top-left-radius: calc(var(--u) * 0.5); }
+.wr-mt { font-family: "Jost", sans-serif; font-weight: 600; font-size: 17px; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.wr-mt2 { font-size: 15px; } .wr-mt3 { font-size: 12.5px; stroke-width: 4px; }
+.wr-top { display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); flex: 1; min-width: 0; }
+.wr-main:not(.mit-karte) .wr-top { flex-direction: row; } .wr.portrait .wr-main:not(.mit-karte) .wr-top { flex-direction: column; }
+.wr-main:not(.mit-karte) .wr-card { flex: 1; min-width: 0; }
+.wr-card { border: var(--line) solid #000; border-radius: var(--u); padding: calc(var(--u) * 0.7) calc(var(--u) * 1); display: flex; flex-direction: column; gap: calc(var(--u) * 0.45); }
+.wr-main.mit-karte .wr-card { flex: 1 1 0; justify-content: center; }
+.wr-sn { display: flex; align-items: center; gap: calc(var(--u) * 0.6); font-size: calc(var(--u) * 2.3); white-space: nowrap; }
+.wr-ziel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wr-los { flex: none; background: #000; color: #fff; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 0.2) calc(var(--u) * 0.8); border-radius: calc(var(--u) * 0.8); }
+.wr-late { flex: none; background: #E3001B; color: #fff; font-size: calc(var(--u) * 1.5); padding: 0 calc(var(--u) * 0.5); border-radius: calc(var(--u) * 0.5); }
 .wr-dep { display: flex; align-items: center; flex-wrap: nowrap; gap: calc(var(--u) * 0.5); font-size: calc(var(--u) * 2.2); white-space: nowrap; }
 .wr-lbl { font-size: calc(var(--u) * 1.5); }
 .wr-t { font-size: calc(var(--u) * 2.8); }
@@ -1029,4 +1048,15 @@ body:has(> .container > .ru) > .container { width: 100vw; height: 100vh; }
 .wr-what b { font-size: calc(var(--u) * 2.6); } .wr-what span { font-size: calc(var(--u) * 1.8); }
 .wr-none { font-size: calc(var(--u) * 2); padding: calc(var(--u) * 1) 0; }
 .wr-foot { margin-top: auto; background: #FFD500; text-align: center; font-size: calc(var(--u) * 1.6); padding: calc(var(--u) * 0.3); }
-.wr-from { font-size: calc(var(--u) * 1.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-from { display: flex; align-items: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 1.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Querformat (seit 1.66): Karte + drei Ziele + zwei Termine müssen auf 480 Punkte Höhe – alles etwas enger */
+.wr:not(.portrait) { gap: calc(var(--u) * 0.6); }
+.wr:not(.portrait) .wr-card { padding: calc(var(--u) * 0.45) calc(var(--u) * 0.9); gap: calc(var(--u) * 0.25); }
+.wr:not(.portrait) .wr-sn { font-size: calc(var(--u) * 2.1); }
+.wr:not(.portrait) .wr-t { font-size: calc(var(--u) * 2.5); }
+.wr:not(.portrait) .wr-dep { font-size: calc(var(--u) * 2); }
+.wr:not(.portrait) .wr-rows { gap: calc(var(--u) * 0.5); }
+.wr:not(.portrait) .wr-step { padding: calc(var(--u) * 0.4) calc(var(--u) * 1); }
+.wr:not(.portrait) .wr-go { font-size: calc(var(--u) * 3.4); }
+.wr:not(.portrait) .wr-what b { font-size: calc(var(--u) * 2.2); } .wr:not(.portrait) .wr-what span { font-size: calc(var(--u) * 1.6); }

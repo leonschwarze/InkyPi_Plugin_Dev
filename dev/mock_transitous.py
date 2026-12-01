@@ -16,6 +16,9 @@ STOPS = {"bonn hbf": ["Bonn Hbf", "Bonn Hbf", "Bonn Hbf"], "juridicum bonn": ["B
          "poppelsdorfer platz": ["Bonn, Rosental", "Bonn, Rosental", "Bonn, Rosental"]}
 
 
+STOP_POS = {"Bonn Hbf": (50.7328, 7.0955), "Bonn, Rosental": (50.7344, 7.1022)}   # Lage der Einstiegshaltestellen (erfunden)
+
+
 def _iso(dt):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -45,7 +48,9 @@ def install(now, anfahrt, fail=None):
             ride = go + timedelta(minutes=5)
             its.append({"startTime": _iso(go), "endTime": _iso(ride + timedelta(minutes=14 + (4 if i == 1 and name == "poppelsdorfer platz" else 0))),
                         "transfers": 1 if (i == 1 and name == "poppelsdorfer platz") else 0,
-                        "legs": [{"mode": "WALK"}, {"mode": mode, "routeShortName": short, "startTime": _iso(ride),
-                                                    "scheduledStartTime": _iso(ride), "realTime": True, "from": {"name": STOPS.get(name, "Bonn Hbf")[i]}}]})
+                        "legs": [{"mode": "WALK", "duration": 300},
+                                 {"mode": mode, "routeShortName": short, "startTime": _iso(ride + timedelta(minutes=3 if i == 1 and name == "bonn hbf" else 0)),
+                                  "scheduledStartTime": _iso(ride), "realTime": True,
+                                  "from": {"name": STOPS.get(name, "Bonn Hbf")[i], **dict(zip(("lat", "lon"), STOP_POS.get(STOPS.get(name, ["Bonn Hbf"] * 3)[i], (50.73, 7.1))))}}]})
         return {"itineraries": its, "direct": []}
     anfahrt._get = fake_get

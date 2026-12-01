@@ -24,6 +24,7 @@ Was das Dashboard selbst hinzufügt:
 import json
 import logging
 import math
+import os
 import sys
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -50,14 +51,15 @@ try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
-                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort)
+                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
+                   kartenausschnitt)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter, ort)
+                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -1054,12 +1056,20 @@ class Tagesdashboard(BasePlugin):
                 events, _ = self.load_calendar(settings, device_config, tz, now.date(), flag)
                 weather = self.load_weather(settings, tz, now, now.date(), flag, days=2)
                 trips = anfahrt.plan(events, weather["records"], now, tz, trip_cfg)
-                steps = weiter.steps(trips.get("legs"), now, tz)
+                steps = weiter.steps(trips.get("legs"), now, tz, limit=3 if dimensions[1] > dimensions[0] else 2)  # quer ist nur für zwei Platz
             except Exception:  # Zusatz: die Tafel steht auch ohne Termine
                 logger.exception("Weiter: Wege zu den Terminen nicht berechnet")
         if not stops and not steps:
             return None
-        params = {"weiter": {"stand": f"{now.hour}:{now.minute:02d}", "steps": steps, "stops": stops,
+        karte = None
+        if home:  # Kartenausschnitt (seit 1.66); ohne Karte (kein Netz, keine Koordinaten) stehen die Karten allein da
+            portrait = dimensions[1] > dimensions[0]
+            size = (round(dimensions[0] * 0.93), round(dimensions[1] * 0.31)) if portrait else (round(dimensions[0] * 0.375), round(dimensions[1] * 0.5))
+            cache = os.path.join(os.path.dirname(hilfsbild.state_path(device_config)), "kartenkacheln")
+            m = kartenausschnitt.build(home, weiter.map_stops(stops), size, cache)
+            karte = m
+        ic = {k: kartenausschnitt.icon(k) for k in ("bus", "tram", "zug", "walk", "rad")}
+        params = {"weiter": {"stand": f"{now.hour}:{now.minute:02d}", "steps": steps, "stops": stops, "karte": karte, "ic": ic,
                              "sample": weiter.SAMPLE},
                   "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
                   "plugin_settings": settings}

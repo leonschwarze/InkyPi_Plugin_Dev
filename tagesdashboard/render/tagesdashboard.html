@@ -81,21 +81,27 @@
     <span class="wr-place">von zu Hause · Stand {{ weiter.stand }}</span>
   </header>
   {% if weiter.stops %}
-  <div class="wr-top">
+  <div class="wr-main{% if weiter.karte %} mit-karte{% endif %}">
+    {% if weiter.karte %}<div class="wr-kb">{{ weiter.karte.svg | safe }}
+      <span class="wr-sc" style="width: {{ weiter.karte.scale_px }}px"><i>{{ weiter.karte.scale_m }} m</i></span>
+      <span class="wr-attr">{{ weiter.karte.attr }}</span></div>{% endif %}
+    <div class="wr-top">
     {% for st in weiter.stops %}
     <div class="wr-card">
-      <div class="wr-sn"><span class="wr-to">Nach</span> {{ st.name }}</div>
+      <div class="wr-sn"><span class="wr-ziel">→ {{ st.name }}</span>{% if st.deps and not st.deps[0].walk %}<span class="wr-los">Los {{ st.deps[0].los }}</span>{% endif %}</div>
       {% for d in st.deps %}
-      {% if d.show_stop and d.stop %}<div class="wr-from">Einsteigen: {{ d.stop }}</div>{% endif %}
+      {% if not weiter.karte and d.show_stop and d.stop %}<div class="wr-from">{{ weiter.ic.walk | safe }} {{ d.stop }} · {{ d.walk_min }} min</div>{% endif %}
       <div class="wr-dep">
-        <span class="wr-lbl">ab</span><span class="wr-t">{{ d.dep }}</span>
-        <b class="wr-chip {{ d.kind }}">{{ d.chip }}</b>
+        <span class="wr-t">{{ d.dep }}</span>
+        <b class="wr-chip {{ d.kind }}">{{ weiter.ic[d.veh] | safe }}{{ d.chip }}</b>
+        {% if d.delay %}<b class="wr-late">+{{ d.delay }}</b>{% endif %}
         <span class="wr-arr"><span class="wr-lbl">an</span> <b>{{ d.arr }}</b>{% if d.chg %}<small>{{ d.chg }}×</small>{% endif %}</span>
       </div>
       {% endfor %}
       {% if st.error %}<div class="wr-err">{{ st.error }}</div>{% endif %}
     </div>
     {% endfor %}
+    </div>
   </div>
   {% endif %}
   <div class="wr-sec">Wann es weitergeht</div>
@@ -104,7 +110,7 @@
     <div class="wr-step">
       <div class="wr-go">{{ s.go }}</div>
       <div class="wr-what"><b>{{ s.title }}</b><span>{{ s.when }}{% if s.place %} · {{ s.place }}{% endif %}</span></div>
-      <b class="wr-chip {{ s.kind }}">{{ s.how }}</b>
+      <b class="wr-chip {{ s.kind }}">{% if weiter.ic[s.veh] %}{{ weiter.ic[s.veh] | safe }}{% endif %}{{ s.how }}</b>
     </div>
     {% else %}
     <div class="wr-none">Keine Termine mit Ort in den nächsten Tagen</div>

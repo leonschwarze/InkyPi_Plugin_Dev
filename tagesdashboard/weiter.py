@@ -22,9 +22,10 @@ logger = logging.getLogger(__name__)
 
 NAME = "Weiter"
 MAX_STOPS = 3
-PER_STOP = 3
+PER_STOP = 2   # Verbindungen je Haltestelle (seit 1.66 zwei: die Karte links daneben braucht den Platz)
 DEFAULT_STOPS = "Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz"
 BUS_MODES = {"BUS", "COACH"}
+TRAM_MODES = {"TRAM", "SUBWAY", "METRO", "FUNICULAR", "CABLE_CAR", "SUBURBAN"}
 SAMPLE = ""   # nur dev/render.py setzt hier „Beispieldaten: …“ (gelbe Fußzeile); sonst leer
 
 
@@ -46,8 +47,27 @@ def _chip(leg):
     return short or anfahrt.line_name(leg)
 
 
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _walk_minutes(it, dep, start):
+    """Fußweg bis zur Haltestelle in Minuten: Summe der Fußabschnitte vor der ersten Fahrt (MOTIS: `duration` in Sekunden),
+    sonst der Abstand von Aufbruch zu Abfahrt."""
+    secs = 0
+    for leg in it.get("legs") or []:
+        if leg.get("mode") in anfahrt.TRANSIT_MODES:
+            break
+        if leg.get("mode") == "WALK" and _num(leg.get("duration")):
+            secs += leg["duration"]
+    if secs <= 0:
+        secs = max(0, (dep - start).total_seconds())
+    return max(1, round(secs / 60)) if secs > 0 else 0
+
+
 def departures(session, home, pos, now, tz):
-    """Die nächsten Verbindungen von `home` nach `pos`, ab `now`: [{start, dep, arr, chip, kind, chg, delay, rt, walk}]"""
+    """Die nächsten Verbindungen von `home` nach `pos`, ab `now`: [{start, los, dep, arr, chip, kind, veh, stop, pos, walk_min,
+    chg, delay, rt, walk}]. `dep` ist die Abfahrt an der Haltestelle, `los` der Aufbruch von zu Hause (dep − Fußweg)."""
     params = {"fromPlace": anfahrt._key(home), "toPlace": anfahrt._key(pos), "time": anfahrt._utc(now),
               "arriveBy": "false", "directModes": "WALK", "maxDirectTime": 1800, "numItineraries": 5,
               "detailedLegs": "false"}
@@ -69,17 +89,23 @@ def departures(session, home, pos, now, tz):
             plan_dep = anfahrt._ts(first.get("scheduledStartTime") or first["startTime"], tz)
         except (KeyError, ValueError):
             continue
-        out.append({"start": start, "dep": dep, "arr": end, "chip": _chip(first),
-                    "stop": anfahrt._short_stop((first.get("from") or {}).get("name")),
-                    "kind": "bus" if first.get("mode") in BUS_MODES else "bahn",
+        walk_min = _walk_minutes(it, dep, start)
+        frm = first.get("from") or {}
+        mode = first.get("mode")
+        out.append({"start": start, "los": dep - timedelta(minutes=walk_min), "dep": dep, "arr": end, "chip": _chip(first),
+                    "stop": anfahrt._short_stop(frm.get("name")), "walk_min": walk_min,
+                    "pos": (frm["lat"], frm["lon"]) if _num(frm.get("lat")) and _num(frm.get("lon")) else None,
+                    "kind": "bus" if mode in BUS_MODES else "bahn",
+                    "veh": "bus" if mode in BUS_MODES else ("tram" if mode in TRAM_MODES else "zug"),
                     "chg": int(it.get("transfers") or 0), "rt": bool(first.get("realTime")),
                     "delay": round((dep - plan_dep).total_seconds() / 60), "walk": False})
     out.sort(key=lambda o: o["start"])
     if not out:  # nichts fährt: ist es ein kurzer Fußweg?
         for it in data.get("direct") or []:
             if it.get("duration") is not None:
-                out.append({"start": now, "dep": now, "arr": now + timedelta(seconds=int(it["duration"])),
-                            "chip": "zu Fuß", "stop": "", "kind": "rad", "chg": 0, "rt": False, "delay": 0, "walk": True})
+                out.append({"start": now, "los": now, "dep": now, "arr": now + timedelta(seconds=int(it["duration"])),
+                            "chip": "zu Fuß", "stop": "", "pos": None, "walk_min": 0, "kind": "rad", "veh": "walk", "chg": 0,
+                            "rt": False, "delay": 0, "walk": True})
                 break
     return out[:PER_STOP]
 
@@ -116,8 +142,23 @@ def stop_cards(stops, home, now, tz, session=None):
 
 def _fmt(d):
     delay = d["delay"] if d["rt"] and d["delay"] > 0 else 0
-    return {"dep": anfahrt.hm(d["start"]), "arr": anfahrt.hm(d["arr"]), "chip": d["chip"], "kind": d["kind"], "stop": d["stop"],
+    return {"dep": anfahrt.hm(d["dep"]), "los": anfahrt.hm(d["los"]), "arr": anfahrt.hm(d["arr"]), "chip": d["chip"],
+            "kind": d["kind"], "veh": d["veh"], "stop": d["stop"], "pos": d["pos"], "walk_min": d["walk_min"],
             "chg": d["chg"], "delay": delay, "walk": d["walk"]}
+
+
+def map_stops(cards):
+    """Einstiegshaltestellen für den Kartenausschnitt: je Haltestelle (Name + Lage) einmal, mit Fußweg: [{name, lat, lon, walk_min}]."""
+    out, seen = [], set()
+    for card in cards or []:
+        for d in card.get("deps") or []:
+            if not d.get("pos") or not d.get("stop"):
+                continue
+            key = (d["stop"], round(d["pos"][0], 4), round(d["pos"][1], 4))
+            if key not in seen:
+                seen.add(key)
+                out.append({"name": d["stop"], "lat": d["pos"][0], "lon": d["pos"][1], "walk_min": d["walk_min"]})
+    return out
 
 
 def steps(legs, now, tz, limit=3):
@@ -136,6 +177,7 @@ def steps(legs, now, tz, limit=3):
         out.append({"go": ("ca. " if leg.get("approx") else "") + anfahrt.hm(leg["depart"]), "title": ev.get("title") or "",
                     "when": when, "place": str(ev.get("location") or "").split(",")[0].strip(), "how": how,
                     "kind": "rad" if how == "Rad" else ("bus" if how.startswith("Bus") else "bahn"),
+                    "veh": "rad" if how == "Rad" else ("bus" if how.startswith("Bus") else "zug"),
                     "word": leg.get("word", "Los")})
         if len(out) >= limit:
             break

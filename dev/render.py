@@ -272,7 +272,12 @@ def main():
             import mock_transitous  # Verbindungen immer erfunden; die Fußzeile sagt es
             wr = __import__("plugins.tagesdashboard.weiter", fromlist=["x"])
             mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]))
-            wr.SAMPLE = "Beispieldaten: Verbindungen und Termine erfunden"
+            wr.SAMPLE = "Beispieldaten: Verbindungen, Termine und Karte erfunden"
+            wr.steps = lambda legs, now, tz, limit=3: [  # Termine mit Ort gibt der Test-Kalender nicht her
+                {"go": "19:02", "title": "Ausschusssitzung", "when": "19:30", "place": "Stadthaus", "how": "Bus 610", "kind": "bus", "veh": "bus", "word": "Los"},
+                {"go": "ca. 8:05", "title": "Schulausschuss", "when": "morgen 9:00", "place": "Rathaus", "how": "Rad", "kind": "rad", "veh": "rad", "word": "Los"}]
+            import mock_osm  # Kacheln immer selbstgemalt (kein Netz)
+            mock_osm.install(__import__("plugins.tagesdashboard.kartenausschnitt", fromlist=["x"]), ausfall=bool(os.environ.get("DEV_OHNE_KARTE")))  # DEV_OHNE_KARTE=1: Kacheln nicht abrufbar
         if args.wetter_seite or args.kunst or args.weiter:
             with open(state_file, "w", encoding="utf-8") as f:
                 json.dump({"v": 1, "neu": 1, **({"wetter_bis": now.timestamp() + 180} if args.wetter_seite else {}),

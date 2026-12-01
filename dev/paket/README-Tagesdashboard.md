@@ -171,6 +171,7 @@ Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), das Hilfsbil
 | Termine | Nextcloud (CalDAV) | App-Passwort |
 | Zug, Streckenmeldungen | VRR Open Service über [opendata-oepnv.de](https://www.opendata-oepnv.de/ht/de/api) | optional |
 | Anfahrt, Abfahrtsseite | [Transitous](https://transitous.org) (DELFI-Fahrplan) | nein |
+| Kartenausschnitt der Abfahrtsseite | Kacheln von [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap-Mitwirkende, ODbL) | nein |
 | Rheinpegel | PEGELONLINE (Wasserstraßen- und Schifffahrtsverwaltung) | nein |
 | ISS-Bahndaten | Celestrak | nein |
 | Polarlicht | NOAA Space Weather Prediction Center | nein |
@@ -186,12 +187,13 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Roter Punkt im Kopf | Datenquelle nicht erreichbar; Name steht daneben, nach etwa 2 Stunden mit Uhrzeit |
 | Bild ändert sich nicht | Das Dashboard zeichnet nur im eingestellten Abstand neu (Abschnitt „Aktualisierung“); Hilfsbild (D) zeigt letzte und nächste Zeichnung |
 | Neue Nextcloud-Adresse wird nicht angenommen | Erst speichern, dann aktualisieren; nach einem Umzug `sudo rm /usr/local/inkypi/src/config/nextcloud_pin.json` und neu speichern |
+| Seite „Abfahrt“ ohne Kartenausschnitt | Kacheln nicht ladbar: `journalctl -u inkypi.service | grep Kachel`; der Pi braucht Zugriff auf `tile.openstreetmap.org`; geladene Kacheln liegen 30 Tage in `kartenkacheln/` |
 | Update wird nicht installiert | `sudo inkypi-update --verlauf` und `journalctl -u inkypi-update.service` |
 | Akzente falsch („Ã©“) | Das Dashboard setzt UTF-8 selbst; Plugin auf aktuellen Stand bringen |
 
 **Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Zielort`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
 
-**Zustandsdateien** (neben InkyPis `device.json`): `tasten_zustand.json`, `tagesdashboard_klima.json`, `tagesdashboard_pi.json`, `tagesdashboard_apt.json`, `nextcloud_pin.json`.
+**Zustandsdateien** (neben InkyPis `device.json`): `tasten_zustand.json`, `tagesdashboard_klima.json`, `tagesdashboard_pi.json`, `tagesdashboard_apt.json`, `nextcloud_pin.json`; Ordner `kartenkacheln/` (Kartenkacheln der Abfahrtsseite, darf gelöscht werden).
 
 ## Screenshots
 

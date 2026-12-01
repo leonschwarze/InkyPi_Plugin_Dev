@@ -1,0 +1,375 @@
+# Changelog – Tagesdashboard
+
+Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihre Änderungen in festen Kategorien; leere Kategorien entfallen.
+
+## Konventionen
+
+**Kategorien** (immer in dieser Reihenfolge):
+
+| Kategorie | Bedeutung |
+|---|---|
+| `FEATURE` | Neue Funktion oder neue sichtbare Darstellung |
+| `BUGFIX` | Fehler behoben |
+| `ÄNDERUNG` | Verhalten oder Aussehen einer bestehenden Funktion geändert |
+| `SECURITY` | Sicherheit; nur neutral beschrieben |
+| `DOKU` | Nur Dokumentation oder Hilfetexte |
+
+**Aufbau je Version:**
+
+```
+## [Version] – Kurztitel
+### FEATURE
+- Eine Zeile je Änderung, im Präsens, mit Einstellungsort in Klammern.
+### UPGRADE
+- Einstellungsversion (cfgVersion), ob neu speichern nötig ist, was zu ersetzen ist.
+```
+
+`UPGRADE` ist keine Änderungskategorie, sondern der feste Schlussblock. Ohne Angabe gilt: Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`; gespeicherte Einstellungen bleiben erhalten.
+
+---
+
+## [1.64] – Seite „Abfahrt“
+### FEATURE
+- Neue Seite „Abfahrt“ auf Taste C (kurz, 180 s; erneut C schließt): je Haltestelle eine Karte mit den nächsten drei Verbindungen von zu Hause, darunter „Wann es weitergeht“ mit den Aufbruchzeiten der nächsten Termine (braucht die Anfahrt). Verbindungen von Transitous.
+- Ziele einstellbar unter „Seite „Abfahrt““ (höchstens drei, kommagetrennt, „Name = Adresse“ möglich).
+- Zustandsdatei um `weiter_bis` erweitert.
+### ÄNDERUNG
+- Das ruhige Bild („Tageskunst“) liegt auf C lang (5 s halten; Tasten-Dienst ab 1.5).
+
+## [1.57] – Ruhiges Bild „Tageskunst“
+### FEATURE
+- Taste C zeigt ein ruhiges Bild: eine Tageskunst aus Kreisen, Ringen, Streifen und Dreiecken, die vom Datum abhängt (derselbe Tag, dasselbe Bild), mit Wetterkarte unten links. Fällt das Wetter aus, steht nur das Datum da. Neues Modul `tageskunst.py`, Zustandsdatei-Angabe `ruhig_bis`.
+### ÄNDERUNG
+- 1.58/1.59: Die Seite endet nicht mehr nach 3 Minuten, sondern mit einem zweiten Druck (C, A, B oder D) oder zu Beginn des Nachtbilds; danach wird frisch gezeichnet. Hilfsbild (D) und Wetterseite (B) gehen vor.
+
+## [1.56] – Wetterseite „Wetter groß“ und langer Druck
+### FEATURE
+- Taste B zeigt eine eigene Wetterseite: Kopf mit Sonnenauf- und -untergang, Tageslänge, UV und Pollen, dazu fünf Tage als Karten und ein 3-Stunden-Streifen für den Rest von heute. Eine laufende Warnung steht in Rot darüber. Ende nach 3 Minuten oder mit B/A.
+- Langer Druck (5 s) im Tasten-Dienst: A = Update jetzt, D = Pi herunterfahren.
+- Zustandsdatei um `wetter_bis` erweitert.
+### ÄNDERUNG
+- Das Hilfsbild nennt die neuen Belegungen. Es steht immer nur eine der Seiten.
+
+## [1.55] – Pi-Updates aus einer Datei
+### ÄNDERUNG
+- Die Abfrage der Pi-Updates läuft dreimal täglich im Hintergrund (niedrigste Priorität) statt beim Zeichnen; das Ergebnis liegt in `tagesdashboard_apt.json` und übersteht Neustarts. Das Hilfsbild liest nur diese Datei und wartet nie auf apt.
+- Bei Fehlern bleibt die alte Zahl stehen (Wiederholung nach einer Stunde); ist sie älter als 30 Stunden, steht sie in Rot mit dem Hinweis, dass die Abfrage klemmt.
+### BUGFIX
+- Eine halb geschriebene oder beschädigte Datei bringt das Hilfsbild nicht mehr aus dem Tritt (atomares Schreiben, erneuter Versuch, sonst letzter Stand).
+
+## [1.53] – Hilfsbild zeigt Pi-Updates
+### FEATURE
+- Das Hilfsbild nennt unter „Updates“ die Lage des Pi-Betriebssystems: aktuell oder Anzahl der Updates (rot bei Sicherheitsupdates), „Neustart nötig“ nach neuem Kernel und einen Hinweis bei alten Paketlisten. Das Dashboard installiert nichts.
+
+## [1.52] – Hilfsbild zeigt echten Bildwechsel
+### ÄNDERUNG
+- Unter „Anzeige“ steht, wann das Dashboard zuletzt wirklich neu gezeichnet hat, in welchem Abstand und wann das nächste Bild kommt (statt InkyPis Abfragetakt). Die Überschrift heißt „Wartung“ statt „Tasten“.
+
+## [1.51] – Tasten im Updater
+### FEATURE
+- `inkypi-update` (Updater 1.2) prüft und installiert auch den Tasten-Dienst (`sudo inkypi-update --nur tasten`). `freigeben.sh` erkennt das Tasten-Repo.
+
+## [1.50] – Mehr im Hilfsbild
+### FEATURE
+- Das Hilfsbild (Taste D) zeigt zusätzlich: Adresse der Weboberfläche mit QR-Code, letzte und nächste Zeichnung, was als Nächstes kommt (Nachtbild, Wochenvorschau, Monatsbild), Stand der signierten Updates, ausgefallene Datenquellen, WLAN-Qualität, Dienste, Uhrzeit-Abgleich und letzten Journal-Fehler. Was Aufmerksamkeit braucht, trägt einen roten Punkt.
+
+## [1.49] – Hilfsbild für die Tasten
+### FEATURE
+- Neues Hilfsbild mit Tastenbelegung, Version und Zustand des Pi (nur mit dem Zusatzdienst „Tasten“): D öffnet und schließt es, sonst endet es nach 3 Minuten. A zeichnet sofort neu und umgeht dabei den Bild-Cache. Nachts tun die Tasten nichts.
+### UPGRADE
+- Ohne Zusatzdienst ändert sich nichts; das Dashboard liest nur die Datei `tasten_zustand.json`.
+
+## [1.48] – Weniger Rand
+### FEATURE
+- Eigener Rand aus InkyPis Stileinstellungen wird pixelgenau übernommen (auch 0).
+### ÄNDERUNG
+- Rundum nur noch etwa 8 px Rand statt etwa 17 px (hochkant 7 px, bei 1600×1200 16 px); gilt für normale Ansicht, Wochenvorschau, Monatsbild und Nachtbild. Fest- und Urlaubsbild reichen weiter bis an die Kante.
+### BUGFIX
+- Lange Wörter der Kleidungsempfehlung („Übergangsjacke“) werden nicht mehr links abgeschnitten; jede Spalte ist mindestens so breit wie ihr längstes Wort.
+
+## [1.47] – Feierabend
+### FEATURE
+- Nach dem letzten Termin des Tages steht unter „Heute“ eine Zeile „Feierabend seit 17:30 · 3 Termine“ (pünktlich zum Terminende, bis das Nachtbild übernimmt). Es zählen Termine mit Uhrzeit; ganztägige, abgelehnte und abgesagte nicht. Endet ein Termin nach Mitternacht, gibt es an dem Tag keinen Feierabend. (Einstellung „Feierabend“ unter „Termine“, an)
+- Die Katze legt sich nach Feierabend ab und zu in einen Sessel.
+### ÄNDERUNG
+- Der Sonntagscomic geht vor; passt keiner in die Spalte, erscheint die Terminliste mit Feierabend-Zeile.
+
+## [1.46] – Besuch für die Katze
+### FEATURE
+- Etwa einmal pro Stunde kommt ein saisonaler Gast: Rotkehlchen (Dez–Feb), Kröte (Mär–Apr), Eichhörnchen (Sep), Igel mit Apfel (Okt–Nov); von Mai bis August niemand. Der Gast geht der Wetterkatze vor, aber nie den Anlass-Posen. (gehört zum Schalter „Katze“)
+
+## [1.45] – Updates in den Einstellungen
+### FEATURE
+- Neuer Abschnitt „Updates“ in den Einstellungen: installierte Version, bereitliegende Freigabe, letzter Lauf, Knopf „Jetzt prüfen und installieren“. Weicht der laufende Stand vom signiert installierten ab, erscheint ein Hinweis.
+### SECURITY
+- `plugin-info.json` nennt kein Repo mehr, damit der Plugin Manager das Dashboard nicht ungeprüft aktualisiert.
+### BUGFIX
+- `freigeben.sh` findet den Klon auch beim Start aus einem Unterordner.
+
+## [1.44] – Signierte Updates
+### FEATURE
+- Neuer Ordner `aktualisierung/` mit `inkypi-update`, nächtlichem Timer (3:30–3:50 Uhr), `install.sh`, `uninstall.sh` und `freigeben.sh`. Der Pi installiert nur Stände, die mit dem eigenen SSH-Schlüssel signiert wurden, und stellt bei Fehlern den alten Stand wieder her.
+### SECURITY
+- Updates werden vor der Installation per Tag-Signatur, Tag-Name, Code-Version und Aktualität geprüft.
+
+## [1.43] – Lebende Stadt, weiße Gipfel, sieben Katzenposen
+### FEATURE
+- Nachtbild mit lebender Stadt: Fenster gehen im Lauf der Nacht aus und ab 5 Uhr wieder an, eine Stadtbahn fährt über die Brücke, im Sommer dämmert es vor dem Sonnenaufgang. Verschwindet der Mond hinter Regenwolken, sitzt die Katze als Silhouette auf einem Dach. (Schalter „Lebende Stadt“ unter „Nachtbild“, an)
+- Weiße Gipfel im Nachtbild, wenn auf dem Ölberg Schnee liegt (Modellwert ab 1 cm).
+- Sieben neue Katzenposen: Schlitten, Glatteis, Stirnband/Laufschuh, Comicheft, Thermometer, Plätzchen auf dem Backblech, Laterne.
+### ÄNDERUNG
+- „Nur einmal zeichnen“ heißt „Nachts ruhig halten“: Daten werden weiter einmal pro Nacht geholt, das Bild wird zu jeder vollen Stunde neu gezeichnet (nur wenn es sich ändert). NINA-Warnungen erscheinen weiter sofort.
+### UPGRADE
+- cfgVersion 29; neuer Schalter von selbst an.
+
+## [1.42] – Schnee-Radar
+### FEATURE
+- Schnee-Karte für die nächsten 48 Stunden mit Zeitraum, „bleibt liegen“ oder „taut weg“, Menge als Spanne und Stundenbalken; bei hoher Schneefallgrenze „am Wetter-Ort eher Schneeregen“ mit Höhenangabe. (Schalter „Schnee-Karte“ unter „Wetter“, an)
+- Flocken statt Balken in der Tageskurve; die Kopfzeile nennt Zentimeter statt Millimeter.
+- Schneekappen auf Dächern und Kamm im Nachtbild, wenn am Wetter-Ort Schnee liegt. (Schalter „Schnee auf den Dächern“ unter „Nachtbild“, an)
+- Wochenvorschau: „Schnee Mi“ im Kopf, Zeile „wo Schnee liegt“ (Winterberg, Hohe Acht, Ölberg, Bonn) mit erwartetem Neuschnee, vom 15. bis 24. Dezember Hinweis auf weiße Weihnachten. (Schalter „Schnee in der Woche“, an)
+- Menge, Schneefallgrenze und Schneehöhe aus dem ICON-Modell über Open-Meteo.
+### UPGRADE
+- cfgVersion 28; neue Schalter von selbst an.
+
+## [1.41] – Klimaeinordnung und Wetter-Meilensteine
+### FEATURE
+- Tageskurve mit üblicher Temperatur des Datums (Mittel 1991–2020) als blau gestrichelte Linie; die Kopfzeile sagt „4° wärmer als üblich“. (Schalter „Übliche Temperatur in der Tageskurve“, an)
+- Karte bei Ausreißern („Ungewöhnlich mild · 12° statt 7° · so mild zuletzt 2023“), nur bei Werten, die an höchstens einem von 20 Tagen vorkommen und mindestens 3° abweichen. (Schalter „Karte bei ungewöhnlicher Wärme oder Kälte“, an)
+- Wetter-Meilensteine unter Höchst- und Tiefstwert: erster Frost, Eistag, Schnee, Sommertag, 30°, Tropennacht, erstmals Sonne seit Tagen, längste Regen- oder Trockenphase. (Schalter „Wetter-Meilensteine“, an)
+- Quelle: Climate Data Center des DWD, Zwischenspeicher in `tagesdashboard_klima.json`.
+### UPGRADE
+- cfgVersion 27; neue Schalter von selbst an.
+
+## [1.40] – Sonntagscomic
+### FEATURE
+- Sonntags ohne Termine steht in der Terminspalte der neueste Comic von xkcd (Titel, bei Platz Mouseover-Text), oben „Heute frei · Morgen 10:00 …“. Der Comic muss mit mindestens 70 % seiner Größe passen, sonst der vorherige (bis zu acht zurück), sonst die Terminliste. Nicht im Nachrichtenfenster, nicht nachts. (Schalter „Sonntagscomic“ unter „Termine“, an)
+### UPGRADE
+- cfgVersion 26. Quelle und Lizenz: xkcd.com (CC BY-NC 2.5), Urheber und Nummer stehen im Bild.
+
+## [1.39] – Pi-Zeile wird nicht mehr abgeschnitten
+### BUGFIX
+- Die Zeile „Pi: …“ der Wochenvorschau wurde bei mehreren Ausfällen mitten im Wort abgeschnitten. Sie wird jetzt schrittweise gekürzt (ruhige Werte, dann Details, dann „+3 weitere“); die volle Zeile steht im Log.
+
+## [1.38] – Warnungen, volle Woche, Laufen der Woche, Monatsbild
+### FEATURE
+- Rotes Band mit Warnungen des Bevölkerungsschutzes (NINA) für den Wetter-Ort, auch im Nachtbild, in der Wochenvorschau und im Monatsbild; leichte Hinweise gelb. (Schalter und Regionalschlüssel unter „Warnungen (NINA)“)
+- Wochenvorschau: „Woche: 21 h Termine · deutlich mehr als sonst“ mit Vergleich zum Schnitt der letzten acht Wochen und vollstem Tag.
+- Wochenvorschau: „Laufen: 17,5 km · 3 Läufe“ aus einem Laufbuch in der Nextcloud (eine Zeile je Lauf: `Datum;Kilometer;Minuten`; Pfad unter „Wochenvorschau“).
+- Monatsbild am Monatsersten (6–10 Uhr): Raster mit Terminpunkten, Reisen als Band, Feiertage (NRW), Geburtstage, rechts die Liste. (Einstellung „Monatsbild“ mit eigenem Zeitfenster)
+### UPGRADE
+- cfgVersion 25; vier neue Schalter von selbst an.
+
+## [1.37] – Lauf-Fenster, Glätte-Hinweis, Polarlicht, Nachtbild aufgeräumt
+### FEATURE
+- Lauf-Fenster: Karte mit der besten Zeit für eine Runde (hell, trocken, −3 bis 26 °C, Böen unter 50 km/h, nicht glatt, frei von Terminen). (Schalter „Lauf-Fenster“ und „Mindestens … min am Stück“ unter „Wetter“)
+- Glätte-Hinweis fürs Rad am Morgen (Reif, überfrierende Nässe, Schnee), als eigene Schätzung gestrichelt gerahmt. (Schalter „Glätte-Hinweis fürs Rad“)
+- Polarlicht im Nachtbild bei starkem geomagnetischem Sturm (Kp ab 7, NOAA) und klarem Himmel. (Schalter „Polarlicht“ unter „Nachtbild“)
+### ÄNDERUNG
+- Das Nachtbild zeigt statt bis zu vier kleiner Zeilen eine größere Himmelszeile mit dem Wichtigsten (Polarlicht, Mondfinsternis, ISS, Sternschnuppen, Planeten); die Tageslänge steht links unter dem Sonnenaufgang.
+### BUGFIX
+- Termine im Nachtbild werden nicht mehr mitten durchgeschnitten; was nicht passt, wandert in „+ N weitere“.
+### UPGRADE
+- cfgVersion 24; drei neue Schalter von selbst an.
+
+## [1.36] – Aufgeräumte Wetterseite
+### ÄNDERUNG
+- Wind und Böen teilen sich eine Kachel; der UV-Index erscheint erst ab Stufe 3 (im Sommer als fünfte Kachel); meist bleiben vier Kacheln mit größeren Zahlen. Die Bewölkungs-Ersatzkachel entfällt.
+- Kleidungsempfehlung ohne Rahmen; Tageskurve ohne gepunktete Nachtflächen, mit kräftigerer Linie und mehr Platz.
+### UPGRADE
+- cfgVersion bleibt 23; nur Python und CSS geändert.
+
+## [1.35] – 15 weitere Katzenposen
+### FEATURE
+- Neue Wetterlagen: Gewitter (Katze lugt unter einer Gewitterwolke über die Linie) und Nebel (hinter Nebelschwaden). Rangfolge: Sturm > Gewitter > Schnee > Regen > Nebel > Frost > Sonne.
+- Posen zu Karten: Fernglas (Regenradar), Fahrradhelm (Rad) oder Haltestelle (Bus und Bahn), Niesen (Pollen), Schild (Wahlkampf-Karte), Landkarte (Zielort).
+- Ort und Zeit: Zipfelmütze ab 22 Uhr, am Wochenende gelegentlich in der Hängematte.
+- Fünf neue Alltagsposen (Laptop, Kopfhörer, Ball, Papierflieger, Seifenblasen), jetzt 24.
+
+## [1.34] – 14 neue Katzenposen
+### FEATURE
+- Je Wetterlage drei wechselnde Posen (Regen, Schnee, Frost, Sonne, Sturm); die Reihenfolge wird täglich neu gemischt, nie zweimal dieselbe hintereinander.
+- Drei neue Alltagsposen (jetzt 19); im Advent gelegentlich eine Lichterkette.
+- Neue Displayfarbe Grün für Blätter.
+### ÄNDERUNG
+- Findet eine hohe Wetterpose keinen Platz, nimmt die Katze eine flache Pose derselben Wetterlage. Die Alltagsreihe ist länger, die Pose zu einer Uhrzeit weicht daher von 1.33 ab.
+
+## [1.33] – Kalenderzugriff abgesichert
+### SECURITY
+- Der Zugang zur Nextcloud wurde abgesichert. Das Dashboard merkt sich, zu welcher Nextcloud das App-Passwort gehört (`nextcloud_pin.json`).
+### ÄNDERUNG
+- Nach einem Umzug der Nextcloud auf eine andere Adresse die Datei `nextcloud_pin.json` auf dem Pi löschen und die Einstellungen speichern; eine neue Adresse erst speichern, dann aktualisieren.
+- Der Name des Schlüssels muss mit `NEXTCLOUD_` oder `NC_` beginnen.
+- `http://` und „SSL-Zertifikat prüfen“ aus sind nur bei einer Nextcloud im Heimnetz möglich; im Internet ist `https://` Pflicht.
+
+## [1.32] – Takt ohne Zug
+### BUGFIX
+- Bei ausgeschaltetem Zug oder ohne angehakten Wochentag zeichnete das Dashboard den ganzen Tag alle 5 Minuten neu, wenn InkyPis Wechselintervall 5 Minuten betrug. Jetzt gilt außerhalb eines Zugfensters immer die eingestellte Aktualisierung (Standard 15 min); im Zugfenster bleibt es bei 5 Minuten.
+### ÄNDERUNG
+- Die Einstellung „Alle … min neu zeichnen“ steht in einem eigenen Abschnitt „Aktualisierung“ am Ende der Einstellungen, auch bei ausgeschaltetem Zug. Das Dashboard verlängert InkyPis Wechselintervall nie.
+
+## [1.31] – Nachtbild bis zum Rand
+### ÄNDERUNG
+- Die Silhouette im Nachtbild reicht links, rechts und unten bis an den Rand, passend zum Seitenverhältnis gezeichnet (nicht gestreckt); das Band ist höher, die Stadt größer. Mit ausgeschalteter Silhouette bleibt das Nachtbild mit Rahmen.
+- Der Mond mit Katze hält am linken Rand Abstand.
+### BUGFIX
+- Am Höhepunkt eines Planeten konnte der Punkt der Venus hinter dem Mond verschwinden; er weicht jetzt aus.
+
+## [1.30] – Wetter am Zielort
+### FEATURE
+- Liegt ein Termin mindestens 30 km vom Wetter-Ort entfernt, steht darunter eine Zeile mit dem Wetter dort („Musterstadt 10° · Regen ab 14 Uhr“) für Termine von heute und morgen. Ausgewertet wird die Dauer des Termins. Der Ort wird aus dem Ortsfeld erkannt; Kurznamen kennt das Dashboard über „Eigene Orte“ der Anfahrt. (Schalter „Wetter am Zielort“ unter „Termine“, an)
+### ÄNDERUNG
+- Der Regenhinweis am Termin gilt bei solchen Terminen nicht mehr für den Wetter-Ort; die Kleidungsempfehlung bleibt beim Wetter-Ort.
+### BUGFIX
+- Seit 1.16: Kam im Querformat eine siebte Kachel (Pollenflug) dazu, verschwand die Temperaturkurve und die Stundenzahlen wurden abgeschnitten. Jetzt fällt zuerst die Symbolzeile über der Kurve weg, bei weiterer Enge wird die Regenzeile niedriger.
+### UPGRADE
+- cfgVersion 23; die Einstellungen einmal speichern.
+
+## [1.29] – Adventskranz, freie Abende
+### FEATURE
+- Vom 1. Advent bis Heiligabend steht neben dem Datum ein Adventskranz, pro Adventssonntag brennt eine Kerze mehr (Kopf der normalen Ansicht und der Wochenvorschau am Sonntagabend). (Schalter „Adventskranz“ unter „Festtage und Geburtstage“, an)
+- Wochenvorschau: „Freie Abende: Di, Sa“ statt der Terminzahl; Abendfenster einstellbar (Standard 18–22 Uhr). Mehrtägige ganztägige Abwesenheiten zählen, eintägige nicht. (Schalter „Freie Abende“ unter „Wochenvorschau“, an)
+### BUGFIX
+- Bei Wochen über zwei Monate wurde quer das Wäsche-Schild abgeschnitten; der Zeitraum wird jetzt kurz geschrieben („30.11.–6.12.“).
+### UPGRADE
+- cfgVersion 22.
+
+## [1.28] – Rhein auf echtem Pegel, Zustand des Pi
+### FEATURE
+- Nachtbild: Der Rhein steht so hoch wie am Pegel Bonn, mit rot-weißer Pegellatte, Wert und Pfeil (±5 cm seit gestern). Quelle: PEGELONLINE. Bei Ausfall oder Werten über 6 Stunden Alter fließt der Rhein wie bisher. (Schalter „Rhein auf echtem Pegel“ unter „Nachtbild“, an)
+- Wochenvorschau: Zeile „Pi: …“ mit Ausfällen je Datenquelle, Neustarts, Unterspannung, Laufzeit, Höchsttemperatur und freiem Speicher der letzten 7 Tage; Datei `tagesdashboard_pi.json`. (Schalter „Zustand des Pi“ unter „Wochenvorschau“, an)
+### UPGRADE
+- cfgVersion 21; die Einstellungen einmal speichern.
+
+## [1.27] – Katze in der Sitzung
+### FEATURE
+- Solange die Livestream-Karte steht, tritt die Katze ans Rednerpult; ab 21 Uhr schläft sie auf einem Stapel Aktenordner. Wie die anderen Anlass-Posen nur bei jeder zweiten Aktualisierung, aber vor dem Wetter.
+### UPGRADE
+- cfgVersion bleibt 20.
+
+## [1.26] – Abgelehnte Einladungen ausgeblendet
+### ÄNDERUNG
+- Abgesagte Termine erscheinen weder in der Terminliste noch in Wochenvorschau, Anfahrt oder Wahlkampf-Karte; bei Serien fehlt nur der einzelne Termin. Erkannt wird man an der E-Mail-Adresse des Nextcloud-Kontos.
+### UPGRADE
+- cfgVersion bleibt 20.
+
+## [1.25] – Livestream per QR-Code
+### FEATURE
+- Solange ein Termin mit passendem Stichwort läuft (z. B. „Sitzung“), steht oben in der Terminliste eine rot gerahmte Karte mit QR-Code zum Livestream, der Adresse zum Abtippen und dem Ende der Sitzung. Der Code ist etwa 17 mm groß (3 Pixel je Modul). Schalter, Stichwörter und Adresse sind einstellbar unter „Termine“.
+### UPGRADE
+- cfgVersion 20; enthält `lib/segno/` für den QR-Code.
+
+## [1.24] – Überraschungen
+### FEATURE
+- Ein paar Überraschungen. Was es ist, bleibt offen.
+### UPGRADE
+- cfgVersion bleibt 19.
+
+## [1.23] – Urlaubsbild, Wahlkampf-Karte, ISS-Überflug
+### FEATURE
+- Urlaubsbild: Ein mehrtägiger ganztägiger Termin mit „Urlaub“, „Reise“, „Ferien“ oder „Städtetrip“ zeigt eine Abfahrtstafel mit Reiseziel, Rückreisetag, „Noch 5 Tage“ und dem Wetter am Ziel neben dem Wetter zu Hause. Findet der Dienst keinen Ort, fehlt nur die Zielwetter-Spalte.
+- Wahlkampf-Karte an Tagen mit passendem Termin (Stichwörter wie „Infostand“, „Plakat“, „Wahlkampf“), am Wahltag und am Vortag, mit Tagen bis zur Wahl; Wahlart und Termin einstellbar.
+- ISS-Überflug im Nachtbild (nur auffällige Überflüge: mindestens 25° hoch, hell), bei klarem Himmel mit Bahn als gestrichelter Linie. Bahndaten von Celestrak, berechnet auf dem Pi.
+### UPGRADE
+- cfgVersion 19; einmal speichern. Enthält `lib/sgp4/`.
+
+## [1.22] – „4° kälter als gestern“
+### FEATURE
+- Die Begründung unter der Kleidungsempfehlung nennt den Unterschied zum Vortag („4° kälter als gestern“), verglichen wird der kälteste gefühlte Wert im selben Zeitfenster wie die Empfehlung (DWD-Messwerte über Bright Sky). Abends „kälter als heute“. Erst ab 3 Grad Unterschied; fehlen gestern zu viele Stundenwerte, gibt es keinen Vergleich.
+### ÄNDERUNG
+- Wird die Zeile zu lang, fallen hintere Gründe weg; der Vergleich bleibt. Das Dashboard lädt dafür die Stundenwerte ab gestern 0 Uhr.
+### UPGRADE
+- cfgVersion 18, unverändert.
+
+## [1.21] – Statusanzeige bei Ausfällen
+### FEATURE
+- Roter Punkt mit dem Namen der Quelle rechts im Kopf, sobald eine Datenquelle nicht antwortet; nach etwa 2 Stunden der volle Hinweis („Kalender seit 9:10 nicht erreichbar“). Überwacht werden Wetter, UV-Index, Kalender, Zug, Streckenmeldungen, Regenradar, Luftsensoren, Pollenflug, Anfahrt und jeder Nachrichten-Feed; eine Quelle erscheint nur, solange sie gebraucht wird. Bei Platzmangel kürzt das Dashboard selbst (höchstens drei Quellen).
+- Das Log zeigt Beginn, Grund und Ende jedes Ausfalls (`journalctl -u inkypi.service | grep Status`).
+### UPGRADE
+- cfgVersion 18; ohne Ausfall pixelgleich zu 1.20.
+
+## [1.20] – Neun neue Katzenposen
+### FEATURE
+- Fünf neue Alltags-Posen (jetzt 16) und vier Anlass-Posen: Zeitung im Nachrichtenfenster, Koffer bei der Zugkarte, Socke bei der Wäsche-Karte, Partyhütchen am Geburtstag. Eine Anlass-Pose kommt nur bei jeder zweiten Aktualisierung; Vorrang: Geburtstag vor Wetter vor den übrigen Anlässen.
+
+## [1.19] – Helle Planeten
+### FEATURE
+- Nachtbild: Zeile zu Venus, Jupiter, Mars oder Saturn, wenn der Höhepunkt höchstens 14 Tage entfernt ist; am Höhepunkt bei klarem Himmel zusätzlich ein großer Punkt (Venus niedrig, Oppositionen hoch). Die Zeile endet einen Tag nach dem Höhepunkt. Von Hand recherchierte Daten (Stand November 2026), die nach ihrem Ende aufgefrischt werden müssen. (Schalter „Helle Planeten anzeigen“ unter „Nachtbild“, an)
+### UPGRADE
+- cfgVersion 18; einmal speichern.
+
+## [1.18] – Mondfinsternisse
+### FEATURE
+- Nachtbild: Zeile zu den nächsten von Bonn aus sichtbaren Mondfinsternissen (höchstens 45 Tage voraus); bei totalen Finsternissen färbt sich der Mond rötlich. Terminliste von Hand recherchiert (bis Mitte 2030), Sonnenfinsternisse sind nicht enthalten. (Schalter „Mondfinsternisse anzeigen“ unter „Nachtbild“, an)
+### UPGRADE
+- cfgVersion 17; einmal speichern.
+
+## [1.17] – Sternschnuppenströme
+### FEATURE
+- Nachtbild: Zeile, sobald einer von elf Meteorströmen aktiv ist, in der Maximumnacht mit Fallrate; bei Quadrantiden, Perseiden und Geminiden zusätzlich Sternschnuppen am Himmel (nur im Maximum und bei klarem Himmel). Feste Kalendertabelle der IMO. (Schalter „Sternschnuppenströme anzeigen“ unter „Nachtbild“, an)
+### UPGRADE
+- cfgVersion 16; einmal speichern.
+
+## [1.16] – Pollenflug
+### FEATURE
+- Breite Kachel im Wetterbereich („Birke mittel +1 weitere“), sobald eine gewählte Pollenart die eingestellte Stufe erreicht; gelb = mittel, rot = hoch. Alle acht Pollenarten einzeln abwählbar, „Zeigen ab“ gering/mittel/hoch, Teilregion einstellbar. Quelle: Pollenflug-Gefahrenindex des DWD. (Schalter „Pollenflug anzeigen“ unter „Wetter“, an)
+### UPGRADE
+- cfgVersion 15; einmal speichern.
+
+## [1.15] – Katze auf dem Mond
+### FEATURE
+- Nachtbild: Die Katze schläft eingerollt auf dem Mond; der Mond steht etwas größer und tiefer, Wolken schieben sich nur vor den Mond. (Option „Auch im Nachtbild“ unter „Katze“, an)
+- Drei neue Posen für tagsüber (gähnt, jagt den Schwanz, liegt auf dem Rücken); jetzt elf Alltags- und vier Wetter-Posen.
+### UPGRADE
+- cfgVersion 14; einmal speichern.
+
+## [1.14] – Die Katze
+### FEATURE
+- Eine kleine Linien-Katze sitzt bei jeder Aktualisierung an einem anderen freien Platz (Kopfzeile oder Tageslinien); zwei Aktualisierungen hintereinander zeigen nie dieselbe Pose. Acht Alltags-Posen.
+- Wetterkatze: Schirm bei Regen, roter Schal bei Frost oder Schnee, Sonnenbad ab 15 °C, geduckt bei Böen ab 60 km/h. (Option „Sie passt sich dem Wetter an“, an)
+- Nur in der normalen Ansicht; ohne Katze pixelgleich zu 1.13. (Schalter „Katze“, an)
+### UPGRADE
+- cfgVersion 13.
+
+## [1.13] – Streckenmeldungen
+### FEATURE
+- Vorwarnung mit Gleis-Symbol unter der Zugkarte, wenn auf dem Weg des Zuges eine Störung, Baustelle oder (eine Stunde lang) behobene Störung gemeldet ist, bevor die Bahn den Zug selbst als gestört meldet. Immer gelb; Rot nur bei Meldungen der Bahn zum eigenen Zug. Es zählen nur Meldungen zur eigenen Linie, die Orte zwischen Einstieg und Ausstieg nennen; dafür muss der Ausstieg eingetragen sein. (Option unter „Zug“, an)
+- Quelle: VRR Open Service (opendata-oepnv.de), höchstens alle 10 Minuten und nur im Zugfenster. Fällt er aus, sieht die Zugkarte aus wie bisher.
+### UPGRADE
+- cfgVersion 12.
+
+## [1.12] – Luftqualität
+### FEATURE
+- Karte bei mäßiger oder schlechterer Luft („Feinstaub erhöht · mäßig“, PM2,5/PM10, Sensorzahl, kurzer Hinweis): gelb = mäßig, rot = schlecht, dicker Rahmen = sehr schlecht. Daten der Bürgersensoren von sensor.community im Umkreis (Standard 3 km); bei hoher Luftfeuchte (ab 80 %) oder zu wenigen Sensoren Ersatz durch eine amtliche Messstation des Umweltbundesamts. Einstufung nach dem UBA-Index (Grenzen seit 2025). Optional Ozon und Stickstoffdioxid der Station. (Schalter „Luftqualität“ unter „Wetter“, an; Umkreis, Messstation und „Zeigen ab“ einstellbar)
+### UPGRADE
+- cfgVersion 11.
+
+## [1.11] – Regenradar und Frankreich
+### FEATURE
+- Regenradar-Karte, wenn in den nächsten zwei Stunden Regen kommt („Regen 16:35–17:05 · mäßig · ab 17:45 wieder“) mit Fünf-Minuten-Balken, bei starkem Regen roter Rahmen. Radar des DWD über Bright Sky, gezählt wird der stärkste Wert im Umkreis von einem Kilometer. (Schalter „Regenradar“ unter „Wetter“, an)
+- Vierte Nachrichtenebene „France“: eine Schlagzeile quer, hochkant bis zu zwei, im Original; Liveticker und Videos werden übersprungen. Anderer Feed einstellbar; fällt als Erstes weg, wenn es eng wird. (Schalter unter „Nachrichten am Morgen“, aus)
+### BUGFIX
+- InkyPi teilte dem Browser den Zeichensatz nicht mit; bei vielen Akzenten erschien „Ã©“ statt „é“. Das Dashboard (und Wetter und Kalender) gibt UTF-8 jetzt selbst an.
+### UPGRADE
+- cfgVersion 10; einmal speichern (das Radar ist sofort an, Frankreich muss eingeschaltet werden).
+
+## [1.10] – Aufgeräumte Einstellungen
+### ÄNDERUNG
+- Die Einstellungsseite ist neu gegliedert: Abschnitte in der Reihenfolge des Tages, ein Hauptschalter je Funktion (die Einstellungen darunter sind eingerückt und werden blass, wenn sie aus ist; Werte bleiben gespeichert). Längere Erklärungen stehen hinter „So wird entschieden“ bzw. „Aktualisierung und API-Schlüssel“, Wochentage des Zuges als Schalter, Geburtstage auf dem Handy als Karten. Schlüsselname, SSL-Prüfung und „Schärfer auf Inky-Displays“ stehen unter „Erweitert“.
+### BUGFIX
+- Bei sehr alten Einstellungen ohne Versionsnummer zeigte die Seite ein gespeichertes „aus“ als „an“.
+### UPGRADE
+- cfgVersion 9; alle Schlüssel heißen wie vorher.
+
+## [1.9] – Festtage und Geburtstage
+### FEATURE
+- Gruß im Kopf (Weihnachten, Silvester, Neujahr, „Alles Gute, …!“ am Geburtstag).
+- Festbilder: Heiligabend (17–23 Uhr), Silvester (ab 22 Uhr Feuerwerk mit Fallblattanzeige, um Mitternacht „Frohes neues Jahr“ bis 2 Uhr) und am Geburtstag morgens (6–10 Uhr) der Name in Folienballons, mit Jahr auch das Alter in Gold.
+- Geburtstage im Haushalt: Name, Tag und Monat, Jahr freiwillig; Fehler werden vor dem Speichern markiert. (Abschnitt „Festtage und Geburtstage“, an)
+
+## [1.8] – Anfahrt zu Terminen
+### FEATURE
+- Vor dem Ort jedes Termins von heute und morgen steht, wann man los muss („Los 16:08 · Bus 610“, „Los 16:19 · Rad“), bei Folgeterminen „weiter 17:38 · …“. Etwa 2 Stunden vor der Abfahrt erscheint oben eine Aufbruch-Karte mit Abfahrt, Verbindung (Verspätung in Rot) und dem Grund für Rad oder ÖPNV.
+- Rad nur bei schönem, sicher trockenem Wetter auf allen Wegen einer Terminkette (kein Niederschlag, Regenrisiko unter 30 %, keine Böen ab 50 km/h, keine Glätte), sonst Bus und Bahn für die ganze Kette.
+- Einstellbar: Pause bis zur Kette (Standard 90 min), Ankunft vor Beginn (5 min), Startort, Heimweg, „Eigene Orte“ (`Name = Adresse` oder Koordinaten). Termine ohne Ort oder mit „Video“, „online“, „Zoom“ werden übersprungen.
+- Quelle: Transitous (DELFI-Fahrplan, Echtzeit je nach Region). Ist der Dienst nicht erreichbar, schätzt das Dashboard aus der Entfernung („ca.“).

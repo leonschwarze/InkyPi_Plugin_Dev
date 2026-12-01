@@ -667,3 +667,5 @@ Die übrigen Bilder stammen aus früheren Versionen: vor 1.48 haben alle Ansicht
 **Neu in 1.61:** Die Zugkarte fragt zuerst OpenBoards ab, den Nachfolger der Timetables-API (die Bahn schaltet sie etwa Mitte 2027 ab). Dafür muss in der DB-API-Marketplace-Anwendung die API „OpenBoards“ abonniert sein; die Schlüssel bleiben dieselben. Bei einem Fehler oder ohne Schlüssel gilt wie bisher die öffentliche IRIS-Tafel.
 
 **Neu in 1.62:** Die Zugerkennung versteht jetzt RRX-Züge: Dort steht in der IRIS-Tafel als Gattung der Betreiber („NX“), die Linie („RE5“) steht in einem eigenen Feld. Vorher fand der IRIS-Rückfall solche Züge nicht („nicht im Fahrplan“). `dev/quellen_pruefen.py` hat die Option `--zeit` (z. B. `--zeit 18:04`).
+
+**Neu in 1.63:** Die offizielle Timetables-Adresse der Bahn (für neue Abos geschlossen) wird nicht mehr angefragt. Die Schlüssel `DB_CLIENT_ID`/`DB_API_KEY` gelten nur noch für OpenBoards; als Rückfall bleibt die öffentliche IRIS-Tafel.

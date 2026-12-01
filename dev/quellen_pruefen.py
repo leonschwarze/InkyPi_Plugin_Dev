@@ -316,15 +316,13 @@ def count_stops(xml_bytes, with_dp=False):
 
 
 def check_db_sources(bahn, session, cid, key, now):
-    print("\n--- Bahn (Timetables / IRIS) ---")
-    srcs = bahn.sources(cid, key)
-    if not (cid and key):
-        report("INFO", "Schlüssel", "keine DB-Schlüssel gefunden – die offizielle Adresse wird (wie im Dashboard) nicht abgefragt")
+    print("\n--- Bahn (IRIS, öffentlicher Rückfall) ---")
+    srcs = bahn.sources()
     eva = bahn.KNOWN_STATIONS["bonn hbf"]
     slot = now.strftime("%y%m%d"), now.strftime("%H")
     usable = []
     for base, headers in srcs:
-        label = "offiziell" if base == bahn.OFFICIAL else "öffentlich"
+        label = "öffentlich"  # die offizielle Timetables-Adresse gibt es im Dashboard seit 1.63 nicht mehr
         url = f"{base}/station/{quote('Bonn Hbf')}"
         r, sec, exc = timed(lambda: session.get(url, headers=headers, timeout=bahn.TIMEOUT))
         if exc:
@@ -486,7 +484,7 @@ def pick_train(bahn, session, srcs, station, wanted, now, tz, at=None):
 
 def check_dashboard_train(bahn, session, cid, key, args, tz, now):
     print("\n--- Dashboard-Weg der Bahn (bahn.load) ---")
-    srcs = bahn.sources(cid, key)
+    srcs = bahn.sources()
     hit, sec, exc = timed(lambda: pick_train(bahn, session, srcs, args.bahnhof, args.zug, now, tz, args.zeit))
     if exc:
         report("FEHLER", "Zug suchen", why(exc))

@@ -11,11 +11,9 @@ Beides ist XML. Ein Halt ("s") hat in beiden dieselbe id; so werden Plan und
 Seit 1.61 fragt das Dashboard zuerst OpenBoards (openboards.py), den Nachfolger der Timetables-API,
 wenn Schlüssel hinterlegt sind; IRIS bleibt als Rückfall (die Bahn schaltet Timetables etwa Mitte 2027 ab).
 
-Zugang (IRIS):
-  * offiziell über den DB API Marketplace (kostenlos, Client-ID und API-Key nötig,
-    in der .env als DB_CLIENT_ID und DB_API_KEY)
-  * ohne Schlüssel über iris.noncd.db.de (dieselben Daten; inoffiziell, kann wegfallen)
-Sind Schlüssel hinterlegt, wird zuerst die offizielle Adresse versucht.
+Zugang (IRIS, Rückfall): ohne Schlüssel über iris.noncd.db.de (inoffiziell, kann wegfallen). Die
+offizielle Timetables-Adresse wird seit 1.63 nicht mehr genutzt; die Schlüssel (DB_CLIENT_ID, DB_API_KEY
+in der .env) gelten nur noch für OpenBoards.
 
 Störungsmonitor: An jedem Halt hängen Meldungen ("m"): Verspätungsgründe (nur als Code),
 Qualitätshinweise und Freitext-Meldungen zu Störungen und Baustellen. Ausgewertet werden die
@@ -47,7 +45,6 @@ except ImportError:  # Tests importieren die Module ohne Paket
 
 logger = logging.getLogger(__name__)
 
-OFFICIAL = "https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1"
 PUBLIC = "https://iris.noncd.db.de/iris-tts/timetable"
 TIMEOUT = 10
 
@@ -168,12 +165,10 @@ def next_window_start(now, cfg):
 # ----------------------------------------------------------------------
 # Abruf
 # ----------------------------------------------------------------------
-def sources(client_id, api_key):
-    out = []
-    if client_id and api_key:
-        out.append((OFFICIAL, {"DB-Client-Id": client_id, "DB-Api-Key": api_key, "Accept": "application/xml"}))
-    out.append((PUBLIC, {"Accept": "application/xml"}))
-    return out
+def sources():
+    """Nur noch die öffentliche IRIS-Tafel: Die offizielle Timetables-Adresse ist für neue Abos geschlossen
+    (Nachfolger: OpenBoards, seit 1.61), seit 1.63 wird sie nicht mehr angefragt."""
+    return [(PUBLIC, {"Accept": "application/xml"})]
 
 
 def fetch(session, srcs, path):
@@ -420,7 +415,7 @@ def arrival(root, name, stop, path, tz):
             "platform_changed": bool(ch.get("cp")) and ch["cp"] != stop["platform"]}
 
 
-def _load_iris(cfg, now, tz, client_id=None, api_key=None, session=None):
+def _load_iris(cfg, now, tz, session=None):
     """Live-Status des Zuges aus den Einstellungen. Wirft keine Fehler: Bei Problemen
     kommt ein Eintrag mit state "unknown" zurück, damit das Dashboard trotzdem erscheint.
 
@@ -431,7 +426,7 @@ def _load_iris(cfg, now, tz, client_id=None, api_key=None, session=None):
             "platform": "", "platform_changed": False, "note": "", "delay": 0,
             "arrival": None, "alerts": []}
     session = session or requests.Session()
-    srcs = sources(client_id, api_key)
+    srcs = sources()
     anzeige.use(NAME)
     try:
         eva, _ = station(session, srcs, cfg["station"])
@@ -511,7 +506,7 @@ def _ob_arrival(session, cfg, entry_p, planned_dt, tz, cid, key, srcs):
 
 
 def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
-    srcs = sources(None, None)  # nur für die Bahnhofssuche unbekannter Namen
+    srcs = sources()  # nur für die Bahnhofssuche unbekannter Namen
     eva, _ = station(session, srcs, cfg["station"])
     data = openboards.fetch(session, "departures", eva, planned_dt - timedelta(minutes=5), cid, key)
     entry = openboards.find(data.get("departures"), cfg["cat"] + cfg["num"], planned_dt, tz)
@@ -583,4 +578,4 @@ def load(cfg, now, tz, client_id=None, api_key=None, session=None):
             return _load_openboards(cfg, now, tz, client_id, api_key, session, base, planned_dt)
         except (RuntimeError, ValueError, KeyError, TypeError) as exc:
             logger.warning("OpenBoards nicht nutzbar (%s) – weiter mit IRIS", exc)
-    return _load_iris(cfg, now, tz, client_id, api_key, session)
+    return _load_iris(cfg, now, tz, session)

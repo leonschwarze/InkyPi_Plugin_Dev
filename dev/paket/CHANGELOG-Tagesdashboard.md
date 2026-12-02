@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.69] – Umkreis-Plan statt Straßenkarte
+### FEATURE
+- Kartenausschnitt der Seite „Abfahrt“ als Umkreis-Plan: um das Zuhause liegen gestrichelte Ringe mit Entfernung (zum Beispiel 250 m und 500 m); die Haltestellen stehen in echter Richtung und Entfernung.
+### ÄNDERUNG
+- Die Karte zeigt keine Straßen mehr, nur noch Wasser und größere Grünflächen als weiche, abgerundete Formen; Schmales und Kleines (Baum-Symbole, Schriftreste, einzelne Punkte) verschwindet.
+- Der Maßstabsbalken entfällt, weil die Ringe die Entfernung nennen. Die früheren Kartenstile bleiben für Tests erhalten (`--stil detail|haupt|ruhig|grob`).
+### UPGRADE
+- cfgVersion bleibt 30, neu speichern nicht nötig; Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.68] – Haltestellen mit Buchstaben, ruhigere Karte
 ### FEATURE
 - Seite „Abfahrt“: Jede Einstiegshaltestelle trägt einen Buchstaben (A, B, C …), auf der Karte am Haltestellenschild und auf der Verbindungskarte in der Zeile „A Haltestelle · Fußweg“; so ist klar, zu welcher Haltestelle man läuft, auch bei gleichen Namen.

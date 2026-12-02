@@ -83,7 +83,7 @@
   {% if weiter.stops %}
   <div class="wr-main{% if weiter.karte %} mit-karte{% endif %}">
     {% if weiter.karte %}<div class="wr-kb">{{ weiter.karte.svg | safe }}
-      <span class="wr-sc" style="width: {{ weiter.karte.scale_px }}px"><i>{{ weiter.karte.scale_m }} m</i></span>
+      {% if weiter.karte.scale_px %}<span class="wr-sc" style="width: {{ weiter.karte.scale_px }}px"><i>{{ weiter.karte.scale_m }} m</i></span>{% endif %}
       <span class="wr-attr">{{ weiter.karte.attr }}</span></div>{% endif %}
     <div class="wr-top">
     {% for st in weiter.stops %}

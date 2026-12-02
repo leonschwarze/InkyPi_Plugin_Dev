@@ -71,7 +71,7 @@ check(set(map(tuple, ka.recolor(dot).reshape(-1, 3))) == {ka.WHITE}, "einzelne g
 check(all(c in {ka.WHITE, ka.BLACK, ka.BLUE, ka.GREEN} for c in only(np.random.default_rng(1).integers(0, 256, (40, 40, 3)).astype(np.uint8))), "Ergebnis nur aus Weiß, Schwarz, Blau, Grün")
 
 # ---- Stile (seit 1.67) -----------------------------------------------------------------------------------------------
-check(ka.STIL == "grob" and set(ka.STILE) == {"detail", "haupt", "ruhig", "grob"}, "Standardstil ist „grob“ (schematisch, seit 1.68)")
+check(ka.STIL == "plan" and set(ka.STILE) == {"detail", "haupt", "ruhig", "grob", "plan"}, "Standardstil ist „plan“ (Umkreis-Plan, seit 1.69)")
 mix = np.full((40, 40, 3), 242, np.uint8)
 mix[:, 10] = (187, 187, 187)          # Wohnstraße (grauer Umriss)
 mix[:, 25:28] = (252, 214, 164)       # größere Straße (orange)
@@ -94,6 +94,33 @@ check(tuple(ka.recolor(mix, "haupt")[20, 10]) == ka.WHITE and tuple(ka.recolor(m
 check(tuple(ka.recolor(mix, "haupt")[33, 4]) == ka.WHITE, "kleiner Wasserfleck verschwindet im schematischen Stil")
 rnd = np.random.default_rng(2).integers(0, 256, (40, 40, 3)).astype(np.uint8)
 check(all({tuple(int(v) for v in c) for c in ka.recolor(rnd, st).reshape(-1, 3)} <= {ka.WHITE, ka.BLACK, ka.BLUE, ka.GREEN} for st in ka.STILE), "alle Stile: nur Weiß, Schwarz, Blau, Grün")
+
+# Stil plan (seit 1.69): nur Wasser und Park, keine Straßen, weiche Ränder
+big = np.full((60, 60, 3), 242, np.uint8)
+big[:, 40:] = (170, 211, 223)                 # Fluss rechts
+big[10:34, 6:30] = (200, 250, 204)            # Park
+big[:, 36] = (252, 214, 164)                  # größere Straße am Ufer
+big[50, 4:20] = (252, 214, 164)               # weitere Straße
+big[52:55, 3:6] = (170, 211, 223)             # kleiner Wasserfleck
+big[40:43, 30:33] = (200, 250, 204)           # kleiner Grünfleck
+o = ka.recolor(big, "plan")
+check(not (o == ka.BLACK).all(axis=2).any(), "plan: keine schwarzen Punkte (keine Straßen)")
+check(tuple(o[30, 52]) == ka.BLUE and tuple(o[20, 18]) == ka.GREEN, "plan: Fluss blau, Park grün")
+check(tuple(o[53, 4]) == ka.WHITE and tuple(o[41, 31]) == ka.WHITE, "plan: kleine Flecken verschwinden")
+# Rundung: an den Ecken des Parks fehlt etwas (Median), die Mitte der Kanten bleibt
+check(tuple(o[10, 6]) == ka.WHITE and tuple(o[22, 6]) == ka.GREEN, "plan: Park-Ecken abgerundet, Kanten bleiben")
+
+# ---- Ringe -----------------------------------------------------------------------------------------------------------
+mpp = ka.metres_per_px(50.7374, 15)
+rg = ka.rings((150, 150), mpp, 300, 300, [])
+check([r["label"] for r in rg] == ["250 m", "500 m"], f"Ringe 250 m und 500 m bei Zoom 15 ({[r['label'] for r in rg]})")
+check(all(r["x"] is not None and 2 <= r["x"] <= 298 and 2 <= r["y"] <= 298 for r in rg), "Ringbeschriftungen liegen im Bild")
+# belegt der Platz oben rechts, weicht die Beschriftung aus
+r0 = ka.rings((150, 150), mpp, 300, 300, [(150 + 40, 150 - 90, 150 + 110, 150 - 30)])
+check(r0[0]["x"] != rg[0]["x"] or r0[0]["y"] != rg[0]["y"], "Ringbeschriftung weicht Schildern und Namen aus")
+fl = ka.rings((150, 75), ka.metres_per_px(50.7, 15), 446, 149, [])
+check([r["label"] for r in fl] == ["100 m", "250 m"], f"flache Karte (hochkant): kleinere Ringe, 500 m passt nicht ({[r['label'] for r in fl]})")
+check(ka.rings((150, 150), ka.metres_per_px(50.7, 11), 300, 300, []) == [], "sehr kleiner Maßstab: keine Ringe")
 
 # ---- Beschriftungen --------------------------------------------------------------------------------------------------
 pts = [{"x": 100, "y": 100, "name": "Hbf", "walk_min": 5}, {"x": 120, "y": 110, "name": "Rosental", "walk_min": 5},
@@ -146,7 +173,10 @@ mock_osm.install(ka)
 stops = [{"name": "Hbf", "lat": hbf[0], "lon": hbf[1], "walk_min": 5}, {"name": "Rosental", "lat": ros[0], "lon": ros[1], "walk_min": 5}]
 m = ka.build(home, stops, (300, 300), tempfile.mkdtemp())
 check(m and m["svg"].startswith("<svg") and "data:image/png;base64," in m["svg"], "build: SVG mit Kartenbild")
-check(m["attr"] == "© OpenStreetMap-Mitwirkende" and m["scale_m"] in (100, 500) and 5 < m["scale_px"] < 300, "Quellenangabe und Maßstab werden mitgegeben")
+check(m["attr"] == "© OpenStreetMap-Mitwirkende" and m["scale_m"] in (100, 500), "Quellenangabe wird mitgegeben")
+check(m["svg"].count("stroke-dasharray=\"9 7\"") >= 1 and ">250 m<" in m["svg"] and m["scale_px"] is None, "plan: Entfernungsring mit Beschriftung, kein zusätzlicher Maßstab")
+mg = ka.build(home, stops, (300, 300), tempfile.mkdtemp(), stil="grob")
+check("stroke-dasharray=\"9 7\"" not in mg["svg"] and 5 < mg["scale_px"] < 300, "andere Stile: keine Ringe, Maßstab wie bisher")
 check(m["svg"].count("Hbf") == 1 and m["svg"].count("Rosental") == 1 and "min<" not in m["svg"], "Haltestellen mit Namen im SVG (Fußweg steht auf der Verbindungskarte)")
 stops_l = [{**st, "letter": L} for st, L in zip(stops, "AB")]
 ml = ka.build(home, stops_l, (300, 300), tempfile.mkdtemp())

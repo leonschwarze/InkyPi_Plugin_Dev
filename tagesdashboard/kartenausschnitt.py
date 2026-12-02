@@ -114,15 +114,19 @@ def get_tile(session, cache_dir, z, x, y, now=None):
 # ---------------------------------------------------------------------------------------------------------------------
 # Farben
 # ---------------------------------------------------------------------------------------------------------------------
-STILE = ("detail", "haupt", "ruhig", "grob")
-STIL = "grob"   # seit 1.68: nur Wasser, große Grünflächen, Hauptstraßen (1.66 zeigte alle Straßen = "detail", 1.67 "haupt")
+STILE = ("detail", "haupt", "ruhig", "grob", "plan")
+STIL = "plan"   # seit 1.69: Umkreis-Plan – nur Wasser und große Grünflächen als weiche Formen, keine Straßen; Ringe und Haltestellen setzt das SVG
+                # (1.66 zeigte alle Straßen = "detail", 1.67 "haupt", 1.68 "grob": Hauptstraßen, aber auf echten Kacheln zerrissen)
+PLAN_MIN = 11      # Stil "plan": Flächen schmaler als so viele Bildpunkte verschwinden (Öffnung: erst schrumpfen, dann wachsen)
+PLAN_ROUND = 7     # Stil "plan": Mehrheitsfilter danach, rundet die Ecken ab
 CELL = 8        # Stil "grob": Flächen werden in Zellen dieser Größe entschieden (kleinere Flecken verschwinden)
 
 
 def recolor(rgb, stil="detail"):
     """RGB-Feld (H×W×3, uint8) einer Kachel -> Feld nur aus Weiß, Schwarz, Blau, Grün.
     stil: "detail" = alle Straßen als Umriss; "haupt" = nur größere Straßen (gelb/orange/rosa gefüllt), dicker, Flächen geglättet;
-    "ruhig" = nur Wasser, Grün und die größten Straßen, stark geglättet."""
+    "ruhig" = nur Wasser, Grün und die größten Straßen, stark geglättet; "grob" = Wasser, große Grünflächen, Hauptstraßen in Zellen;
+    "plan" = nur Wasser und Grünflächen, weich gerundet, keine Straßen (seit 1.69)."""
     import numpy as np
     a = rgb.astype(np.int32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -133,7 +137,11 @@ def recolor(rgb, stil="detail"):
     green = (g > r + 10) & (g > b + 10) & (lum > 120)
     neutral = (abs(r - g) < NEUTRAL) & (abs(g - b) < NEUTRAL) & (lum >= CASING_LUM[0]) & (lum <= CASING_LUM[1])
     warm = ((r - b) > WARM) & (lum > TEXT_LUM) & ~green & ~water
-    if stil == "grob":
+    if stil == "plan":   # keine Straßen: Rhein und größere Parks als ruhige, runde Flächen
+        water, green = _plan_area(water), _plan_area(green)
+        green &= ~water
+        road = np.zeros_like(water)
+    elif stil == "grob":
         water, green = _blocks(water, 0.40), _blocks(green, 0.45)
         green &= ~water
         road = _grow(_shrink(warm & ~water, 3), 5)   # Erosion entfernt Striche unter 3 Punkten Breite, Dilation macht die Hauptstraßen kräftig
@@ -165,6 +173,12 @@ def _blocks(mask, share):
     grid = Image.fromarray(((frac > share) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))
     big = grid.resize((cw * CELL, ch * CELL), Image.NEAREST).filter(ImageFilter.MedianFilter(5))
     return np.asarray(big)[:hh, :ww] > 127
+
+
+def _plan_area(mask):
+    """Fläche für den Umkreis-Plan: erst die Lücken schließen (Baum-Symbole, Schriftreste im Park), dann alles Schmale entfernen
+    (Öffnung mit PLAN_MIN Punkten – große Flächen behalten ihre Größe, anders als bei einem reinen Mehrheitsfilter), dann die Ecken runden."""
+    return _smooth(_grow(_shrink(_smooth(mask, 5), PLAN_MIN), PLAN_MIN), PLAN_ROUND)
 
 
 def _shrink(mask, size):
@@ -253,6 +267,38 @@ def layout(home_xy, stops, w, h):
     return placed
 
 
+RING_M = (100, 250, 500, 1000, 2000)   # mögliche Entfernungsringe um das Zuhause (Meter)
+
+
+def rings(home_xy, mpp, w, h, boxes):
+    """Entfernungsringe (höchstens zwei): die Radien aus RING_M, die als Kreis gut ins Bild passen (nicht winzig, nicht größer als
+    drei Viertel der kleineren Bildseite). Jeder Ring bekommt eine Beschriftung auf dem Kreis: erst oben rechts, sonst unten rechts,
+    oben links, unten links – an der ersten Stelle, die im Bild liegt und kein Schild, keinen Namen und keine andere Beschriftung berührt.
+    -> [{r, label, x, y}] (x, y = Mitte des Textes)"""
+    lo, hi = 0.18 * min(w, h), 0.75 * min(w, h)
+    chosen = [m for m in RING_M if lo <= m / mpp <= hi][:2]
+    out, taken = [], list(boxes)
+    for m in chosen:
+        r = m / mpp
+        label = f"{m} m"
+        tw, th = _text_w(label, 15) + 6, 20
+        spot = None
+        for ang in (-45, 45, -135, 135, -20, 20, -160, 160, -70, 70):
+            x = home_xy[0] + r * math.cos(math.radians(ang))
+            y = home_xy[1] + r * math.sin(math.radians(ang))
+            box = (x - tw / 2, y - th / 2, x + tw / 2, y + th / 2)
+            if box[0] < 2 or box[1] < 2 or box[2] > w - 2 or box[3] > h - 2:
+                continue
+            if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
+                continue
+            spot = (x, y, box)
+            break
+        out.append({"r": r, "label": label, "x": spot[0] if spot else None, "y": spot[1] if spot else None})
+        if spot:
+            taken.append(spot[2])
+    return out
+
+
 # Symbole (Linienstil, 20×20); `currentColor` übernimmt die Textfarbe
 _ICONS = {
     "bus": '<rect x="3" y="2.5" width="14" height="12.5" rx="2.6"/><path d="M3 9H17"/><circle cx="6.6" cy="17.2" r="1.3" fill="currentColor"/><circle cx="13.4" cy="17.2" r="1.3" fill="currentColor"/>',
@@ -290,6 +336,10 @@ def svg(m):
     w, h = m["w"], m["h"]
     hx, hy = m["home"]
     parts = [f'<image href="{m["src"]}" x="0" y="0" width="{w}" height="{h}" image-rendering="pixelated"/>']
+    for rg in m.get("rings") or []:   # gestrichelte Entfernungsringe um das Zuhause (Stil "plan")
+        parts.append(f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="{rg["r"]:.1f}" fill="none" stroke="#000" stroke-width="2.4" stroke-dasharray="9 7"/>')
+        if rg["x"] is not None:
+            parts.append(f'<text x="{rg["x"]:.1f}" y="{rg["y"] + 5:.1f}" text-anchor="middle" class="wr-mt wr-mt2">{_esc(rg["label"])}</text>')
     for s in m["stops"]:   # gepunktete Luftlinie Zuhause → Haltestelle
         parts.append(f'<path d="M{hx:.1f} {hy:.1f}L{s["x"]:.1f} {s["y"]:.1f}" stroke="#000" stroke-width="3" stroke-dasharray="1 6" '
                      'stroke-linecap="round" fill="none"/>')
@@ -326,9 +376,20 @@ def build(home, stops, size, cache_dir, session=None, stil=STIL):
                for s in stops]
         mpp = metres_per_px(home[0], z)
         scale_m = 100 if 100 / mpp < w / 3 else 500
-        m = {"src": _png_uri(img), "w": w, "h": h, "home": hxy, "stops": layout(hxy, pts, w, h),
+        placed = layout(hxy, pts, w, h)
+        ring_list = []
+        if stil == "plan":
+            boxes = [(hxy[0] - 17, hxy[1] - 17, hxy[0] + 17, hxy[1] + 17)]
+            for p in placed:   # Platz von Schild, Buchstabe und Namen freihalten (grob: Name 24 Punkte hoch, Breite wie in layout)
+                tw = max(_text_w(p["name"], 17), 40)
+                x1 = p["tx"] - tw if p["anchor"] == "end" else p["tx"]
+                boxes += [(p["x"] - 19, p["y"] - 34, p["x"] + 30, p["y"] + 19), (x1, p["ty"] - 15, x1 + tw, p["ty"] + 9)]
+            ring_list = rings(hxy, mpp, w, h, boxes)
+        m = {"src": _png_uri(img), "w": w, "h": h, "home": hxy, "stops": placed, "rings": ring_list,
              "scale_px": round(scale_m / mpp), "scale_m": scale_m, "zoom": z}
-        return {"svg": svg(m), "zoom": z, "scale_px": m["scale_px"], "scale_m": scale_m, "attr": ATTRIBUTION}
+        # Mit Ringen steht die Entfernung am Ring: kein zusätzlicher Maßstab
+        return {"svg": svg(m), "zoom": z, "scale_px": (None if ring_list else m["scale_px"]), "scale_m": scale_m,
+                "attr": ATTRIBUTION}
     except Exception:  # Zusatz: ohne Karte steht die Seite trotzdem
         logger.exception("Kartenausschnitt nicht erzeugt")
         return None

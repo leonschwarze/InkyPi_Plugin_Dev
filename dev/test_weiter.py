@@ -51,6 +51,13 @@ check(d2["delay"] == 3 and d2["dep"] == "15:32" and d2["los"] == "15:27", "Versp
 check(cards[0]["deps"][0]["delay"] == 0, "pünktlich: keine Verspätungsanzeige")
 ms = weiter.map_stops(cards)
 check([m["name"] for m in ms] == ["Hbf", "Rosental"] and all(m["walk_min"] == 5 and m["lat"] for m in ms), "Kartenpunkte: jede Einstiegshaltestelle einmal, mit Fußweg")
+check([m["letter"] for m in ms] == ["A", "B"] and cards[0]["deps"][0]["letter"] == "A" and cards[1]["deps"][0]["letter"] == "B", "Haltestellen bekommen Buchstaben, die Verbindungen tragen denselben")
+gl = [{"deps": [{"stop": "Stadthaus", "pos": (50.73, 7.10), "walk_min": 10}, {"stop": "Stadthaus", "pos": (50.7312, 7.1051), "walk_min": 10}, {"stop": "Stadthaus", "pos": (50.73, 7.10), "walk_min": 10}]}]
+mg = weiter.map_stops(gl)
+check([m["letter"] for m in mg] == ["A", "B"] and [d["letter"] for d in gl[0]["deps"]] == ["A", "B", "A"], "gleicher Name, andere Lage: zwei Haltestellen A und B; gleiche Lage: derselbe Buchstabe")
+many = [{"deps": [{"stop": f"S{i}", "pos": (50.7 + i / 100, 7.1), "walk_min": 3} for i in range(6)]}]
+mm = weiter.map_stops(many)
+check(len(mm) == 4 and [d["letter"] for d in many[0]["deps"]][4:] == [None, None], "mehr als vier Haltestellen: der Rest bleibt ohne Buchstaben")
 check(weiter.map_stops([{"deps": [{"stop": "X", "pos": None, "walk_min": 3}]}]) == [], "Haltestelle ohne Koordinaten: kein Kartenpunkt")
 check(cards[0]["deps"][1]["kind"] == "bahn", "Straßenbahn heißt Bahn (rot)")
 check(cards[2]["deps"][1]["chg"] == 1, "Umstiege werden gezählt")

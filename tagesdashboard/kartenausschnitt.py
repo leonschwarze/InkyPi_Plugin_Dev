@@ -114,8 +114,9 @@ def get_tile(session, cache_dir, z, x, y, now=None):
 # ---------------------------------------------------------------------------------------------------------------------
 # Farben
 # ---------------------------------------------------------------------------------------------------------------------
-STILE = ("detail", "haupt", "ruhig")
-STIL = "haupt"   # seit 1.67 schematisch: nur größere Straßen (1.66 zeigte alle als Umriss = "detail")
+STILE = ("detail", "haupt", "ruhig", "grob")
+STIL = "grob"   # seit 1.68: nur Wasser, große Grünflächen, Hauptstraßen (1.66 zeigte alle Straßen = "detail", 1.67 "haupt")
+CELL = 8        # Stil "grob": Flächen werden in Zellen dieser Größe entschieden (kleinere Flecken verschwinden)
 
 
 def recolor(rgb, stil="detail"):
@@ -132,7 +133,11 @@ def recolor(rgb, stil="detail"):
     green = (g > r + 10) & (g > b + 10) & (lum > 120)
     neutral = (abs(r - g) < NEUTRAL) & (abs(g - b) < NEUTRAL) & (lum >= CASING_LUM[0]) & (lum <= CASING_LUM[1])
     warm = ((r - b) > WARM) & (lum > TEXT_LUM) & ~green & ~water
-    if stil == "detail":
+    if stil == "grob":
+        water, green = _blocks(water, 0.40), _blocks(green, 0.45)
+        green &= ~water
+        road = _grow(_shrink(warm & ~water, 3), 5)   # Erosion entfernt Striche unter 3 Punkten Breite, Dilation macht die Hauptstraßen kräftig
+    elif stil == "detail":
         road = _despeckle((neutral | warm) & ~water & ~green)
     else:
         big = 5 if stil == "haupt" else 9
@@ -144,6 +149,30 @@ def recolor(rgb, stil="detail"):
     out[water] = BLUE
     out[road & ~water] = BLACK
     return out
+
+
+def _blocks(mask, share):
+    """Fläche in Zellen (CELL Punkte) entscheiden: Zelle ist „voll“, wenn mehr als `share` ihrer Punkte gesetzt sind; dann einzelne
+    Zellen entfernen (Median 3) und die Ränder abrunden (Median 5). Aus Baum-Symbolen, Spielplätzen und Schriftresten werden so
+    wenige, ruhige Flächen."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    hh, ww = mask.shape
+    ch, cw = -(-hh // CELL), -(-ww // CELL)
+    pad = np.zeros((ch * CELL, cw * CELL), bool)
+    pad[:hh, :ww] = mask
+    frac = pad.reshape(ch, CELL, cw, CELL).mean(axis=(1, 3))
+    grid = Image.fromarray(((frac > share) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))
+    big = grid.resize((cw * CELL, ch * CELL), Image.NEAREST).filter(ImageFilter.MedianFilter(5))
+    return np.asarray(big)[:hh, :ww] > 127
+
+
+def _shrink(mask, size):
+    """Linien um (size−1)/2 Punkte verdünnen: dünne Reste (Schrift, Gebäudekanten) fallen weg."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    im = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(size))
+    return np.asarray(im) > 127
 
 
 def _smooth(mask, size):
@@ -210,17 +239,17 @@ def layout(home_xy, stops, w, h):
     boxes = [(home_xy[0] - 17, home_xy[1] - 17, home_xy[0] + 17, home_xy[1] + 17)]
     placed = []
     for s in stops:
-        tw = max(_text_w(s["name"], 17), 62)
+        tw = max(_text_w(s["name"], 17), 40)
         left = s["x"] + 19 + tw > w - 3
         x1 = s["x"] - 19 - tw if left else s["x"] + 19
-        for dy in (0, 38, -38, 76, -76):
-            y1 = min(max(s["y"] - 16 + dy, 2), h - 40)
-            box = (x1, y1, x1 + tw, y1 + 36)
+        for dy in (0, 30, -30, 60, -60):
+            y1 = min(max(s["y"] - 10 + dy, 2), h - 28)
+            box = (x1, y1, x1 + tw, y1 + 24)
             if not any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in boxes):
                 break
         boxes.append(box)
         boxes.append((s["x"] - 15, s["y"] - 15, s["x"] + 15, s["y"] + 15))
-        placed.append({**s, "tx": (x1 + tw if left else x1), "ty": box[1] + 14, "anchor": "end" if left else "start"})
+        placed.append({**s, "tx": (x1 + tw if left else x1), "ty": box[1] + 15, "anchor": "end" if left else "start"})
     return placed
 
 
@@ -266,11 +295,10 @@ def svg(m):
                      'stroke-linecap="round" fill="none"/>')
     for s in m["stops"]:
         parts.append(_h_sign(s["x"], s["y"]))
+        if s.get("letter"):   # schwarzer Kreis mit Buchstabe oben rechts am Schild; derselbe Buchstabe steht auf der Verbindungskarte
+            parts.append(f'<g transform="translate({s["x"] + 9:.1f} {s["y"] - 25:.1f})"><circle cx="9" cy="9" r="10" fill="#000" stroke="#fff" stroke-width="2"/>'
+                         f'<text x="9" y="14.7" text-anchor="middle" class="wr-bl">{_esc(s["letter"])}</text></g>')
         parts.append(f'<text x="{s["tx"]:.1f}" y="{s["ty"] + 3:.1f}" text-anchor="{s["anchor"]}" class="wr-mt">{_esc(s["name"])}</text>')
-        if s.get("walk_min") is not None:
-            wx = s["tx"] if s["anchor"] == "start" else s["tx"] - _text_w(f'{s["walk_min"]} min', 15) - 20
-            parts.append(f'<g transform="translate({wx:.1f} {s["ty"] + 9:.1f}) scale(0.85)" color="#000">{icon("walk", "20", width=1.9)}</g>')
-            parts.append(f'<text x="{wx + 19:.1f}' f'" y="{s["ty"] + 24:.1f}" class="wr-mt wr-mt2">{s["walk_min"]} min</text>')
     parts.append(f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="15" fill="#000"/>'
                  f'<g transform="translate({hx - 10:.1f} {hy - 10:.1f})" color="#fff">{icon("house", "20", "#fff", 1.8)}</g>')
     return (f'<svg class="wr-map" width="{w}" height="{h}" viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg">'
@@ -294,7 +322,7 @@ def build(home, stops, size, cache_dir, session=None, stil=STIL):
             return None
         place = lambda lat, lon: tuple(v - o for v, o in zip(world_px(lat, lon, z), (x0, y0)))  # noqa: E731
         hxy = place(*home)
-        pts = [{"x": place(s["lat"], s["lon"])[0], "y": place(s["lat"], s["lon"])[1], "name": s["name"], "walk_min": s.get("walk_min")}
+        pts = [{"x": place(s["lat"], s["lon"])[0], "y": place(s["lat"], s["lon"])[1], "name": s["name"], "walk_min": s.get("walk_min"), "letter": s.get("letter")}
                for s in stops]
         mpp = metres_per_px(home[0], z)
         scale_m = 100 if 100 / mpp < w / 3 else 500

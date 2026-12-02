@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 NAME = "Weiter"
 MAX_STOPS = 3
+LETTERS = "ABCD"   # Buchstaben der Haltestellen auf der Karte (so viele zeigt kartenausschnitt.build höchstens)
 PER_STOP = 2   # Verbindungen je Haltestelle (seit 1.66 zwei: die Karte links daneben braucht den Platz)
 DEFAULT_STOPS = "Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz"
 BUS_MODES = {"BUS", "COACH"}
@@ -148,16 +149,20 @@ def _fmt(d):
 
 
 def map_stops(cards):
-    """Einstiegshaltestellen für den Kartenausschnitt: je Haltestelle (Name + Lage) einmal, mit Fußweg: [{name, lat, lon, walk_min}]."""
-    out, seen = [], set()
+    """Einstiegshaltestellen für den Kartenausschnitt: je Haltestelle (Name + Lage) einmal, mit Fußweg und Buchstabe (A, B, C …):
+    [{name, lat, lon, walk_min, letter}]. Setzt den Buchstaben auch in jede Verbindung (`d["letter"]`), damit Karte und Verbindungskarte
+    dieselbe Haltestelle meinen – auch wenn zwei Haltestellen gleich heißen. Mehr als LETTERS Haltestellen: der Rest bleibt ohne Buchstaben."""
+    out, seen = [], {}
     for card in cards or []:
         for d in card.get("deps") or []:
+            d["letter"] = None
             if not d.get("pos") or not d.get("stop"):
                 continue
             key = (d["stop"], round(d["pos"][0], 4), round(d["pos"][1], 4))
-            if key not in seen:
-                seen.add(key)
-                out.append({"name": d["stop"], "lat": d["pos"][0], "lon": d["pos"][1], "walk_min": d["walk_min"]})
+            if key not in seen and len(out) < len(LETTERS):
+                seen[key] = LETTERS[len(out)]
+                out.append({"name": d["stop"], "lat": d["pos"][0], "lon": d["pos"][1], "walk_min": d["walk_min"], "letter": seen[key]})
+            d["letter"] = seen.get(key)
     return out
 
 

@@ -272,7 +272,7 @@ def main():
             import mock_transitous  # Verbindungen immer erfunden; die Fußzeile sagt es
             wr = __import__("plugins.tagesdashboard.weiter", fromlist=["x"])
             mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]))
-            wr.SAMPLE = "Beispieldaten: Verbindungen, Termine und Karte erfunden"
+            wr.SAMPLE = "" if os.environ.get("DEV_OHNE_FUSS") else "Beispieldaten: Verbindungen, Termine und Karte erfunden"  # DEV_OHNE_FUSS=1: wie im Betrieb ohne gelbe Zeile
             wr.steps = lambda legs, now, tz, limit=3: [  # Termine mit Ort gibt der Test-Kalender nicht her
                 {"go": "19:02", "title": "Ausschusssitzung", "when": "19:30", "place": "Stadthaus", "how": "Bus 610", "kind": "bus", "veh": "bus", "word": "Los"},
                 {"go": "ca. 8:05", "title": "Schulausschuss", "when": "morgen 9:00", "place": "Rathaus", "how": "Rad", "kind": "rad", "veh": "rad", "word": "Los"}]

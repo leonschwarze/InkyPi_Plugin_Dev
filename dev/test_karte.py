@@ -71,15 +71,25 @@ check(set(map(tuple, ka.recolor(dot).reshape(-1, 3))) == {ka.WHITE}, "einzelne g
 check(all(c in {ka.WHITE, ka.BLACK, ka.BLUE, ka.GREEN} for c in only(np.random.default_rng(1).integers(0, 256, (40, 40, 3)).astype(np.uint8))), "Ergebnis nur aus Weiß, Schwarz, Blau, Grün")
 
 # ---- Stile (seit 1.67) -----------------------------------------------------------------------------------------------
-check(ka.STIL == "haupt" and set(ka.STILE) == {"detail", "haupt", "ruhig"}, "Standardstil ist „haupt“ (schematisch)")
+check(ka.STIL == "grob" and set(ka.STILE) == {"detail", "haupt", "ruhig", "grob"}, "Standardstil ist „grob“ (schematisch, seit 1.68)")
 mix = np.full((40, 40, 3), 242, np.uint8)
 mix[:, 10] = (187, 187, 187)          # Wohnstraße (grauer Umriss)
 mix[:, 25:28] = (252, 214, 164)       # größere Straße (orange)
 mix[32:35, 3:6] = (170, 211, 223)      # kleiner Wasserfleck (3×3)
-for st, strasse_dick in (("detail", 3), ("haupt", 5), ("ruhig", 7)):
+for st, strasse_dick in (("detail", 3), ("haupt", 5), ("ruhig", 7), ("grob", 5)):
     o = ka.recolor(mix, st)
     blk = int((o[20] == ka.BLACK).all(axis=1).sum())
     check(blk >= strasse_dick - 1 and tuple(o[20, 26]) == ka.BLACK, f"Stil {st}: größere Straße bleibt, dicker als im Original ({blk} Punkte)" if st != "detail" else "Stil detail: größere Straße bleibt")
+# Stil grob: Park mit Baum-Rastermuster und Schriftkrümel -> eine ruhige Fläche bzw. nichts
+park = np.full((48, 48, 3), 242, np.uint8)
+park[8:40, 8:40] = (200, 250, 204)
+park[10:40:5, 10:40:5] = (173, 209, 158)      # „Bäume“
+park[2, 2:6] = (170, 211, 223)                # Wasserkrümel am Rand
+o = ka.recolor(park, "grob")
+check(tuple(o[24, 24]) == ka.GREEN and tuple(o[2, 3]) == ka.WHITE, "grob: Park bleibt Fläche, Krümel verschwinden")
+spk = np.full((48, 48, 3), 242, np.uint8)
+spk[::7, ::7] = (252, 214, 164)
+check(not (ka.recolor(spk, "grob") == ka.BLACK).all(axis=2).any(), "grob: verstreute Straßenpunkte verschwinden")
 check(tuple(ka.recolor(mix, "haupt")[20, 10]) == ka.WHITE and tuple(ka.recolor(mix, "ruhig")[20, 10]) == ka.WHITE and tuple(ka.recolor(mix, "detail")[20, 10]) == ka.BLACK, "Wohnstraße: nur im Stil detail sichtbar")
 check(tuple(ka.recolor(mix, "haupt")[33, 4]) == ka.WHITE, "kleiner Wasserfleck verschwindet im schematischen Stil")
 rnd = np.random.default_rng(2).integers(0, 256, (40, 40, 3)).astype(np.uint8)
@@ -92,9 +102,9 @@ lay = ka.layout((150, 150), pts, 300, 300)
 check(lay[2]["anchor"] == "end", "Haltestelle am rechten Rand: Text links vom Schild")
 check(lay[0]["anchor"] == "start" and lay[0]["tx"] > pts[0]["x"], "sonst rechts vom Schild")
 def box(s):
-    tw = max(ka._text_w(s["name"], 17), 62)
+    tw = max(ka._text_w(s["name"], 17), 40)
     x1 = s["tx"] - tw if s["anchor"] == "end" else s["tx"]
-    return (x1, s["ty"] - 14, x1 + tw, s["ty"] + 22)
+    return (x1, s["ty"] - 15, x1 + tw, s["ty"] + 9)
 b = [box(s) for s in lay]
 check(not any(b[i][0] < b[j][2] and b[j][0] < b[i][2] and b[i][1] < b[j][3] and b[j][1] < b[i][3] for i in range(3) for j in range(i + 1, 3)), "eng stehende Haltestellen: Beschriftungen überlappen nicht")
 check(all(2 <= s["ty"] and s["ty"] + 26 <= 300 for s in lay), "Beschriftungen bleiben im Bild")
@@ -137,7 +147,10 @@ stops = [{"name": "Hbf", "lat": hbf[0], "lon": hbf[1], "walk_min": 5}, {"name": 
 m = ka.build(home, stops, (300, 300), tempfile.mkdtemp())
 check(m and m["svg"].startswith("<svg") and "data:image/png;base64," in m["svg"], "build: SVG mit Kartenbild")
 check(m["attr"] == "© OpenStreetMap-Mitwirkende" and m["scale_m"] in (100, 500) and 5 < m["scale_px"] < 300, "Quellenangabe und Maßstab werden mitgegeben")
-check(m["svg"].count("Hbf") == 1 and m["svg"].count("Rosental") == 1 and "5 min" in m["svg"], "Haltestellen mit Namen und Fußweg im SVG")
+check(m["svg"].count("Hbf") == 1 and m["svg"].count("Rosental") == 1 and "min<" not in m["svg"], "Haltestellen mit Namen im SVG (Fußweg steht auf der Verbindungskarte)")
+stops_l = [{**st, "letter": L} for st, L in zip(stops, "AB")]
+ml = ka.build(home, stops_l, (300, 300), tempfile.mkdtemp())
+check(ml["svg"].count('class="wr-bl"') == 2 and ">A<" in ml["svg"] and ">B<" in ml["svg"], "Buchstaben A und B am Haltestellenschild")
 check(len(mock_osm.CALLS) <= ka.MAX_TILES, f"nur wenige Kacheln ({len(mock_osm.CALLS)})")
 check(ka.build(home, [], (300, 300), tempfile.mkdtemp()) is None, "ohne Haltestellen: keine Karte")
 check(ka.build(home, [{"name": "X", "lat": None, "lon": None}], (300, 300), tempfile.mkdtemp()) is None, "Haltestelle ohne Koordinaten: keine Karte")

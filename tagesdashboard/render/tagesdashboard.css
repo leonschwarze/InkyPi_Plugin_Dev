@@ -1048,15 +1048,23 @@ body:has(> .container > .ru) > .container { width: 100vw; height: 100vh; }
 .wr-what b { font-size: calc(var(--u) * 2.6); } .wr-what span { font-size: calc(var(--u) * 1.8); }
 .wr-none { font-size: calc(var(--u) * 2); padding: calc(var(--u) * 1) 0; }
 .wr-foot { margin-top: auto; background: #FFD500; text-align: center; font-size: calc(var(--u) * 1.6); padding: calc(var(--u) * 0.3); }
-.wr-from { display: flex; align-items: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 1.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-from { display: flex; align-items: center; gap: calc(var(--u) * 0.5); font-size: calc(var(--u) * 1.85); white-space: nowrap; }
+.wr-fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+b.wr-bl { flex: none; display: inline-block; width: calc(var(--u) * 2.3); height: calc(var(--u) * 2.3); line-height: calc(var(--u) * 2.3); text-align: center; background: #000; color: #fff; border-radius: 50%; font-size: calc(var(--u) * 1.7); font-weight: 600; }
+text.wr-bl { font-family: "Jost", sans-serif; font-weight: 600; font-size: 15px; fill: #fff; stroke: none; }
 
-/* Querformat (seit 1.66): Karte + drei Ziele + zwei Termine müssen auf 480 Punkte Höhe – alles etwas enger */
-.wr:not(.portrait) { gap: calc(var(--u) * 0.6); }
-.wr:not(.portrait) .wr-card { padding: calc(var(--u) * 0.45) calc(var(--u) * 0.9); gap: calc(var(--u) * 0.25); }
-.wr:not(.portrait) .wr-sn { font-size: calc(var(--u) * 2.1); }
-.wr:not(.portrait) .wr-t { font-size: calc(var(--u) * 2.5); }
-.wr:not(.portrait) .wr-dep { font-size: calc(var(--u) * 2); }
-.wr:not(.portrait) .wr-rows { gap: calc(var(--u) * 0.5); }
-.wr:not(.portrait) .wr-step { padding: calc(var(--u) * 0.4) calc(var(--u) * 1); }
-.wr:not(.portrait) .wr-go { font-size: calc(var(--u) * 3.4); }
-.wr:not(.portrait) .wr-what b { font-size: calc(var(--u) * 2.2); } .wr:not(.portrait) .wr-what span { font-size: calc(var(--u) * 1.6); }
+/* Querformat (seit 1.66): Karte + drei Ziele (mit Fußweg-Zeile) + zwei Termine müssen auf 480 Punkte Höhe – alles enger */
+.wr:not(.portrait) { gap: calc(var(--u) * 0.5); }
+.wr:not(.portrait) .wr-main { gap: calc(var(--u) * 0.8); }
+.wr:not(.portrait) .wr-top { gap: calc(var(--u) * 0.5); }
+.wr:not(.portrait) .wr-card { padding: calc(var(--u) * 0.3) calc(var(--u) * 0.8); gap: calc(var(--u) * 0.1); }
+.wr:not(.portrait) .wr-sn { font-size: calc(var(--u) * 2); }
+.wr:not(.portrait) .wr-los { font-size: calc(var(--u) * 1.7); padding: calc(var(--u) * 0.1) calc(var(--u) * 0.7); }
+.wr:not(.portrait) .wr-from { font-size: calc(var(--u) * 1.6); }
+.wr:not(.portrait) .wr-t { font-size: calc(var(--u) * 2.3); }
+.wr:not(.portrait) .wr-dep { font-size: calc(var(--u) * 1.9); }
+.wr:not(.portrait) .wr-sec { font-size: calc(var(--u) * 1.8); }
+.wr:not(.portrait) .wr-rows { gap: calc(var(--u) * 0.4); }
+.wr:not(.portrait) .wr-step { padding: calc(var(--u) * 0.2) calc(var(--u) * 1); }
+.wr:not(.portrait) .wr-go { font-size: calc(var(--u) * 2.8); }
+.wr:not(.portrait) .wr-what b { font-size: calc(var(--u) * 1.9); } .wr:not(.portrait) .wr-what span { font-size: calc(var(--u) * 1.4); }

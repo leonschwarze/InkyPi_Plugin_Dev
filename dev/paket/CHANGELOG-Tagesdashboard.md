@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.68] – Haltestellen mit Buchstaben, ruhigere Karte
+### FEATURE
+- Seite „Abfahrt“: Jede Einstiegshaltestelle trägt einen Buchstaben (A, B, C …), auf der Karte am Haltestellenschild und auf der Verbindungskarte in der Zeile „A Haltestelle · Fußweg“; so ist klar, zu welcher Haltestelle man läuft, auch bei gleichen Namen.
+### ÄNDERUNG
+- Kartenausschnitt noch gröber (Stil „grob“): nur Wasser, größere Grünflächen und Hauptstraßen; Baum-Symbole, Schriftreste und verstreute Punkte verschwinden. Der Fußweg steht nicht mehr auf der Karte, sondern auf der Verbindungskarte.
+- Querformat enger gesetzt, damit die Fußweg-Zeile neben drei Verbindungen und zwei Terminen Platz hat.
+### UPGRADE
+- cfgVersion bleibt 30, neu speichern nicht nötig; Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.67] – Schematischere Karte
 ### ÄNDERUNG
 - Kartenausschnitt der Seite „Abfahrt“ zeigt nur noch größere Straßen (dicker), dazu Wasser und Grün abgerundet; Wohnstraßen, Hausumrisse und kleine Flecken entfallen.

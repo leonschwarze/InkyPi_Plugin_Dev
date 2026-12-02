@@ -28,6 +28,12 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.67] – Schematischere Karte
+### ÄNDERUNG
+- Kartenausschnitt der Seite „Abfahrt“ zeigt nur noch größere Straßen (dicker), dazu Wasser und Grün abgerundet; Wohnstraßen, Hausumrisse und kleine Flecken entfallen.
+### UPGRADE
+- cfgVersion bleibt 30, neu speichern nicht nötig; Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.66] – Abfahrt mit Kartenausschnitt
 ### FEATURE
 - Seite „Abfahrt“ zeigt einen Kartenausschnitt mit Zuhause, den Einstiegshaltestellen (gelbes Schild mit grünem H) und dem Fußweg in Minuten; Quelle OpenStreetMap (Kacheln, auf das Display-Farbset umgefärbt, Quellenangabe im Bild).

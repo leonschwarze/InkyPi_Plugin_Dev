@@ -114,8 +114,14 @@ def get_tile(session, cache_dir, z, x, y, now=None):
 # ---------------------------------------------------------------------------------------------------------------------
 # Farben
 # ---------------------------------------------------------------------------------------------------------------------
-def recolor(rgb):
-    """RGB-Feld (H×W×3, uint8) einer Kachel -> Feld nur aus Weiß, Schwarz, Blau, Grün."""
+STILE = ("detail", "haupt", "ruhig")
+STIL = "haupt"   # seit 1.67 schematisch: nur größere Straßen (1.66 zeigte alle als Umriss = "detail")
+
+
+def recolor(rgb, stil="detail"):
+    """RGB-Feld (H×W×3, uint8) einer Kachel -> Feld nur aus Weiß, Schwarz, Blau, Grün.
+    stil: "detail" = alle Straßen als Umriss; "haupt" = nur größere Straßen (gelb/orange/rosa gefüllt), dicker, Flächen geglättet;
+    "ruhig" = nur Wasser, Grün und die größten Straßen, stark geglättet."""
     import numpy as np
     a = rgb.astype(np.int32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -126,12 +132,34 @@ def recolor(rgb):
     green = (g > r + 10) & (g > b + 10) & (lum > 120)
     neutral = (abs(r - g) < NEUTRAL) & (abs(g - b) < NEUTRAL) & (lum >= CASING_LUM[0]) & (lum <= CASING_LUM[1])
     warm = ((r - b) > WARM) & (lum > TEXT_LUM) & ~green & ~water
-    road = (neutral | warm) & ~water & ~green
-    road = _despeckle(road)
+    if stil == "detail":
+        road = _despeckle((neutral | warm) & ~water & ~green)
+    else:
+        big = 5 if stil == "haupt" else 9
+        water, green = _smooth(water, big), _smooth(green, big)
+        road = _grow(_smooth(warm & ~water & ~green, 3), 3 if stil == "haupt" else 5)
+        if stil == "ruhig":   # nur lange, zusammenhängende Straßen: kleine Reste verschwinden
+            road = _smooth(road, 5)
     out[green] = GREEN
     out[water] = BLUE
-    out[road] = BLACK
+    out[road & ~water] = BLACK
     return out
+
+
+def _smooth(mask, size):
+    """Mehrheitsfilter: rundet Flächen ab und entfernt kleine Flecken (Hausumrisse, Spielplätze, Schriftreste)."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    im = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(size))
+    return np.asarray(im) > 127
+
+
+def _grow(mask, size):
+    """Linien um (size−1)/2 Punkte verdicken."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    im = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(size))
+    return np.asarray(im) > 127
 
 
 def _despeckle(mask):
@@ -146,7 +174,7 @@ def _despeckle(mask):
 # ---------------------------------------------------------------------------------------------------------------------
 # Bild und Zeichnung
 # ---------------------------------------------------------------------------------------------------------------------
-def base_image(session, cache_dir, z, x0, y0, w, h):
+def base_image(session, cache_dir, z, x0, y0, w, h, stil=STIL):
     """Zusammengesetzter, umgefärbter Ausschnitt (PIL-Bild w×h) oder None, wenn eine Kachel ganz fehlt."""
     from PIL import Image
     import numpy as np
@@ -163,7 +191,7 @@ def base_image(session, cache_dir, z, x0, y0, w, h):
             canvas.paste(Image.open(io.BytesIO(raw)).convert("RGB"), ((tx - tx0) * TILE, (ty - ty0) * TILE))
     ox, oy = int(round(x0 - tx0 * TILE)), int(round(y0 - ty0 * TILE))
     crop = canvas.crop((ox, oy, ox + w, oy + h))
-    return Image.fromarray(recolor(np.asarray(crop)), "RGB")
+    return Image.fromarray(recolor(np.asarray(crop), stil), "RGB")
 
 
 def _png_uri(img):
@@ -249,7 +277,7 @@ def svg(m):
             + "".join(parts) + "</svg>")
 
 
-def build(home, stops, size, cache_dir, session=None):
+def build(home, stops, size, cache_dir, session=None, stil=STIL):
     """Kartenausschnitt für Zuhause `home` (lat, lon) und `stops` [{name, lat, lon, walk_min}] in `size` = (w, h) Bildpunkten.
     -> {"svg": …} oder None (keine Punkte, Kachel fehlt, Fehler). Wirft nie."""
     try:
@@ -261,7 +289,7 @@ def build(home, stops, size, cache_dir, session=None):
         if str(session.headers.get("User-Agent") or "").lower().startswith("python-requests"):
             session.headers["User-Agent"] = USER_AGENT
         z, x0, y0 = plan([home] + [(s["lat"], s["lon"]) for s in stops], w, h)
-        img = base_image(session, cache_dir, z, x0, y0, w, h)
+        img = base_image(session, cache_dir, z, x0, y0, w, h, stil)
         if img is None:
             return None
         place = lambda lat, lon: tuple(v - o for v, o in zip(world_px(lat, lon, z), (x0, y0)))  # noqa: E731
@@ -285,13 +313,14 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="karte.png")
     ap.add_argument("--size", default="300x300")
     ap.add_argument("--cache", default="kartenkacheln")
+    ap.add_argument("--stil", default=STIL, choices=STILE)
     a = ap.parse_args()
     ll = list(zip(a.coords[::2], a.coords[1::2]))
     sw, sh = (int(v) for v in a.size.split("x"))
     sess = requests.Session()
     sess.headers["User-Agent"] = USER_AGENT
     zz, xx, yy = plan(ll, sw, sh)
-    im = base_image(sess, a.cache, zz, xx, yy, sw, sh)
+    im = base_image(sess, a.cache, zz, xx, yy, sw, sh, a.stil)
     if im is None:
         raise SystemExit("Kacheln nicht abrufbar")
     im.save(a.out)

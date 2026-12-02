@@ -70,6 +70,21 @@ dot[4, 4] = (187, 187, 187)
 check(set(map(tuple, ka.recolor(dot).reshape(-1, 3))) == {ka.WHITE}, "einzelne graue Punkte (Schriftkrümel) fallen weg")
 check(all(c in {ka.WHITE, ka.BLACK, ka.BLUE, ka.GREEN} for c in only(np.random.default_rng(1).integers(0, 256, (40, 40, 3)).astype(np.uint8))), "Ergebnis nur aus Weiß, Schwarz, Blau, Grün")
 
+# ---- Stile (seit 1.67) -----------------------------------------------------------------------------------------------
+check(ka.STIL == "haupt" and set(ka.STILE) == {"detail", "haupt", "ruhig"}, "Standardstil ist „haupt“ (schematisch)")
+mix = np.full((40, 40, 3), 242, np.uint8)
+mix[:, 10] = (187, 187, 187)          # Wohnstraße (grauer Umriss)
+mix[:, 25:28] = (252, 214, 164)       # größere Straße (orange)
+mix[32:35, 3:6] = (170, 211, 223)      # kleiner Wasserfleck (3×3)
+for st, strasse_dick in (("detail", 3), ("haupt", 5), ("ruhig", 7)):
+    o = ka.recolor(mix, st)
+    blk = int((o[20] == ka.BLACK).all(axis=1).sum())
+    check(blk >= strasse_dick - 1 and tuple(o[20, 26]) == ka.BLACK, f"Stil {st}: größere Straße bleibt, dicker als im Original ({blk} Punkte)" if st != "detail" else "Stil detail: größere Straße bleibt")
+check(tuple(ka.recolor(mix, "haupt")[20, 10]) == ka.WHITE and tuple(ka.recolor(mix, "ruhig")[20, 10]) == ka.WHITE and tuple(ka.recolor(mix, "detail")[20, 10]) == ka.BLACK, "Wohnstraße: nur im Stil detail sichtbar")
+check(tuple(ka.recolor(mix, "haupt")[33, 4]) == ka.WHITE, "kleiner Wasserfleck verschwindet im schematischen Stil")
+rnd = np.random.default_rng(2).integers(0, 256, (40, 40, 3)).astype(np.uint8)
+check(all({tuple(int(v) for v in c) for c in ka.recolor(rnd, st).reshape(-1, 3)} <= {ka.WHITE, ka.BLACK, ka.BLUE, ka.GREEN} for st in ka.STILE), "alle Stile: nur Weiß, Schwarz, Blau, Grün")
+
 # ---- Beschriftungen --------------------------------------------------------------------------------------------------
 pts = [{"x": 100, "y": 100, "name": "Hbf", "walk_min": 5}, {"x": 120, "y": 110, "name": "Rosental", "walk_min": 5},
        {"x": 285, "y": 200, "name": "Poppelsdorfer Platz", "walk_min": 6}]

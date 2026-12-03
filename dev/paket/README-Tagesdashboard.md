@@ -49,6 +49,7 @@ Regenradar, Schnee-Karte, Luftqualität, Pollenflug, Lauf-Fenster, Glätte-Hinwe
 | Monatsbild | am Monatsersten, 6–10 Uhr |
 | Festbilder (Weihnachten, Silvester, Neujahr, Geburtstag) | an den Festtagen |
 | Urlaubsbild (Abfahrtstafel mit Zielwetter) | bei mehrtägigem Urlaubstermin |
+| Grußkarte (persönliche Nachricht mit Katze, einmalig oder jedes Jahr) | am gewählten Tag, oben in der Terminliste |
 | Sonntagscomic | sonntags ohne Termine |
 
 Das Nachtbild zeigt je nach Himmelslage Sternschnuppen, Mondfinsternisse, helle Planeten, ISS-Überflüge und Polarlicht.
@@ -116,11 +117,11 @@ Nicht über den Plugin Manager aktualisieren: Er lädt `main` ohne Prüfung. Das
 
 ## Einrichtung
 
-1. In InkyPi das Plugin **Tagesdashboard** öffnen. Die Einstellungen sind nach dem Tagesablauf gegliedert: Wetter-Ort, Nextcloud, Wetter, Termine, Nachrichten, Zug, Anfahrt, Wäsche, Wochenvorschau, Nachtbild, Festtage und Geburtstage, Aktualisierung, Erweitert, Updates.
+1. In InkyPi das Plugin **Tagesdashboard** öffnen. Die Einstellungen sind nach dem Tagesablauf gegliedert: Wetter-Ort, Nextcloud, Wetter, Termine, Nachrichten, Zug, Anfahrt, Wäsche, Wochenvorschau, Nachtbild, Festtage und Geburtstage, Grußkarten, Aktualisierung, Erweitert, Updates.
 2. **Wetter-Ort:** Ort oder Koordinaten eintragen. Die Ortssuche trägt auch das **Bundesland** ein (Feiertage im Monatsbild, Schwelle für Polarlicht, Schnee-Orte im Umland). Einige Standardwerte gibt es nur für Bonn (Zug, Ziele der Seite „Abfahrt“, lokale Nachrichten, Luft-Messstation, Pollen-Teilregion, Warnregion, Livestream); anderswo bleiben diese Felder leer, und die Funktion ist aus, bis du etwas einträgst.
 3. **Nextcloud:** Adresse (`https://…`), Benutzername und App-Passwort. Das Passwort wird als Schlüssel in InkyPi gespeichert, dessen Name mit `NEXTCLOUD_` oder `NC_` beginnen muss. `http://` und abgeschaltete Zertifikatsprüfung gehen nur im Heimnetz.
 4. **Einstellungen speichern.** Nach einem Update musst du nichts neu speichern, außer der Changelog nennt es ausdrücklich.
-5. Optional: Anfahrt (Startort, „Eigene Orte“ wie `Rathaus = Beispielstraße 1, 12345 Musterstadt`), Zug (Strecke, Ausstieg, Wochentage), Geburtstage, Warnungen (Regionalschlüssel deines Kreises), Laufbuch.
+5. Optional: Anfahrt (Startort, „Eigene Orte“ wie `Rathaus = Beispielstraße 1, 12345 Musterstadt`), Zug (Strecke, Ausstieg, Wochentage), Geburtstage, Grußkarten (Anlass, Datum, Nachricht bis 160 Zeichen), Warnungen (Regionalschlüssel deines Kreises), Laufbuch.
 
 **Laufbuch (optional):** Eine Textdatei in der Nextcloud (Standard `InkyPi/laufen.txt`), eine Zeile je Lauf `Datum;Kilometer;Minuten`, z. B. `2026-11-22;5,2;31`. Ein iPhone-Kurzbefehl kann die Zeile anhängen (Datum und Eingaben abfragen, Text zusammensetzen, „An Textdatei anhängen“). Zeilen mit `#` sind Kommentare.
 
@@ -211,6 +212,7 @@ Alle Bilder in `docs/` entstehen mit simulierten Daten (Beispieltermine, Beispie
 | `anfahrt-*` | Anfahrt mit Bus, Rad, Verspätung |
 | `zielort_*` | Wetter am Zielort |
 | `urlaub_*`, `wahlkampf_*` | Urlaubsbild, Wahlkampf-Karte |
+| `gruss_*` | Grußkarte mit Katze |
 | `livestream_*` | QR-Code zum Livestream einer Sitzung |
 | `woche_*`, `abende_*`, `pi_*`, `monat_*` | Wochenvorschau, freie Abende, Zustand des Pi, Monatsbild |
 | `advent_*`, `fest-*` | Adventskranz, Festbilder |

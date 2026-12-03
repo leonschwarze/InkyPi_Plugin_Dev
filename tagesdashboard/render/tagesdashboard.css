@@ -1068,3 +1068,19 @@ text.wr-bl { font-family: "Jost", sans-serif; font-weight: 600; font-size: 15px;
 .wr:not(.portrait) .wr-step { padding: calc(var(--u) * 0.2) calc(var(--u) * 1); }
 .wr:not(.portrait) .wr-go { font-size: calc(var(--u) * 2.8); }
 .wr:not(.portrait) .wr-what b { font-size: calc(var(--u) * 1.9); } .wr:not(.portrait) .wr-what span { font-size: calc(var(--u) * 1.4); }
+
+/* ---------------- Grußkarte (seit 1.70, gruss.py) ----------------
+ * Katze links (Pose passend zum Anlass), rechts der Anlass in Rot und die Nachricht. Die Schrift beginnt bei
+ * 2,6u; fitGreet() im Template verkleinert sie bis 1,7u. Reicht das nicht, wächst die Karte – abgeschnitten
+ * wird nie (overflow-wrap fängt auch sehr lange Wörter). */
+.gruss { align-items: center;
+  --cat-red: #E3001B; --cat-yellow: #FFC400; --cat-blue: #0082C9; --cat-green: #2E9E3F; --cat-green-ink: #2E9E3F; }
+.mono .gruss { --cat-red: currentColor; --cat-yellow: var(--bg); --cat-blue: currentColor; --cat-green: var(--bg); --cat-green-ink: currentColor; }
+.gruss .gr-cat svg.cat { overflow: visible; }
+.gruss .gr-cat svg.cat * { vector-effect: non-scaling-stroke; stroke-width: calc(var(--u) * 0.3); }
+.gruss .gr-cat { flex: 0 0 auto; display: flex; align-items: flex-end; }
+.gruss .gr-cat svg.cat { height: calc(var(--u) * 7.5); width: auto; display: block; }
+.gruss .gr-label { font-size: calc(var(--u) * 1.8); color: #E3001B; line-height: 1.1; }
+.mono .gruss .gr-label { color: inherit; }
+.gruss .gr-text { line-height: 1.15; font-size: calc(var(--u) * 2.6); overflow-wrap: anywhere; }
+.gruss .tr-main { justify-content: center; }

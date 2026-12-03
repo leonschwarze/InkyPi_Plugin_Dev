@@ -924,6 +924,60 @@ def b_eichhoernchen():
 
 GUEST_POSES = {"rotkehlchen": b_rotkehlchen, "kröte": b_kroete, "eichhörnchen": b_eichhoernchen, "igel": b_igel}
 
+
+# ---------------------------------------------------------------- Grußkarte (Entwurf): Posen für Anlässe
+# Nie zufällig – die Karte wählt sie nach dem Anlass, den Leon in den Einstellungen einträgt.
+
+def _heart(cx, cy, s=1.0, fill=RED):
+    """Herz (rot, schwarze Kontur); cx/cy = Mitte, s = Größe."""
+    return (f'<path fill="{fill}" stroke="currentColor" d="M{cx:.1f} {cy + 4 * s:.1f}'
+            f' C{cx - 7 * s:.1f} {cy - .5 * s:.1f} {cx - 4.5 * s:.1f} {cy - 5.5 * s:.1f} {cx:.1f} {cy - 2.2 * s:.1f}'
+            f' C{cx + 4.5 * s:.1f} {cy - 5.5 * s:.1f} {cx + 7 * s:.1f} {cy - .5 * s:.1f} {cx:.1f} {cy + 4 * s:.1f} Z"/>')
+
+
+def glueck():
+    """Viel Glück: hält ein großes vierblättriges Kleeblatt hoch (grün, schräg gestellt, mit Stiel)."""
+    def leaf(rot):
+        return (f'<path fill="{GREEN}" stroke="currentColor" transform="translate(40 4.5) rotate({rot}) scale(1.5)"'
+                f' d="M0 0 C-3.8 -1 -4.8 -6 -2.5 -6.6 Q0 -7.1 0 -4.6 Q0 -7.1 2.5 -6.6 C4.8 -6 3.8 -1 0 0 Z"/>')
+    clover = "".join(leaf(a) for a in (45, 135, 225, 315))
+    stem = f'<path {L} d="M40 6 Q38.6 10.5 35.2 13.4"/>'
+    return 52, 52, (f'<g transform="translate(0 8)">{_sitting_body(paws=1)}{_head(20, 13)}'
+                    f'{stem}{clover}{_raised_paw()}</g>')
+
+
+def erfolg():
+    """Erfolg: hält einen goldenen Pokal vor sich, daneben ein Stern."""
+    cup = (f'<path {L} d="M13.5 28.5 Q8.8 28.5 9.5 32.5 Q10.3 35.5 14.5 35 M26.5 28.5 Q31.2 28.5 30.5 32.5'
+           f' Q29.7 35.5 25.5 35"/>'
+           f'<path fill="{YELLOW}" stroke="currentColor" d="M13 27 H27 Q27 36.5 20 37.5 Q13 36.5 13 27 Z"/>'
+           f'<path {L} d="M20 37.5 V41.5 M15.5 42 H24.5"/>')
+    return 47, 44, _sitting_body() + _head(20, 13) + cup + _star(39.5, 8, 6.2, 2.9)
+
+
+def schaffst():
+    """Du schaffst das: rotes Stirnband, die Pfote als Faust hoch, Kraftlinien daneben."""
+    band = (f'<path fill="{RED}" stroke="currentColor" d="M10.3 6.8 Q20 4.6 29.7 6.8 L29.9 10.2 Q20 8.2 10.1 10.2 Z"/>'
+            f'<path fill="{RED}" stroke="currentColor" d="M29.5 7.5 L37 3.5 L36.5 7.5 L30 9.5 Z"/>')
+    fist = (f'<g transform="translate(40 0) scale(-1 1)">{_raised_paw()}'
+            f'<path {L} d="M34.4 8.6 V4.4 M38.9 10.4 L42 7.6 M39.6 14.6 H43.4"/></g>')
+    return 50, 44, f'<g transform="translate(6 0)">{_sitting_body(paws=1)}{_head(20, 13)}{band}{fist}</g>'
+
+
+def besserung():
+    """Gute Besserung: blaues Kühlkissen auf dem Kopf, geschlossene Augen, ein rotes Herz."""
+    pack = (f'<g transform="rotate(-8 20 3)"><rect fill="{BLUE}" stroke="currentColor" x="12" y="-2.5" width="16"'
+            f' height="8" rx="3"/><path stroke="var(--bg)" fill="none" d="M15.5 1.5 H24.5"/></g>')
+    return 46, 49, (f'<g transform="translate(0 5)">{_sitting_body()}{_head(20, 13, eyes="closed")}{pack}'
+                    f'{_heart(37.5, 7, 1.0)}</g>')
+
+
+def danke():
+    """Danke: hält ein großes rotes Herz mit beiden Pfoten."""
+    paws = (f'<path {F} d="M9.5 34 Q8.2 29 12.5 28.2 Q16.5 28 16.5 32 Q16.5 35.5 12.5 36 Z"/>'
+            f'<path {F} d="M30.5 34 Q31.8 29 27.5 28.2 Q23.5 28 23.5 32 Q23.5 35.5 27.5 36 Z"/>')
+    return 40, 44, _sitting_body() + _head(20, 13, eyes="closed") + _heart(20, 33, 2.0) + paws
+
 # Monat → Gast; Mai bis August kommt niemand (Marienkäfer und Libelle hat Leon nicht gewählt)
 GUEST_SEASON = {12: "rotkehlchen", 1: "rotkehlchen", 2: "rotkehlchen", 3: "kröte", 4: "kröte",
                 9: "eichhörnchen", 10: "igel", 11: "igel"}
@@ -953,6 +1007,8 @@ POSES = {
     "thermometer": thermometer, "plätzchen": plaetzchen, "laterne": laterne,
     # seit 1.47: nur über den Anlass „feierabend“, nie zufällig
     "sessel": sessel,
+    # Grußkarte (Entwurf): nie zufällig, nur über den Anlass der Karte
+    "glück": glueck, "erfolg": erfolg, "schaffst": schaffst, "besserung": besserung, "danke": danke,
     # Saisonale Gäste (seit 1.46): nie zufällig, nur in ihrer Saison auf Gast-Takten (guest_slot)
     **GUEST_POSES,
 }

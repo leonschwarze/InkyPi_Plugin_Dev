@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="30" />
+<input type="hidden" name="cfgVersion" value="31" />
 
 <div class="st">
 
@@ -378,6 +378,17 @@
 </section>
 
 <section class="st-sec">
+    <h3 class="st-h">Grußkarten</h3>
+    <label class="st-check"><input type="checkbox" class="db-check" name="grussEnabled" value="true" data-default="true" data-since="31"><span>Karte mit persönlicher Nachricht <span class="st-note">oben in der Terminliste, an einem gewählten Tag: eine Katze zum Anlass und deine Nachricht, die nie abgeschnitten wird</span></span></label>
+    <div class="st-sub" data-parent="grussEnabled">
+        <input type="hidden" id="grussCards" name="grussCards" value="" />
+        <table class="bd-table gr-table"><tbody id="grRows"></tbody></table>
+        <button type="button" class="bd-add" id="grAdd">+ Karte hinzufügen</button>
+        <div class="st-hint">Mit „jedes Jahr“ erscheint die Karte an jedem Jahrestag, sonst nur an dem einen Datum (dann ist das Jahr nötig). Die Schrift wird bei langen Nachrichten kleiner, bis höchstens 160 Zeichen passen. Gibt es am selben Tag mehrere Karten, zeigt das Dashboard die erste der Liste.</div>
+    </div>
+</section>
+
+<section class="st-sec">
     <h3 class="st-h">Urlaubsbild</h3>
     <label class="st-check"><input type="checkbox" class="db-check" name="urlaubEnabled" value="true" data-default="true" data-since="19"><span>Im Urlaub eine Abfahrtstafel zeigen <span class="st-note">statt des Dashboards: Reiseziel, Rückkehr, Resttage und das Wetter am Ziel und zu Hause</span></span></label>
     <div class="st-sub" data-parent="urlaubEnabled">
@@ -567,6 +578,10 @@
     .bd-table td { padding: 3px 4px; vertical-align: top; }
     .bd-table .form-input { width: auto; }
     .bd-name { width: 11em !important; } .bd-year { width: 5.5em !important; }
+    .gr-table .gr-pose { width: 11em !important; } .gr-table .gr-text { width: 100% !important; box-sizing: border-box; }
+    .gr-table .gr-yearly { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 0.9em; }
+    .gr-table tr.gr-sep td { border-top: 1px solid var(--border-color, #ddd); padding: 0; }
+    .gr-count { font-size: 0.85em; color: var(--text-secondary); text-align: right; }
     .bd-del { border: 1px solid var(--border-color, #bbb); background: transparent; color: inherit; border-radius: 6px; cursor: pointer; padding: 5px 10px; }
     .bd-next { font-size: 0.85em; color: var(--text-secondary); padding: 0 4px 8px; }
     .bd-err .form-input { border-color: #d00 !important; }
@@ -583,7 +598,8 @@
         .bd-table tr.bd-row td:first-child { flex: 1 1 calc(100% - 52px); display: flex; }
         .bd-table tr.bd-row td:last-child { order: 1; }
         .bd-table tr.bd-row td:nth-child(2) { order: 2; } .bd-table tr.bd-row td:nth-child(3) { order: 3; }
-        .bd-table tr.bd-row td:nth-child(4) { order: 4; }
+        .bd-table tr.bd-row td:nth-child(4) { order: 4; } .gr-table tr.bd-row td:nth-child(5) { order: 5; }
+        .gr-table .gr-pose { width: 100% !important; }
         .bd-table tr.bd-row td:first-child .form-input { width: 100% !important; }
         .bd-table tr:not(.bd-row) { display: block; border-bottom: 1px solid var(--border-color); }
         .bd-table tr:not(.bd-row) td { display: block; padding: 4px 0 8px; }
@@ -645,6 +661,10 @@
         document.getElementById('latitude').value = lat;
         document.getElementById('longitude').value = lon;
         if (!keyOk()) return false;
+        if (!collectGruss()) {
+            showResponseModal('failure', 'Bitte die markierten Grußkarten korrigieren.');
+            return false;
+        }
         if (!collectBirthdays()) {
             showResponseModal('failure', 'Bitte die markierten Geburtstage korrigieren.');
             return false;
@@ -724,6 +744,86 @@
             }
         });
         if (ok) document.getElementById('birthdays').value = JSON.stringify(list);
+        return ok;
+    }
+
+    // ---- Grußkarten: Tabelle (Anlass, Datum, jährlich, Nachricht), gespeichert als JSON im versteckten Feld ----
+    const GR_POSEN = [['glück', 'Viel Glück'], ['erfolg', 'Viel Erfolg'], ['schaffst', 'Du schaffst das'], ['besserung', 'Gute Besserung'],
+                      ['danke', 'Danke'], ['partyhut', 'Alles Gute'], ['koffer', 'Gute Reise']];
+    const GR_MAX = 160, GR_LIMIT = 30;
+    const grRows = () => document.getElementById('grRows');
+    const grFields = tr => ({
+        pose: tr.querySelector('.gr-pose'), day: tr.querySelector('.bd-day'), month: tr.querySelector('.bd-month'),
+        year: tr.querySelector('.bd-year'), yearly: tr.querySelector('.gr-yearly input'), text: tr.nextElementSibling.querySelector('.gr-text')
+    });
+    function grInfo(tr) {
+        const f = grFields(tr), d = Number(f.day.value), m = Number(f.month.value);
+        const cell = tr.nextElementSibling.querySelector('.bd-next');
+        let msg;
+        if (f.yearly.checked) {
+            const t = nextBirthday(d, m);
+            msg = `Nächstes Mal: ${WT[t.getDay()]}, ${t.getDate()}. ${MONATE[t.getMonth()]} ${t.getFullYear()}`;
+        } else if (!f.year.value.trim()) {
+            msg = 'Ohne „jedes Jahr“ braucht die Karte ein Jahr.';
+        } else {
+            const t = new Date(Number(f.year.value), m - 1, d);
+            msg = (t < today ? 'Vorbei: ' : 'Am ') + `${WT[t.getDay()]}, ${t.getDate()}. ${MONATE[t.getMonth()]} ${t.getFullYear()}`;
+        }
+        cell.textContent = msg;
+        tr.nextElementSibling.querySelector('.gr-count').textContent = `${f.text.value.length} / ${GR_MAX}`;
+    }
+    function addGruss(c) {
+        if (grRows().querySelectorAll('tr.bd-row').length >= GR_LIMIT) return;
+        const tr = document.createElement('tr');
+        tr.className = 'bd-row';
+        tr.innerHTML = `<td><select class="form-input gr-pose" aria-label="Anlass">${GR_POSEN.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></td>
+            <td><select class="form-input bd-day" aria-label="Tag"></select></td>
+            <td><select class="form-input bd-month" aria-label="Monat">${MONATE.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></td>
+            <td><input type="number" class="form-input bd-year" min="${today.getFullYear()}" max="2200" placeholder="Jahr" aria-label="Jahr"></td>
+            <td><label class="gr-yearly"><input type="checkbox"> jedes Jahr</label></td>
+            <td><button type="button" class="bd-del" title="Entfernen" aria-label="Entfernen">×</button></td>`;
+        const row2 = document.createElement('tr');
+        row2.innerHTML = `<td colspan="6"><input type="text" class="form-input gr-text" maxlength="${GR_MAX}" placeholder="Deine Nachricht" aria-label="Nachricht">
+            <div class="bd-next"></div><div class="gr-count"></div></td>`;
+        grRows().append(tr, row2);
+        const f = grFields(tr);
+        f.pose.value = GR_POSEN.some(([k]) => k === c.pose) ? c.pose : 'schaffst';
+        f.month.value = String(c.month || 1);
+        fillDays(f.day, Number(f.month.value), c.day);
+        f.year.value = c.year || '';
+        f.yearly.checked = c.yearly === true;
+        f.text.value = c.text || '';
+        const sync = () => { tr.classList.remove('bd-err'); grInfo(tr); };
+        f.month.addEventListener('change', () => { fillDays(f.day, Number(f.month.value), f.day.value); sync(); });
+        [f.pose, f.day, f.year, f.yearly, f.text].forEach(el => el.addEventListener('input', sync));
+        f.yearly.addEventListener('change', sync);
+        tr.querySelector('.bd-del').addEventListener('click', () => { row2.remove(); tr.remove(); });
+        grInfo(tr);
+    }
+    function collectGruss() {
+        const list = [];
+        let ok = true;
+        grRows().querySelectorAll('tr.bd-row').forEach(tr => {
+            const f = grFields(tr), cell = tr.nextElementSibling.querySelector('.bd-next');
+            const text = f.text.value.trim().replace(/\s+/g, ' ');
+            const d = Number(f.day.value), m = Number(f.month.value);
+            const yearly = f.yearly.checked;
+            const y = f.year.value.trim() ? Number(f.year.value) : null;
+            const msg = [];
+            if (!text) msg.push('Nachricht fehlt');
+            if (!yearly && y === null) msg.push('Jahr fehlt (oder „jedes Jahr“ ankreuzen)');
+            if (!yearly && y !== null && (!Number.isInteger(y) || y < 1900 || y > 2200)) msg.push('Jahr zwischen 1900 und 2200');
+            if (!yearly && y !== null && m === 2 && d === 29 && !leap(y)) msg.push(`${y} hat keinen 29. Februar`);
+            if (msg.length) {
+                ok = false; tr.classList.add('bd-err');
+                cell.innerHTML = '<span class="bd-msg"></span>'; cell.firstChild.textContent = msg.join(' · ');
+            } else {
+                tr.classList.remove('bd-err');
+                grInfo(tr);
+                list.push({ day: d, month: m, year: yearly ? null : y, yearly, pose: f.pose.value, text });
+            }
+        });
+        if (ok) document.getElementById('grussCards').value = JSON.stringify(list);
         return ok;
     }
     const baseHandleAction = window.handleAction;
@@ -826,6 +926,10 @@
         let birthdays = [];
         try { birthdays = JSON.parse(saved.birthdays || '[]'); } catch (e) { birthdays = []; }
         (Array.isArray(birthdays) ? birthdays : []).forEach(addBirthday);
+        let gruss = [];
+        try { gruss = JSON.parse(saved.grussCards || '[]'); } catch (e) { gruss = []; }
+        (Array.isArray(gruss) ? gruss : []).forEach(addGruss);
+        document.getElementById('grAdd').addEventListener('click', () => addGruss({ day: today.getDate(), month: today.getMonth() + 1, yearly: false, year: today.getFullYear(), pose: 'schaffst' }));
         document.getElementById('bdAdd').addEventListener('click', () => addBirthday({ day: today.getDate(), month: today.getMonth() + 1 }));
 
         // Hinweis zeigt den tatsächlich genutzten Schlüssel; Abweichungen vom Standard klappen "Erweitert" auf

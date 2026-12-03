@@ -401,6 +401,18 @@ DB_CASES = {
 }
 
 
+# 1.70: Grußkarten (cfgVersion 31) – bei v30 unbekannt, also Standard an; bei v31 abgewählt = aus; Liste bleibt erhalten
+_GRUSS_KARTEN = ('[{"day":10,"month":11,"year":null,"yearly":true,"pose":"glück","text":"Viel Glück heute!"},'
+                 '{"day":29,"month":2,"year":2028,"yearly":false,"pose":"danke","text":"Danke für alles – ein langer Text, der nicht abgeschnitten wird."}]')
+_V30 = {**DB_CASES["v30 Feierabend aus"], "fbEnabled": "true"}
+DB_CASES.update({
+    "v30 Grußkarten noch unbekannt": dict(_V30),
+    "v31 Grußkarten aus, Liste gemerkt": {**_V30, "cfgVersion": "31", "grussEnabled": None, "grussCards": _GRUSS_KARTEN},
+    "v31 Grußkarten an, zwei Karten": {**_V30, "cfgVersion": "31", "grussEnabled": "true", "grussCards": _GRUSS_KARTEN},
+    "v31 Grußkarten an, leere Liste": {**_V30, "cfgVersion": "31", "grussEnabled": "true", "grussCards": "[]"},
+})
+
+
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""
     return {k: v for k, v in d.items() if v is not None}
@@ -434,6 +446,10 @@ def effective_db(mod, settings):
     eff = {k: plugin._opt(settings, k) for k in mod.DEFAULTS}
     try:  # gleiche Liste, egal wie die Seite das JSON formatiert
         eff["birthdays"] = json.loads(eff["birthdays"] or "[]")
+    except ValueError:
+        pass
+    try:
+        eff["grussCards"] = json.loads(eff["grussCards"] or "[]")
     except ValueError:
         pass
     for k in ("latitude", "longitude", "nextcloudUrl", "username", "calendars", "homeState"):

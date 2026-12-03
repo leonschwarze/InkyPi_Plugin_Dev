@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.70] – Grußkarten mit Katze
+### FEATURE
+- Karte mit persönlicher Nachricht und passender Katze an einem gewählten Tag, oben in der Terminliste: einmalig an einem Datum oder jedes Jahr am selben Tag (Einstellungen → Grußkarten, Tabelle wie bei den Geburtstagen).
+- Sieben Anlässe zur Auswahl, je mit eigener Katzenpose und roter Überschrift: Viel Glück (Kleeblatt), Viel Erfolg (Pokal), Du schaffst das (Stirnband), Gute Besserung (Kühlkissen), Danke (Herz), Alles Gute (Partyhut), Gute Reise (Koffer). Fünf Posen sind neu.
+- Die Nachricht wird nie abgeschnitten: Die Schrift wird bei langen Texten kleiner (bis höchstens 160 Zeichen), reicht das nicht, wächst die Karte und die Terminliste darunter gibt nach. Wer am 29. Februar eine Karte einträgt, sieht sie in anderen Jahren am 28. Februar.
+### UPGRADE
+- cfgVersion steigt auf 31 (neuer Schalter „Karte mit persönlicher Nachricht“, standardmäßig an; ohne Einträge ändert sich nichts). Einstellungsseite einmal öffnen und speichern; Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.69] – Umkreis-Plan statt Straßenkarte
 ### FEATURE
 - Kartenausschnitt der Seite „Abfahrt“ als Umkreis-Plan: um das Zuhause liegen gestrichelte Ringe mit Entfernung (zum Beispiel 250 m und 500 m); die Haltestellen stehen in echter Richtung und Entfernung.

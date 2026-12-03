@@ -52,14 +52,14 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt)
+                   kartenausschnitt, gruss)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt)
+                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -172,6 +172,9 @@ DEFAULTS = {
     "festNye": "true",
     "festBday": "true",
     "birthdays": "",
+    # Grußkarten (seit cfgVersion 31): Schalter und Liste (JSON, leer erlaubt)
+    "grussEnabled": "true",
+    "grussCards": "",
     # Regenradar (seit cfgVersion 10)
     "radarEnabled": "true",
     # Luftqualität (seit cfgVersion 11)
@@ -267,7 +270,8 @@ SINCE_VERSION.update({"climCurve": 27, "climCard": 27, "mileEnabled": 27})
 SINCE_VERSION.update({"snowCard": 28, "snowNight": 28, "snowWeek": 28})
 SINCE_VERSION.update({"liveCity": 29})
 SINCE_VERSION["fbEnabled"] = 30
-CFG_VERSION = 30  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+SINCE_VERSION["grussEnabled"] = 31
+CFG_VERSION = 31  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -357,7 +361,7 @@ class Tagesdashboard(BasePlugin):
         if key in self.BONN_ONLY and not settings.get(key) and not (key == "newsBonnFilter" and key in settings) \
                 and not ort.is_bonn(*self.home_position(settings)):
             return ""
-        if key in ("newsBonnFilter", "tripStart", "tripPlaces", "birthdays") and key in settings:  # leer ist erlaubt
+        if key in ("newsBonnFilter", "tripStart", "tripPlaces", "birthdays", "grussCards") and key in settings:  # leer ist erlaubt
             return settings[key]
         if "cfgVersion" in settings and DEFAULTS.get(key) in ("true", "false"):
             saved = int(settings["cfgVersion"]) if str(settings["cfgVersion"]).isdigit() else 1
@@ -819,6 +823,12 @@ class Tagesdashboard(BasePlugin):
             card = self.wahl_card(params, wahl_cfg, today, weather, records)
             if card:
                 params["wahl_card"], params["wahl_icon"] = card, WAHL_ICON.format(cls="lw-svg")
+        # ---- Grußkarte (seit 1.70): persönliche Nachricht mit Katzenpose an einem gewählten Tag ----
+        if mode == "normal":
+            try:
+                params["gruss"] = gruss.read_cards(opt, flag, today)
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.exception("Grußkarte konnte nicht erzeugt werden")
         if flag("catEnabled") and mode == "normal":
             try:
                 occasions = [name for name, on in (

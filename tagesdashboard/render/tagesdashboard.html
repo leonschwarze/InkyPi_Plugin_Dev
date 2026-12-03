@@ -577,6 +577,13 @@
       <div class="tr-badge wahl-badge"><b>{{ wahl_card.badge_n }}</b><span>{{ wahl_card.badge_t }}</span></div>
     </div>
     {% endif %}
+    {% if gruss %}
+    <!-- Grußkarte (seit 1.70): Katze, Anlass in Rot und die Nachricht – fitGreet() schrumpft die Schrift, schneidet aber nie ab -->
+    <div class="xcard gruss">
+      <div class="gr-cat">{{ gruss.cat.svg | safe }}</div>
+      <div class="tr-main"><div class="gr-label">{{ gruss.label }}</div><div class="gr-text">{{ gruss.text }}</div></div>
+    </div>
+    {% endif %}
     {% if train %}
     <div class="train st-{{ train.state }}{% if train.alerts %} has-alerts{% endif %}">
       <div class="tr-row">
@@ -1075,7 +1082,18 @@
     el.classList.add('ml-out');
     el._home.closest('.wx-top').insertAdjacentElement('afterend', el);
   }
+  function fitGreet() {
+    // Nachricht nie abschneiden: Schrift von 2,6u bis höchstens 1,7u verkleinern, bis der Text in ~9,5u Höhe passt;
+    // reicht das nicht, wächst die Karte (die Terminliste darunter gibt nach).
+    document.querySelectorAll('.gruss .gr-text').forEach(t => {
+      t.style.fontSize = '';
+      const u = parseFloat(getComputedStyle(t).fontSize) / 2.6;
+      let f = 2.6;
+      while (t.getBoundingClientRect().height > 9.5 * u && f > 1.7) { f -= 0.1; t.style.fontSize = (f * u) + 'px'; }
+    });
+  }
   function fitAll() {
+    fitGreet();
     document.querySelectorAll('.wx-mile').forEach(fitMile);
     document.querySelectorAll('.cal').forEach(fitComics);
     document.querySelectorAll('.graph').forEach(fitGraph);

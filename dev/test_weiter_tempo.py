@@ -212,5 +212,79 @@ zweit = time.monotonic() - t
 print(f"erster Druck {erst:.2f} s, zweiter Druck {zweit:.2f} s")
 check(any("aus dem Zwischenspeicher" in z for z in fang.zeilen), "Log nennt den Zwischenspeicher")
 
+# ---------------------------------------------------------------- Bild-Teilzeiten: bauen / Chromium / Seite (seit 1.77)
+print("\n--- render_gemessen")
+import tempfile  # noqa: E402
+import threading  # noqa: E402
+
+from utils import image_utils  # noqa: E402
+
+echt_shot = image_utils.take_screenshot
+
+
+def attrappe(target, dims, timeout_ms=None):
+    time.sleep(0.3 if os.path.getsize(target) >= 2048 else 0.02)   # „Chromium“ (die kleine Seite des Fremd-Threads ist schnell)
+    return Image.new("RGB", dims, "white")
+
+
+def seite_schreiben(kb):
+    f = tempfile.NamedTemporaryFile(suffix=".html", delete=False)
+    f.write(b"x" * (kb * 1024))
+    f.close()
+    return f.name
+
+
+def render_attrappe(dims, html, css, params):
+    time.sleep(0.15)  # „Seite bauen“
+    pfad = seite_schreiben(2)
+    try:
+        bild = image_utils.take_screenshot(pfad, dims)   # wie take_screenshot_html: über das Modul
+        # ein anderer Thread ruft zugleich take_screenshot auf (Hauptbild im Hintergrund): darf nicht mitgezählt werden
+        pfad2 = seite_schreiben(1)
+        th = threading.Thread(target=lambda: image_utils.take_screenshot(pfad2, dims))
+        th.start()
+        th.join()
+        os.remove(pfad2)
+    finally:
+        os.remove(pfad)
+    return bild
+
+
+image_utils.take_screenshot = attrappe
+try:
+    q = td.Tagesdashboard({"id": "tagesdashboard"})
+    q.render_image = render_attrappe
+    bild, z = q.render_gemessen((800, 480), "x.html", "x.css", {})
+    print(z)
+    check(bild is not None and bild.size == (800, 480), "Bild kommt unverändert zurück")
+    check(0.29 <= z.get("chromium", 0) < 0.4, "Chromium-Zeit: nur der eigene Aufruf (≈ 0,3 s), der fremde Thread zählt nicht")
+    check(0.1 <= z.get("bauen", 0) < 0.3, "Seite bauen = Gesamtzeit minus Chromium (≈ 0,15 s)")
+    check(abs(z.get("kb", 0) - 2) < 0.01, "Größe der HTML-Seite aus dem eigenen Aufruf (2 kB)")
+    check(image_utils.take_screenshot is attrappe, "take_screenshot ist danach wiederhergestellt")
+    teile = q.bild_teile(z)
+    print(teile)
+    check("bauen" in teile and "Chromium" in teile and "2 kB" in teile, "bild_teile für das Log")
+    check(q.bild_teile({}) == "", "ohne Messung nichts im Log")
+
+    def kaputt_render(dims, html, css, params):
+        raise RuntimeError("Seite kaputt")
+
+    q.render_image = kaputt_render
+    try:
+        q.render_gemessen((800, 480), "x.html", "x.css", {})
+        check(False, "Fehler beim Zeichnen wird weitergereicht")
+    except RuntimeError:
+        check(True, "Fehler beim Zeichnen wird weitergereicht")
+    check(image_utils.take_screenshot is attrappe, "auch nach einem Fehler wiederhergestellt")
+
+    # im ganzen Ablauf: das Log der Abfahrtsseite nennt die Teile
+    p.render_image = render_attrappe
+    p.weiter_image(settings, Cfg(), NOW, (800, 480), TZ, lambda k: settings.get(k) == "true")
+    zeile = [z_ for z_ in fang.zeilen if z_.startswith("Weiter: Zeiten")][-1]
+    print(zeile)
+    check("Chromium 0.3" in zeile and "bauen 0." in zeile, "Log „Weiter: Zeiten“ nennt bauen und Chromium")
+finally:
+    image_utils.take_screenshot = echt_shot
+
 print("\nAlles in Ordnung." if not FAILED else f"\n{len(FAILED)} Fehler.")
 sys.exit(1 if FAILED else 0)

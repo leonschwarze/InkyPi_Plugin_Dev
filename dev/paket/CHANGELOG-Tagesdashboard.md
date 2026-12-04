@@ -28,6 +28,12 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.77] – Tastenseiten: Bildzeit im Log aufgeteilt
+### ÄNDERUNG
+- Das Log der Wetterseite (Taste B) und der Abfahrtsseite (Taste C) teilt die Zeit „Bild“ auf: `bauen` (Seite zusammensetzen), `Chromium` (Browser starten, Seite zeichnen, Screenshot) und die Größe der Seite, z. B. `Bild 9.9 s (bauen 0.4, Chromium 9.1, Seite 21 kB)`. So lässt sich auf dem Gerät erkennen, wo die Wartezeit entsteht. Am Bild selbst ändert sich nichts.
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.76] – Abfahrt: keine Überlappung mehr, Kalender zwischengespeichert
 ### BUGFIX
 - Seite „Abfahrt“ (Taste C), Querformat: Wechselt die Einstiegshaltestelle innerhalb einer Karte (A, B, C …), lief die dritte Haltestellenkarte in „Wann es weitergeht“. Der Haltestellenbuchstabe steht jetzt als Kreis vor der Abfahrtszeit; die eigene Zeile mit Haltestellenname und Gehminuten entfällt. Jede Karte braucht damit nur noch Ziel plus eine Zeile je Verbindung.

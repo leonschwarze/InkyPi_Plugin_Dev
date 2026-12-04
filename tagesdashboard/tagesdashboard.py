@@ -26,6 +26,7 @@ import logging
 import math
 import os
 import sys
+import threading
 import time as time_mod
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
@@ -105,6 +106,7 @@ NINA_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
 
 KALENDER_CACHE_SEKUNDEN = 300  # Seite „Abfahrt“ (seit 1.76): Kalender so lange im Speicher halten (Taste C mehrfach hintereinander)
 _WEITER_KALENDER = {}          # {"key", "t", "events", "calendars"} – nur für die Seite „Abfahrt“
+_RENDER_MESSEN = threading.Lock()  # render_gemessen (seit 1.77): höchstens eine Messung zugleich (siehe dort)
 _HISTORY = {}  # Wochenlast: Termine der vergangenen Wochen, einmal am Tag abgefragt (seit 1.38)
 
 WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
@@ -1071,15 +1073,15 @@ class Tagesdashboard(BasePlugin):
                   "plugin_settings": settings}
         t2 = time_mod.monotonic()
         zeichensatz.utf8_templates(self)
-        image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
+        image, bild = self.render_gemessen(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:
             raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
         t3 = time_mod.monotonic()
         if eink is not None:
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
         t4 = time_mod.monotonic()
-        logger.info("Tasten: Wetterseite – Zeiten – Daten %.1f s, Aufbereitung %.1f s, Bild %.1f s, "
-                    "Farbwandlung %.1f s, gesamt %.1f s", t1 - t0, t2 - t1, t3 - t2, t4 - t3, t4 - t0)
+        logger.info("Tasten: Wetterseite – Zeiten – Daten %.1f s, Aufbereitung %.1f s, Bild %.1f s%s, "
+                    "Farbwandlung %.1f s, gesamt %.1f s", t1 - t0, t2 - t1, t3 - t2, self.bild_teile(bild), t4 - t3, t4 - t0)
         return image
 
     def weiter_image(self, settings, device_config, now, dimensions, tz, flag):
@@ -1137,15 +1139,15 @@ class Tagesdashboard(BasePlugin):
                   "plugin_settings": settings}
         logger.info("Tasten: Seite Weiter")
         zeichensatz.utf8_templates(self)
-        image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
+        image, bild = self.render_gemessen(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:
             raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
         t3 = time_mod.monotonic()
         if eink is not None:
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
         teile = ", ".join(f"{k} {zeit[k]:.1f}" for k in ("Haltestellen", "Termine", "Kalender", "Wetter", "Anfahrt") if k in zeit)
-        logger.info("Weiter: Zeiten – Daten %.1f s (%s), Karte %.1f s, Bild %.1f s, Farbwandlung %.1f s, gesamt %.1f s",
-                    t1 - t0, teile or "ohne Teilzeiten", t2 - t1, t3 - t2, time_mod.monotonic() - t3, time_mod.monotonic() - t0)
+        logger.info("Weiter: Zeiten – Daten %.1f s (%s), Karte %.1f s, Bild %.1f s%s, Farbwandlung %.1f s, gesamt %.1f s",
+                    t1 - t0, teile or "ohne Teilzeiten", t2 - t1, t3 - t2, self.bild_teile(bild), time_mod.monotonic() - t3, time_mod.monotonic() - t0)
         return image
 
     def ruhig_image(self, settings, device_config, now, dimensions, tz, flag):
@@ -1539,6 +1541,55 @@ class Tagesdashboard(BasePlugin):
         events, calendars = self.load_calendar(settings, device_config, tz, today, flag)
         _WEITER_KALENDER["e"] = {"key": key, "t": time_mod.monotonic(), "events": list(events), "calendars": calendars}
         return events, calendars
+
+    def render_gemessen(self, dimensions, html_file, css_file, params):
+        """Wie `render_image`, misst aber nebenbei, wie sich die Zeit verteilt (seit 1.77, für das Log der Tastenseiten):
+        `bauen` = Jinja-Seite rendern und als Datei schreiben, `chromium` = InkyPis `take_screenshot` (Browser starten,
+        Seite laden, Screenshot, PNG einlesen), `kb` = Größe der HTML-Seite. Liefert (Bild, Zeiten).
+        InkyPi bleibt unverändert: `take_screenshot_html` ruft `take_screenshot` über das Modul auf; dieses eine Attribut
+        wird kurz durch eine Stoppuhr ersetzt und danach wiederhergestellt (`finally`). Eine Sperre verhindert, dass zwei
+        Messungen sich ineinander verschachteln; die Stoppuhr zählt nur Aufrufe des eigenen Threads, ein gleichzeitiger
+        Lauf eines anderen Threads (z. B. das Hauptbild im Hintergrund) wird unverändert durchgereicht. Fehlt InkyPis
+        Modul `utils.image_utils` (andere Version), bleibt die Zeiten-Liste leer – das Bild kommt trotzdem."""
+        zeiten = {}
+        try:
+            from utils import image_utils
+            orig = image_utils.take_screenshot
+        except Exception:
+            return self.render_image(dimensions, html_file, css_file, params), zeiten
+        eigener = threading.get_ident()
+
+        def stoppuhr(target, dims, *args, **kwargs):
+            if threading.get_ident() != eigener:
+                return orig(target, dims, *args, **kwargs)
+            try:
+                zeiten["kb"] = os.path.getsize(target) / 1024
+            except (OSError, TypeError):
+                pass
+            t_chrom = time_mod.monotonic()
+            try:
+                return orig(target, dims, *args, **kwargs)
+            finally:
+                zeiten["chromium"] = time_mod.monotonic() - t_chrom
+
+        with _RENDER_MESSEN:
+            t = time_mod.monotonic()
+            image_utils.take_screenshot = stoppuhr
+            try:
+                image = self.render_image(dimensions, html_file, css_file, params)
+            finally:
+                image_utils.take_screenshot = orig
+            if "chromium" in zeiten:
+                zeiten["bauen"] = max(0.0, time_mod.monotonic() - t - zeiten["chromium"])
+        return image, zeiten
+
+    @staticmethod
+    def bild_teile(zeiten):
+        """Teilzeiten von render_gemessen fürs Log: „bauen 0.4, Chromium 9.1, Seite 25 kB“ (leer ohne Messung)."""
+        if "chromium" not in zeiten:
+            return ""
+        kb = f", Seite {zeiten['kb']:.0f} kB" if "kb" in zeiten else ""
+        return f" (bauen {zeiten.get('bauen', 0):.1f}, Chromium {zeiten['chromium']:.1f}{kb})"
 
     def calendar_days(self, events, tz, now, today, settings, flag, records, trips=None):
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"}) if nc else None

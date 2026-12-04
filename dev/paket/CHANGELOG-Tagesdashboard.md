@@ -28,6 +28,12 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.73] – Farbwandlung deutlich schneller
+### ÄNDERUNG
+- Das Einrasten der Farben auf die sechs Displayfarben (`eink.py`) rechnet je verschiedenem Farbwert statt je Pixel. Das Bild ist Pixel für Pixel dasselbe, die Rechnung dauert aber nur einen Bruchteil: im Sandkasten rund 15- bis 20-mal schneller, auf dem Pi sollten aus etwa 9 s (Seite „Abfahrt“) nur noch ein bis zwei Sekunden werden. Das gilt für alle Ansichten, nicht nur die Abfahrtsseite.
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.72] – Wetterseite (Taste B) erscheint schneller
 ### ÄNDERUNG
 - Die Wetterseite holt Vorhersage, aktuelle Messwerte, Warnungen, UV-Index und Pollen gleichzeitig statt nacheinander; die Wartezeit auf das Netz ist die des langsamsten Abrufs, nicht die Summe aller. Inhalt und Bild bleiben unverändert (pixelgleich geprüft).

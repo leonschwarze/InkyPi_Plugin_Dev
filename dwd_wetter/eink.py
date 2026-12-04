@@ -99,26 +99,35 @@ def _unmix(px):
 
 
 def classify(rgb):
-    """Liefert für jedes Pixel einen Farbindex 0–5 (Displayfarben) bzw. 6 (Orange)."""
+    """Liefert für jedes Pixel einen Farbindex 0–5 (Displayfarben) bzw. 6 (Orange).
+
+    Seit 1.72 wird Schritt 1 und 2a nicht je Pixel, sondern je *verschiedenem Farbwert* gerechnet (ein Dashboard
+    hat nur wenige tausend davon bei 384 000 Pixeln); das Ergebnis ist Pixel für Pixel dasselbe, aber auf dem
+    Pi 3 A+ um ein Vielfaches schneller. Raster und Flächenerkennung (brauchen die Nachbarn) bleiben je Pixel."""
     h, w, _ = rgb.shape
-    flat = rgb.reshape(-1, 3).astype(np.float32)
-    out = np.empty(h * w, dtype=np.int32)
+    px = np.ascontiguousarray(rgb.reshape(-1, 3)).astype(np.uint32)
+    packed = (px[:, 0] << 16) | (px[:, 1] << 8) | px[:, 2]
+    uniq, inv = np.unique(packed, return_inverse=True)
+    inv = inv.reshape(-1)
+    ucol = np.stack([(uniq >> 16) & 255, (uniq >> 8) & 255, uniq & 255], axis=1).astype(np.float32)
 
     # 1) Reine Pixel: nahe an einer Gestaltungsfarbe (der allergrößte Teil des Bildes)
-    dist = np.empty(h * w, dtype=np.float32)
-    nearest = np.empty(h * w, dtype=np.int32)
-    for start in range(0, h * w, CHUNK * 5):
-        p = flat[start:start + CHUNK * 5]
-        d = ((p[:, None, :] - CAND_RGB[None]) ** 2).sum(-1)
-        nearest[start:start + len(p)] = d.argmin(1)
-        dist[start:start + len(p)] = np.sqrt(d.min(1))
-    pure = dist < PURE_DISTANCE
-    out[pure] = CAND_ID[nearest[pure]]
+    d = ((ucol[:, None, :] - CAND_RGB[None]) ** 2).sum(-1)
+    u_nearest = d.argmin(1)
+    u_pure = np.sqrt(d.min(1)) < PURE_DISTANCE
+    pure = u_pure[inv]
+    out = np.where(pure, CAND_ID[u_nearest][inv], 0).astype(np.int32)
 
     # 2) Übergänge und Zwischentöne: als Mischung zweier Farben erklären
     mixed = ~pure
     if mixed.any():
-        a, b, t = _unmix(flat[mixed])
+        um = ~u_pure
+        ua, ub, ut = _unmix(ucol[um])
+        full_a = np.zeros(len(uniq), dtype=ua.dtype)
+        full_b = np.zeros(len(uniq), dtype=ub.dtype)
+        full_t = np.zeros(len(uniq), dtype=ut.dtype)
+        full_a[um], full_b[um], full_t[um] = ua, ub, ut
+        a, b, t = full_a[inv][mixed], full_b[inv][mixed], full_t[inv][mixed]
         # sehr schwache Beimischungen ignorieren
         t = np.where(t < MIN_TONE, 0.0, np.where(t > 1 - MIN_TONE, 1.0, t))
         hard = np.where(t < 0.5, a, b)

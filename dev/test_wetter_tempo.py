@@ -1,4 +1,5 @@
 """Tempo der Wetterseite (Taste B, seit 1.72): Bright Sky (3 Abrufe), UV-Liste und Pollen laufen gleichzeitig.
+Seit 1.75 gibt es zusätzlich einen gemeinsamen Zwischenspeicher (Vorhersage/Messwerte/UV 15 min, Warnungen 5 min).
 
   python dev/test_wetter_tempo.py
 
@@ -8,7 +9,7 @@ Messwerte oder UV-Liste lassen die Seite stehen, fehlende Vorhersage nicht, (4) 
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -66,9 +67,33 @@ def installiere(**kw):
 installiere()
 
 
-def lade(fast):
+ABRUFE = []
+
+
+def leere():
+    module.clear_wetter_cache()
+    for mod in list(sys.modules.values()):
+        fn = getattr(mod, "clear_wetter_cache", None)
+        if callable(fn):
+            fn()
+
+
+_basis_langsam = requests.Session.get
+
+
+def zaehlend(self, url, **k):
+    ABRUFE.append(url.rsplit("/", 1)[-1])
+    return _basis_langsam(self, url, **k)
+
+
+requests.Session.get = zaehlend
+
+
+def lade(fast, now=NOW, days=6, leeren=True):
+    if leeren:
+        leere()
     t = time.monotonic()
-    w = plugin.load_weather(settings, TZ, NOW, NOW.date(), flag, days=6, fast=fast)
+    w = plugin.load_weather(settings, TZ, now, now.date(), flag, days=days, fast=fast)
     return w, time.monotonic() - t
 
 
@@ -80,9 +105,38 @@ for key in ("records", "uv", "place", "alert"):
 check(neu["uv"] is not None, "UV-Index ist da")
 check(t_neu < t_alt * 0.5, "gleichzeitig deutlich schneller (< 50 % der Zeit)")
 
+# ---- Zwischenspeicher (seit 1.75) ----
+leere()
+ABRUFE.clear()
+erst, t_erst = lade(True, leeren=False)
+check(len(ABRUFE) == 4, f"kalt: 4 Abrufe ({sorted(ABRUFE)})")
+ABRUFE.clear()
+zweit, t_zweit = lade(True, now=NOW + timedelta(minutes=2), leeren=False)
+check(ABRUFE == [], "nach 2 min: kein Netzabruf, alles aus dem Speicher")
+check(zweit["records"] == erst["records"] and zweit["uv"] == erst["uv"], "Daten aus dem Speicher = frische Daten")
+check(zweit["fetched"] == NOW, "Stand der Daten bleibt der Abrufzeitpunkt")
+ABRUFE.clear()
+lade(True, now=NOW + timedelta(minutes=6), leeren=False)
+check(ABRUFE == ["alerts"], f"nach 6 min: nur die Warnungen neu ({ABRUFE})")
+ABRUFE.clear()
+lade(True, now=NOW + timedelta(minutes=16), leeren=False)
+check(len(ABRUFE) == 4, f"nach 16 min: alles neu ({sorted(ABRUFE)})")
+ABRUFE.clear()
+lade(True, now=NOW + timedelta(minutes=17), days=2, leeren=False)
+check(ABRUFE == [], "Hauptbild (2 Tage) teilt den Eintrag der Wetterseite (6 Tage)")
+KAPUTT.add("/alerts")
+leere()
+lade(True, leeren=False)
+KAPUTT.clear()
+ABRUFE.clear()
+lade(True, leeren=False)
+check("alerts" in ABRUFE, "Fehler werden nicht gespeichert (Warnungen beim nächsten Mal neu)")
+leere()
+
 for teil, name in (("/alerts", "Warnungen"), ("/current_weather", "Messwerte"), ("uvi.json", "UV-Liste")):
     KAPUTT.clear()
     KAPUTT.add(teil)
+    leere()
     try:
         w, _ = lade(True)
         check(bool(w["records"]), f"{name} fallen aus: Seite bleibt (Vorhersage da)")

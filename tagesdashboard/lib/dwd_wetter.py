@@ -11,8 +11,10 @@ Verwendete Endpunkte:
   /alerts           amtliche DWD-Unwetterwarnungen für die Warnzelle des Orts
 """
 
+import copy
 import logging
 import math
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
@@ -297,6 +299,18 @@ def arrow_svg(rotation, cls="trend-arrow"):
 # Plugin
 # --------------------------------------------------------------------------
 
+# Zwischenspeicher für Bright-Sky-Antworten (seit 1.75). Nur aktiv, wenn der Aufrufer `opts["cache_ttl"]` setzt
+# (Tagesdashboard); das eigenständige DWD-Plugin ruft weiter jedes Mal frisch ab. Geprüft wird das Alter gegen
+# `now` des Aufrufers; eine Uhr, die zurückspringt, zählt als Fehlgriff (neu laden).
+_CACHE = {}
+_CACHE_LOCK = threading.Lock()
+
+
+def clear_wetter_cache():
+    with _CACHE_LOCK:
+        _CACHE.clear()
+
+
 class DwdWetter(BasePlugin):
 
     def generate_settings_template(self):
@@ -410,7 +424,7 @@ class DwdWetter(BasePlugin):
         # Wie weit zurück: Standard 3 h (Luftdrucktendenz). Das Tagesdashboard braucht für den
         # Vergleich „kälter als gestern“ den ganzen Vortag und setzt dafür history_hours (seit 1.22).
         start = datetime.combine(today, datetime.min.time(), tz) - timedelta(hours=opts.get("history_hours", 3))
-        end = datetime.combine(today + timedelta(days=opts["days"] + 1), datetime.min.time(), tz) + timedelta(hours=1)
+        end = datetime.combine(today + timedelta(days=opts.get("fetch_days", opts["days"]) + 1), datetime.min.time(), tz) + timedelta(hours=1)
         end = max(end, now + timedelta(hours=opts["hours"] + 2))
 
         weather_params = {
@@ -419,10 +433,29 @@ class DwdWetter(BasePlugin):
             "last_date": end.isoformat(timespec="minutes"),
         }
         point_params = {"lat": lat, "lon": lon, "tz": tz_param}
+        ttl = opts.get("cache_ttl") or {}
+        fetched = []   # wann die verwendeten Antworten tatsächlich geholt wurden
+
+        def get(path, params):
+            """Antwort aus dem Zwischenspeicher, wenn jünger als ttl[path]; sonst frisch (Fehler werden nie gespeichert)."""
+            limit = ttl.get(path)
+            key = (path, tuple(sorted(params.items())))
+            if limit:
+                with _CACHE_LOCK:
+                    hit = _CACHE.get(key)
+                if hit and timedelta(0) <= now - hit[0] < limit:
+                    fetched.append(hit[0])
+                    return copy.deepcopy(hit[1])
+            data = self._get(session, path, params)
+            fetched.append(now)
+            if limit:
+                with _CACHE_LOCK:
+                    _CACHE[key] = (now, copy.deepcopy(data))
+            return data
 
         def get_current():
             try:
-                return self._get(session, "/current_weather", point_params)
+                return get("/current_weather", point_params)
             except Exception:
                 logger.warning("Aktuelle Messwerte nicht verfügbar – nutze Vorhersage als Ersatz", exc_info=True)
                 return {}
@@ -430,14 +463,14 @@ class DwdWetter(BasePlugin):
         def get_alerts():
             # Warnungen immer abfragen: die Warnzelle liefert auch den Ortsnamen für den Titel
             try:
-                return self._get(session, "/alerts", point_params)
+                return get("/alerts", point_params)
             except Exception:
                 logger.warning("DWD-Warnungen nicht verfügbar", exc_info=True)
                 return {}
 
         def get_hourly():
             try:
-                return self._get(session, "/weather", weather_params)
+                return get("/weather", weather_params)
             except Exception as exc:
                 logger.exception("Stündliche DWD-Daten konnten nicht geladen werden")
                 raise RuntimeError("DWD-Vorhersage konnte nicht geladen werden – Internetverbindung prüfen.") from exc
@@ -457,7 +490,8 @@ class DwdWetter(BasePlugin):
             current = get_current()
             alerts = get_alerts()
 
-        return {"hourly": hourly, "current": current, "alerts": alerts}
+        return {"hourly": hourly, "current": current, "alerts": alerts,
+                "fetched": min(fetched) if fetched else now}
 
     # ------------------------------------------------------------------
     # Aufbereitung

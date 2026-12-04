@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.75] – Wetterdaten werden kurz zwischengespeichert
+### ÄNDERUNG
+- Vorhersage, aktuelle Messwerte und UV-Index werden 15 Minuten zwischengespeichert, Warnungen 5 Minuten (eine neue Unwetterwarnung erscheint so schnell). Hauptbild, Wochenansicht und Wetterseite (Taste B) nutzen denselben Speicher; das spart Netzabrufe und verkürzt vor allem wiederholte Zeichnungen. Fehlgeschlagene Abrufe werden nie gespeichert.
+- Auf der Wetterseite zeigt „Stand“ jetzt den Zeitpunkt der Daten, nicht des Zeichnens.
+- Das eigenständige Plugin „DWD Wetter“ bleibt unverändert und holt weiter bei jedem Zeichnen frische Daten.
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.74] – Abfahrt: Log mit Teilzeiten
 ### ÄNDERUNG
 - Das Log der Seite „Abfahrt“ nennt zusätzlich die Teilzeiten der Daten: Haltestellen, Termine sowie darin Kalender, Wetter und Anfahrt (`journalctl -u inkypi.service | grep "Weiter: Zeiten"`). So zeigt sich auf dem Pi, was die Wartezeit bestimmt. Das Bild ändert sich nicht.

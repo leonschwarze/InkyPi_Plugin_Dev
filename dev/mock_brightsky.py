@@ -178,6 +178,11 @@ class _Resp:
 
 def install(now, scenario="herbst", fail=False, fail_uv=False, shift=None):
     """Leitet Bright-Sky- und DWD-UV-Anfragen auf die simulierten Daten um."""
+    import sys
+    for mod in list(sys.modules.values()):   # Zwischenspeicher (seit 1.75) leeren: neues Szenario, neue Daten
+        fn = getattr(mod, "clear_wetter_cache", None)
+        if callable(fn):
+            fn()
     def fake_get(session, url, params=None, timeout=None, **kw):
         if "opendata.dwd.de" in url and url.endswith("uvi.json"):
             return _Resp({}, 404) if (fail or fail_uv) else _Resp(uvi(now, scenario))

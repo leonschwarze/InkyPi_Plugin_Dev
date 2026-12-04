@@ -317,6 +317,16 @@ RAIN_SCALE = 4.0  # mm/Std.: ab hier ist der Balken voll hoch (feste Skala, Tage
 
 # UV-Gefahrenindex des DWD: tägliche Höchstwerte für ausgewählte Orte (heute, morgen, übermorgen)
 UVI_URL = "https://opendata.dwd.de/climate_environment/health/alerts/uvi.json"
+# Zwischenspeicher für Wetterabrufe (seit 1.75); Wetter-Seite und Hauptbild teilen sich ihn (siehe load_weather)
+WETTER_CACHE = {"/weather": timedelta(minutes=15), "/current_weather": timedelta(minutes=15),
+                "/alerts": timedelta(minutes=5)}
+UV_CACHE = timedelta(minutes=15)
+_UV_CACHE = {}   # {"at": datetime, "entries": [...]}
+
+
+def clear_wetter_cache():
+    """Leert den UV-Speicher (Tests schalten zwischen Szenarien um)."""
+    _UV_CACHE.clear()
 # Stufen nach WHO/Bundesamt für Strahlenschutz: (bis einschließlich, Bezeichnung, Farbe, Schrift)
 UV_STUFEN = [
     (2, "niedrig", "#2E9E3F", "#FFFFFF"),
@@ -1047,8 +1057,9 @@ class Tagesdashboard(BasePlugin):
         if sr and ss:
             extra["daylen"] = (lambda m: f"{m // 60}:{m % 60:02d} h")(int((ss - sr).total_seconds() // 60))
         alert = weather.get("alert")
+        stand = weather.get("fetched") or now   # Zeitpunkt der Daten, nicht des Zeichnens (Zwischenspeicher)
         wetter = {
-            "place": weather["place"], "stand": f"{now.hour}:{now.minute:02d}",
+            "place": weather["place"], "stand": f"{stand.hour}:{stand.minute:02d}",
             "hours": hours, "days": days, "extra": extra, "uv": weather.get("uv"),
             "alert": (alert.get("event") if isinstance(alert, dict) else alert) or None,
             "sr": sr.strftime("%-H:%M") if sr else "", "ss": ss.strftime("%-H:%M") if ss else "",
@@ -1578,11 +1589,15 @@ class Tagesdashboard(BasePlugin):
             "history_hours": 24,
             # fast (Wetterseite, seit 1.72): Bright-Sky-Abrufe und UV-Liste gleichzeitig statt nacheinander
             "parallel": fast,
+            # Zwischenspeicher (seit 1.75), gemeinsam für alle Ansichten: Vorhersage und Messwerte 15 min,
+            # Warnungen nur 5 min (eine neue Unwetterwarnung soll schnell erscheinen). Die Vorhersage wird immer
+            # für 8 Tage geholt, damit Haupt-, Wochen- und Wetterseite denselben Eintrag nutzen.
+            "cache_ttl": WETTER_CACHE, "fetch_days": max(days, 8),
         }
         uv_pool = uv_future = None
         if fast:
             uv_pool = ThreadPoolExecutor(max_workers=1)
-            uv_future = uv_pool.submit(self.fetch_uv_entries)
+            uv_future = uv_pool.submit(self.fetch_uv_entries, now)
         try:
             data = w.fetch_data(lat, lon, tz, now, opts)
         except Exception:
@@ -1614,7 +1629,7 @@ class Tagesdashboard(BasePlugin):
             uv = self.pick_uv(uv_future.result(), names) if names else None
             uv_pool.shutdown(wait=False)
         else:
-            uv = self.load_uv(settings.get("uvCity", ""), base["title"])
+            uv = self.load_uv(settings.get("uvCity", ""), base["title"], now)
         uv_value = None
         if uv:
             uv_value = uv.get(["today", "tomorrow", "dayafter_to"][min(offset, 2)])
@@ -1633,6 +1648,7 @@ class Tagesdashboard(BasePlugin):
             "records": records,
             "sun_cache": sun_cache,
             "dwd_plugin": w,
+            "fetched": data.get("fetched") or now,
         }
         if focus == now.date():
             cur = base["current"]
@@ -1679,17 +1695,20 @@ class Tagesdashboard(BasePlugin):
                 logger.info("Meilenstein: %s", m["text"])
 
     # ------------------------------------------------------------------
-    def load_uv(self, wanted, place):
+    def load_uv(self, wanted, place, now=None):
         """UV-Index vom DWD; der Ort wird über den Namen zugeordnet (z. B. „Bonn“)."""
         names = [n.strip() for n in (wanted, place) if n and n.strip()]
         if not names:
             return None
-        return self.pick_uv(self.fetch_uv_entries(), names)
+        return self.pick_uv(self.fetch_uv_entries(now), names)
 
     @staticmethod
-    def fetch_uv_entries():
+    def fetch_uv_entries(now=None):
         """Lädt die UV-Liste des DWD (alle Städte). None bei Fehler. Unabhängig vom Ort, daher
-        parallel zu den Wetterabrufen möglich (seit 1.72)."""
+        parallel zu den Wetterabrufen möglich (seit 1.72); mit `now` höchstens alle UV_CACHE neu (seit 1.75)."""
+        hit = _UV_CACHE.get("hit")
+        if now is not None and hit and timedelta(0) <= now - hit[0] < UV_CACHE:
+            return hit[1]
         try:
             session = requests.Session()
             session.headers.update({"User-Agent": dwd.USER_AGENT})
@@ -1702,6 +1721,8 @@ class Tagesdashboard(BasePlugin):
             status.fail("UV-Index", exc)
             return None
         status.ok("UV-Index")
+        if now is not None:
+            _UV_CACHE["hit"] = (now, entries)
         return entries
 
     @staticmethod

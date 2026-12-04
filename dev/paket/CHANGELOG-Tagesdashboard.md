@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.72] – Wetterseite (Taste B) erscheint schneller
+### ÄNDERUNG
+- Die Wetterseite holt Vorhersage, aktuelle Messwerte, Warnungen, UV-Index und Pollen gleichzeitig statt nacheinander; die Wartezeit auf das Netz ist die des langsamsten Abrufs, nicht die Summe aller. Inhalt und Bild bleiben unverändert (pixelgleich geprüft).
+- Fehler wirken wie bisher: fehlen Warnungen, Messwerte, UV-Index oder Pollen, bleibt die Seite stehen; fehlt die Vorhersage, kommt die bekannte Fehlermeldung.
+- Das Log nennt die Zeiten der Seite („Tasten: Wetterseite – Zeiten – Daten …, Aufbereitung …, Bild …, Farbwandlung …“), damit sich auf dem Pi zeigt, wo die Zeit bleibt (`journalctl -u inkypi.service | grep "Wetterseite – Zeiten"`).
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.71] – Seite „Abfahrt“ erscheint schneller
 ### ÄNDERUNG
 - Die Seite „Abfahrt“ fragt die Haltestellen gleichzeitig ab statt nacheinander; die Wartezeit ist die der langsamsten Haltestelle, nicht die Summe aller. Reihenfolge und Inhalt der Karten bleiben gleich.

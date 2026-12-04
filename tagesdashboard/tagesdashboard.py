@@ -987,7 +987,24 @@ class Tagesdashboard(BasePlugin):
         3-Stunden-Streifen für heute und die Nacht. Wie das Hilfsbild: nie im Bild-Cache, nicht in der Statusanzeige.
         Gibt None zurück, wenn es keine Vorhersage gibt (dann zeichnet der Aufrufer das normale Bild)."""
         today = now.date()
-        weather = self.load_weather(settings, tz, now, today, flag, days=6)
+        t0 = time_mod.monotonic()
+
+        def lade_pollen():
+            try:  # Pollen nur, wenn es welche gibt (Einstellungen wie die Wetter-Kachel)
+                pc = pollen.read_config(lambda k: self._opt(settings, k), flag,
+                                        bonn=ort.is_bonn(*self.home_position(settings)))
+                return pollen.load(pc, now) if pc else None
+            except Exception:  # Zusatz: die Seite braucht keine Pollen
+                logger.exception("Pollen für die Wetterseite nicht gelesen")
+                return None
+
+        # Seit 1.72 laufen die Netzabrufe gleichzeitig: Bright Sky (3 Abrufe) + UV-Liste in load_weather,
+        # Pollen hier daneben. Vorher kamen alle nacheinander – die Wartezeit war die Summe, jetzt der längste.
+        with ThreadPoolExecutor(max_workers=1) as pollen_pool:
+            pollen_future = pollen_pool.submit(lade_pollen)
+            weather = self.load_weather(settings, tz, now, today, flag, days=6, fast=True)
+            pd = pollen_future.result()
+        t1 = time_mod.monotonic()
         w, recs, sun = weather["dwd_plugin"], weather["records"], weather["sun_cache"]
         if not recs:
             return None
@@ -1025,13 +1042,8 @@ class Tagesdashboard(BasePlugin):
             return None
         sr, ss = sun(today)
         extra = {}
-        try:  # Pollen nur, wenn es welche gibt (Einstellungen wie die Wetter-Kachel)
-            pc = pollen.read_config(lambda k: self._opt(settings, k), flag, bonn=ort.is_bonn(*self.home_position(settings)))
-            pd = pollen.load(pc, now) if pc else None
-            if pd:
-                extra["pollen"] = f"{pd['lead']} · {pd['word']}" + (f" +{pd['more']}" if pd["more"] else "")
-        except Exception:  # Zusatz: die Seite braucht keine Pollen
-            logger.exception("Pollen für die Wetterseite nicht gelesen")
+        if pd:
+            extra["pollen"] = f"{pd['lead']} · {pd['word']}" + (f" +{pd['more']}" if pd["more"] else "")
         if sr and ss:
             extra["daylen"] = (lambda m: f"{m // 60}:{m % 60:02d} h")(int((ss - sr).total_seconds() // 60))
         alert = weather.get("alert")
@@ -1044,13 +1056,17 @@ class Tagesdashboard(BasePlugin):
         }
         params = {"wetter": wetter, "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
                   "plugin_settings": settings}
-        logger.info("Tasten: Wetterseite")
+        t2 = time_mod.monotonic()
         zeichensatz.utf8_templates(self)
         image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:
             raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
+        t3 = time_mod.monotonic()
         if eink is not None:
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
+        t4 = time_mod.monotonic()
+        logger.info("Tasten: Wetterseite – Zeiten – Daten %.1f s, Aufbereitung %.1f s, Bild %.1f s, "
+                    "Farbwandlung %.1f s, gesamt %.1f s", t1 - t0, t2 - t1, t3 - t2, t4 - t3, t4 - t0)
         return image
 
     def weiter_image(self, settings, device_config, now, dimensions, tz, flag):
@@ -1534,7 +1550,7 @@ class Tagesdashboard(BasePlugin):
         except ValueError:
             return None, None
 
-    def load_weather(self, settings, tz, now, focus, flag, days=2):
+    def load_weather(self, settings, tz, now, focus, flag, days=2, fast=False):
         raw_lat = str(settings.get("latitude", "")).strip().replace(",", ".")
         raw_lon = str(settings.get("longitude", "")).strip().replace(",", ".")
         try:
@@ -1550,8 +1566,19 @@ class Tagesdashboard(BasePlugin):
             "tiles": ["wind", "gust", "precip", "humidity", "cloudcover", "sun"],
             # ab gestern 0 Uhr, für „4° kälter als gestern“ (kleidung.vergleich, seit 1.22)
             "history_hours": 24,
+            # fast (Wetterseite, seit 1.72): Bright-Sky-Abrufe und UV-Liste gleichzeitig statt nacheinander
+            "parallel": fast,
         }
-        data = w.fetch_data(lat, lon, tz, now, opts)
+        uv_pool = uv_future = None
+        if fast:
+            uv_pool = ThreadPoolExecutor(max_workers=1)
+            uv_future = uv_pool.submit(self.fetch_uv_entries)
+        try:
+            data = w.fetch_data(lat, lon, tz, now, opts)
+        except Exception:
+            if uv_pool:
+                uv_pool.shutdown(wait=False)
+            raise
         base = w.build_template_params(data, lat, lon, tz, now, opts, settings)
 
         cache = {}
@@ -1572,7 +1599,12 @@ class Tagesdashboard(BasePlugin):
         records.sort(key=lambda r: r["dt"])
 
         offset = (focus - now.date()).days  # 0 = heute, 1 = morgen
-        uv = self.load_uv(settings.get("uvCity", ""), base["title"])
+        if uv_future is not None:
+            names = [n.strip() for n in (settings.get("uvCity", ""), base["title"]) if n and n.strip()]
+            uv = self.pick_uv(uv_future.result(), names) if names else None
+            uv_pool.shutdown(wait=False)
+        else:
+            uv = self.load_uv(settings.get("uvCity", ""), base["title"])
         uv_value = None
         if uv:
             uv_value = uv.get(["today", "tomorrow", "dayafter_to"][min(offset, 2)])
@@ -1642,6 +1674,12 @@ class Tagesdashboard(BasePlugin):
         names = [n.strip() for n in (wanted, place) if n and n.strip()]
         if not names:
             return None
+        return self.pick_uv(self.fetch_uv_entries(), names)
+
+    @staticmethod
+    def fetch_uv_entries():
+        """Lädt die UV-Liste des DWD (alle Städte). None bei Fehler. Unabhängig vom Ort, daher
+        parallel zu den Wetterabrufen möglich (seit 1.72)."""
         try:
             session = requests.Session()
             session.headers.update({"User-Agent": dwd.USER_AGENT})
@@ -1654,6 +1692,12 @@ class Tagesdashboard(BasePlugin):
             status.fail("UV-Index", exc)
             return None
         status.ok("UV-Index")
+        return entries
+
+    @staticmethod
+    def pick_uv(entries, names):
+        if entries is None:
+            return None
         by_city = {(e.get("city") or "").casefold(): e.get("forecast") or {} for e in entries}
         for name in names:
             key = name.casefold()

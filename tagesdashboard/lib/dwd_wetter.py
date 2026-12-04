@@ -14,6 +14,7 @@ Verwendete Endpunkte:
 import logging
 import math
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
 from zoneinfo import ZoneInfo
 
@@ -412,28 +413,49 @@ class DwdWetter(BasePlugin):
         end = datetime.combine(today + timedelta(days=opts["days"] + 1), datetime.min.time(), tz) + timedelta(hours=1)
         end = max(end, now + timedelta(hours=opts["hours"] + 2))
 
-        try:
-            hourly = self._get(session, "/weather", {
-                "lat": lat, "lon": lon, "tz": tz_param,
-                "date": start.isoformat(timespec="minutes"),
-                "last_date": end.isoformat(timespec="minutes"),
-            })
-        except Exception as exc:
-            logger.exception("Stündliche DWD-Daten konnten nicht geladen werden")
-            raise RuntimeError("DWD-Vorhersage konnte nicht geladen werden – Internetverbindung prüfen.") from exc
+        weather_params = {
+            "lat": lat, "lon": lon, "tz": tz_param,
+            "date": start.isoformat(timespec="minutes"),
+            "last_date": end.isoformat(timespec="minutes"),
+        }
+        point_params = {"lat": lat, "lon": lon, "tz": tz_param}
 
-        try:
-            current = self._get(session, "/current_weather", {"lat": lat, "lon": lon, "tz": tz_param})
-        except Exception:
-            logger.warning("Aktuelle Messwerte nicht verfügbar – nutze Vorhersage als Ersatz", exc_info=True)
-            current = {}
+        def get_current():
+            try:
+                return self._get(session, "/current_weather", point_params)
+            except Exception:
+                logger.warning("Aktuelle Messwerte nicht verfügbar – nutze Vorhersage als Ersatz", exc_info=True)
+                return {}
 
-        # Warnungen immer abfragen: die Warnzelle liefert auch den Ortsnamen für den Titel
-        alerts = {}
-        try:
-            alerts = self._get(session, "/alerts", {"lat": lat, "lon": lon, "tz": tz_param})
-        except Exception:
-            logger.warning("DWD-Warnungen nicht verfügbar", exc_info=True)
+        def get_alerts():
+            # Warnungen immer abfragen: die Warnzelle liefert auch den Ortsnamen für den Titel
+            try:
+                return self._get(session, "/alerts", point_params)
+            except Exception:
+                logger.warning("DWD-Warnungen nicht verfügbar", exc_info=True)
+                return {}
+
+        def get_hourly():
+            try:
+                return self._get(session, "/weather", weather_params)
+            except Exception as exc:
+                logger.exception("Stündliche DWD-Daten konnten nicht geladen werden")
+                raise RuntimeError("DWD-Vorhersage konnte nicht geladen werden – Internetverbindung prüfen.") from exc
+
+        if opts.get("parallel"):
+            # Die drei Abrufe sind voneinander unabhängig: gleichzeitig statt nacheinander (seit 1.72,
+            # Wetterseite). Fehlersemantik wie unten: nur /weather ist Pflicht.
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                f_hourly = pool.submit(get_hourly)
+                f_current = pool.submit(get_current)
+                f_alerts = pool.submit(get_alerts)
+                hourly = f_hourly.result()
+                current = f_current.result()
+                alerts = f_alerts.result()
+        else:
+            hourly = get_hourly()
+            current = get_current()
+            alerts = get_alerts()
 
         return {"hourly": hourly, "current": current, "alerts": alerts}
 

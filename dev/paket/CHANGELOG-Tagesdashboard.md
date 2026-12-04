@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.71] – Seite „Abfahrt“ erscheint schneller
+### ÄNDERUNG
+- Die Seite „Abfahrt“ fragt die Haltestellen gleichzeitig ab statt nacheinander; die Wartezeit ist die der langsamsten Haltestelle, nicht die Summe aller. Reihenfolge und Inhalt der Karten bleiben gleich.
+- Kalender und Wetter für „Wann es weitergeht“ werden gleichzeitig mit den Haltestellen geholt (vorher erst danach, nacheinander).
+- Das Log nennt die Zeiten der Seite („Weiter: Zeiten – Daten …, Karte …, Bild …, Farbwandlung …“), damit sich auf dem Pi zeigt, wo die Zeit bleibt (`journalctl -u inkypi.service | grep "Weiter: Zeiten"`).
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.70] – Grußkarten mit Katze
 ### FEATURE
 - Karte mit persönlicher Nachricht und passender Katze an einem gewählten Tag, oben in der Terminliste: einmalig an einem Datum oder jedes Jahr am selben Tag (Einstellungen → Grußkarten, Tabelle wie bei den Geburtstagen).

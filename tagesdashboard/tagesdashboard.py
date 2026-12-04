@@ -26,6 +26,8 @@ import logging
 import math
 import os
 import sys
+import time as time_mod
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -1058,17 +1060,28 @@ class Tagesdashboard(BasePlugin):
         opt = lambda k: self._opt(settings, k)  # noqa: E731
         home = self.home_position(settings)
         home = home if None not in home else None
-        stops = weiter.stop_cards(weiter.parse_stops(opt("weiterStops")), home, now, tz)
-        steps = []
+        t0 = time_mod.monotonic()
         trip_cfg = anfahrt.read_config(opt, flag, *self.home_position(settings))
-        if trip_cfg:  # Teil 1 braucht die Anfahrt (Termine mit Ort) – ohne sie bleibt nur die Tafel
+
+        def termine():  # Teil 1 braucht die Anfahrt (Termine mit Ort) – ohne sie bleibt nur die Tafel
             try:
-                events, _ = self.load_calendar(settings, device_config, tz, now.date(), flag)
-                weather = self.load_weather(settings, tz, now, now.date(), flag, days=2)
+                with ThreadPoolExecutor(max_workers=2) as pool:  # Kalender und Wetter sind unabhängig: gleichzeitig holen
+                    f_cal = pool.submit(self.load_calendar, settings, device_config, tz, now.date(), flag)
+                    f_wet = pool.submit(self.load_weather, settings, tz, now, now.date(), flag, 2)
+                    events, _ = f_cal.result()
+                    weather = f_wet.result()
                 trips = anfahrt.plan(events, weather["records"], now, tz, trip_cfg)
-                steps = weiter.steps(trips.get("legs"), now, tz, limit=3 if dimensions[1] > dimensions[0] else 2)  # quer ist nur für zwei Platz
+                return weiter.steps(trips.get("legs"), now, tz, limit=3 if dimensions[1] > dimensions[0] else 2)  # quer ist nur für zwei Platz
             except Exception:  # Zusatz: die Tafel steht auch ohne Termine
                 logger.exception("Weiter: Wege zu den Terminen nicht berechnet")
+                return []
+
+        # Seit 1.71: Haltestellen und Termine gleichzeitig (vorher nacheinander – die Wartezeiten addierten sich)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_steps = pool.submit(termine) if trip_cfg else None
+            stops = weiter.stop_cards(weiter.parse_stops(opt("weiterStops")), home, now, tz)
+            steps = f_steps.result() if f_steps else []
+        t1 = time_mod.monotonic()
         if not stops and not steps:
             return None
         karte = None
@@ -1078,6 +1091,7 @@ class Tagesdashboard(BasePlugin):
             cache = os.path.join(os.path.dirname(hilfsbild.state_path(device_config)), "kartenkacheln")
             m = kartenausschnitt.build(home, weiter.map_stops(stops), size, cache)
             karte = m
+        t2 = time_mod.monotonic()
         ic = {k: kartenausschnitt.icon(k) for k in ("bus", "tram", "zug", "walk", "rad")}
         params = {"weiter": {"stand": f"{now.hour}:{now.minute:02d}", "steps": steps, "stops": stops, "karte": karte, "ic": ic,
                              "sample": weiter.SAMPLE},
@@ -1088,8 +1102,11 @@ class Tagesdashboard(BasePlugin):
         image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:
             raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
+        t3 = time_mod.monotonic()
         if eink is not None:
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
+        logger.info("Weiter: Zeiten – Daten %.1f s, Karte %.1f s, Bild %.1f s, Farbwandlung %.1f s, gesamt %.1f s",
+                    t1 - t0, t2 - t1, t3 - t2, time_mod.monotonic() - t3, time_mod.monotonic() - t0)
         return image
 
     def ruhig_image(self, settings, device_config, now, dimensions, tz, flag):

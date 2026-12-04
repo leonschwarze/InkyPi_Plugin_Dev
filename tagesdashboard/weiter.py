@@ -8,6 +8,7 @@ dafür `legs`). Teil 2 „Nach <Haltestelle>“: Verbindungen von zu Hause (Wett
 Nie ein Netzfehler bis ins Bild: Fällt eine Abfrage aus, steht die Karte mit „nicht abrufbar“ da.
 """
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import requests
@@ -111,34 +112,44 @@ def departures(session, home, pos, now, tz):
     return out[:PER_STOP]
 
 
+def _stop_card(session, name, query, home, cfg, now, tz):
+    """Eine Karte: Haltestelle suchen, Verbindungen holen. Ein Fehler betrifft nur diese Karte."""
+    card = {"name": name, "deps": [], "error": None}
+    try:
+        pos = anfahrt.resolve(session, query, cfg)
+        if not pos:
+            card["error"] = "nicht gefunden"
+        else:
+            card["deps"] = [_fmt(d) for d in departures(session, home, pos, now, tz)]
+            last = None
+            for d in card["deps"]:  # Einstiegshaltestelle nur zeigen, wenn sie sich ändert (sonst steht sie einmal oben)
+                d["show_stop"], last = d["stop"] != last, d["stop"]
+            if not card["deps"]:
+                card["error"] = "keine Verbindung"
+            status.ok(NAME)
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Weiter: %s nicht abrufbar (%s)", name, exc)
+        status.fail(NAME, f"{name}: {exc}")
+        card["error"] = "nicht abrufbar"
+    return card
+
+
 def stop_cards(stops, home, now, tz, session=None):
-    """Karten für die Haltestellen. Ein Fehler betrifft nur seine Karte."""
+    """Karten für die Haltestellen. Ein Fehler betrifft nur seine Karte.
+
+    Seit 1.71 werden alle Haltestellen gleichzeitig abgefragt (statt nacheinander): Die Wartezeit auf das Netz
+    ist dann die der langsamsten Haltestelle, nicht die Summe. Die Reihenfolge der Karten bleibt gleich.
+    Jeder Abruf bekommt seine eigene Sitzung (requests.Session ist nicht für gleichzeitige Nutzung gedacht)."""
     if not stops or not home:
         return []
     status.use(NAME)
-    session = anfahrt._session(session)
     cfg = {"places": [], "home": home}
-    cards = []
-    for name, query in stops:
-        card = {"name": name, "deps": [], "error": None}
-        try:
-            pos = anfahrt.resolve(session, query, cfg)
-            if not pos:
-                card["error"] = "nicht gefunden"
-            else:
-                card["deps"] = [_fmt(d) for d in departures(session, home, pos, now, tz)]
-                last = None
-                for d in card["deps"]:  # Einstiegshaltestelle nur zeigen, wenn sie sich ändert (sonst steht sie einmal oben)
-                    d["show_stop"], last = d["stop"] != last, d["stop"]
-                if not card["deps"]:
-                    card["error"] = "keine Verbindung"
-                status.ok(NAME)
-        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-            logger.warning("Weiter: %s nicht abrufbar (%s)", name, exc)
-            status.fail(NAME, f"{name}: {exc}")
-            card["error"] = "nicht abrufbar"
-        cards.append(card)
-    return cards
+    if len(stops) == 1:
+        return [_stop_card(anfahrt._session(session), stops[0][0], stops[0][1], home, cfg, now, tz)]
+    with ThreadPoolExecutor(max_workers=len(stops)) as pool:
+        futures = [pool.submit(_stop_card, anfahrt._session(None), name, query, home, dict(cfg), now, tz)
+                   for name, query in stops]
+        return [f.result() for f in futures]  # in der Reihenfolge der Haltestellen
 
 
 def _fmt(d):

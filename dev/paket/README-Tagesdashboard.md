@@ -189,6 +189,7 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Bild ändert sich nicht | Das Dashboard zeichnet nur im eingestellten Abstand neu (Abschnitt „Aktualisierung“); Hilfsbild (D) zeigt letzte und nächste Zeichnung |
 | Neue Nextcloud-Adresse wird nicht angenommen | Erst speichern, dann aktualisieren; nach einem Umzug `sudo rm /usr/local/inkypi/src/config/nextcloud_pin.json` und neu speichern |
 | Seite „Abfahrt“ ohne Kartenausschnitt | Kacheln nicht ladbar: `journalctl -u inkypi.service | grep Kachel`; der Pi braucht Zugriff auf `tile.openstreetmap.org`; geladene Kacheln liegen 30 Tage in `kartenkacheln/` |
+| Seite „Abfahrt“ erscheint langsam | Zeiten im Log: `journalctl -u inkypi.service \| grep "Weiter: Zeiten"` (Daten = Netz, Karte, Bild, Farbwandlung) |
 | Update wird nicht installiert | `sudo inkypi-update --verlauf` und `journalctl -u inkypi-update.service` |
 | Akzente falsch („Ã©“) | Das Dashboard setzt UTF-8 selbst; Plugin auf aktuellen Stand bringen |
 

@@ -70,5 +70,95 @@ check(bool(fehl[1]["error"]) and not fehl[0]["error"] and not fehl[2]["error"],
       "Fehler betrifft nur die eigene Karte")
 check(weiter.stop_cards([], HOME, NOW, TZ) == [] and weiter.stop_cards(stops, None, NOW, TZ) == [], "ohne Haltestellen/Heimat: leer")
 
+
+
+# ---------------------------------------------------------------- weiter_image: Haltestellen und Termine gleichzeitig, Log mit Teilzeiten
+import logging  # noqa: E402
+import os  # noqa: E402
+
+from PIL import Image  # noqa: E402
+
+INKYPI = Path(os.environ.get("INKYPI_DIR", ROOT.parent / "InkyPi")) / "src"
+sys.path.insert(0, str(INKYPI))
+os.chdir(INKYPI)
+link = INKYPI / "plugins" / "tagesdashboard"
+if not link.exists():
+    link.symlink_to(ROOT / "tagesdashboard")
+from plugins.tagesdashboard import tagesdashboard as td  # noqa: E402
+
+
+
+class Cfg:
+    def get_resolution(self):
+        return (800, 480)
+
+    def get_config(self, key, default=None):
+        return {"timezone": "Europe/Berlin", "orientation": "horizontal"}.get(key, default)
+
+    def load_env_key(self, key):
+        return None
+
+
+class Fang(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.zeilen = []
+
+    def emit(self, record):
+        self.zeilen.append(record.getMessage())
+
+
+fang = Fang()
+logging.getLogger("plugins.tagesdashboard.tagesdashboard").addHandler(fang)
+logging.getLogger("plugins.tagesdashboard.tagesdashboard").setLevel(logging.INFO)
+
+p = td.Tagesdashboard({"id": "tagesdashboard"})
+p.render_image = lambda dims, html, css, params: Image.new("RGB", dims, "white")
+
+
+def kalender(*a, **k):
+    time.sleep(0.4)
+    return [], []
+
+
+def wetter(*a, **k):
+    time.sleep(0.4)
+    return {"records": []}
+
+
+def plan(*a, **k):
+    time.sleep(0.3)
+    return {"legs": []}
+
+
+p.load_calendar, p.load_weather = kalender, wetter
+td.anfahrt.plan = plan
+td.anfahrt.read_config = lambda opt, flag, lat, lon: {"home": (lat, lon)}   # Anfahrt „eingerichtet“
+settings = {"latitude": "50.7374", "longitude": "7.0982", "einkSnap": "false", "weiterStops": "Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz"}
+# Das Plugin lädt sein eigenes anfahrt-Modul (plugins.tagesdashboard.anfahrt): die Attrappe muss dort sitzen
+mock_transitous.install(NOW, td.anfahrt)
+echt = td.anfahrt._get
+
+
+def langsam_plugin(session, path, params):
+    time.sleep(LATENZ)
+    return echt(session, path, params)
+
+
+td.anfahrt._get = langsam_plugin
+td.kartenausschnitt.build = lambda *a, **k: None   # nie echte OSM-Kacheln laden
+td.anfahrt._GEO.clear()
+t = time.monotonic()
+bild = p.weiter_image(settings, Cfg(), NOW, (800, 480), TZ, lambda k: settings.get(k) == "true")
+dauer = time.monotonic() - t
+print(f"weiter_image mit Haltestellen + Termine: {dauer:.2f} s")
+check(bild is not None and bild.size == (800, 480), "Bild wird gezeichnet")
+# Je Haltestelle: Suche + Verbindungen = 2 × 0,4 s (alle drei gleichzeitig ≈ 0,8 s); Termine: Kalender/Wetter 0,4 s + Anfahrt 0,3 s = 0,7 s.
+# Nacheinander wären es ≈ 6 × 0,4 + 0,7 = 3,1 s, gleichzeitig ≈ max(0,8; 0,7) + Zeichnen.
+check(dauer < 1.6, "Haltestellen und Termine laufen gleichzeitig (< 1,6 s, nacheinander wären es > 2,3 s)")
+zeile = next((z for z in fang.zeilen if z.startswith("Weiter: Zeiten")), "")
+print(zeile)
+check(all(k in zeile for k in ("Haltestellen", "Termine", "Kalender", "Wetter", "Anfahrt")), "Log nennt die Teilzeiten")
+
 print("\nAlles in Ordnung." if not FAILED else f"\n{len(FAILED)} Fehler.")
 sys.exit(1 if FAILED else 0)

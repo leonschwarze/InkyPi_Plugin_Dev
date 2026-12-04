@@ -28,6 +28,12 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.74] – Abfahrt: Log mit Teilzeiten
+### ÄNDERUNG
+- Das Log der Seite „Abfahrt“ nennt zusätzlich die Teilzeiten der Daten: Haltestellen, Termine sowie darin Kalender, Wetter und Anfahrt (`journalctl -u inkypi.service | grep "Weiter: Zeiten"`). So zeigt sich auf dem Pi, was die Wartezeit bestimmt. Das Bild ändert sich nicht.
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.73] – Farbwandlung deutlich schneller
 ### ÄNDERUNG
 - Das Einrasten der Farben auf die sechs Displayfarben (`eink.py`) rechnet je verschiedenem Farbwert statt je Pixel. Das Bild ist Pixel für Pixel dasselbe, die Rechnung dauert aber nur einen Bruchteil: im Sandkasten rund 15- bis 20-mal schneller, auf dem Pi sollten aus etwa 9 s (Seite „Abfahrt“) nur noch ein bis zwei Sekunden werden. Das gilt für alle Ansichten, nicht nur die Abfahrtsseite.

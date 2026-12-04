@@ -19,6 +19,19 @@ STOPS = {"bonn hbf": ["Bonn Hbf", "Bonn Hbf", "Bonn Hbf"], "juridicum bonn": ["B
 STOP_POS = {"Bonn Hbf": (50.7328, 7.0955), "Bonn, Rosental": (50.7344, 7.1022)}   # Lage der Einstiegshaltestellen (erfunden)
 
 
+import os  # noqa: E402
+
+if os.environ.get("DEV_ABFAHRT_WECHSEL"):  # Szenario „Haltestellenwechsel“ (seit 1.75): in jeder Karte wechselt die Einstiegshaltestelle –
+    # jede Karte bekommt eine zusätzliche Zeile (A/B/C/D mit Fußweg). Das war der Überschneidungsfehler der Seite „Abfahrt“.
+    LINES = {"bonn hbf": [("BUS", "605"), ("TRAM", "61"), ("BUS", "605")],
+             "juridicum bonn": [("TRAM", "16"), ("BUS", "605"), ("BUS", "605")],
+             "poppelsdorfer platz": [("BUS", "605"), ("BUS", "605"), ("BUS", "605")]}
+    STOPS = {"bonn hbf": ["Heerstr.", "Stadthaus", "Heerstr."], "juridicum bonn": ["West", "Heerstr.", "Heerstr."],
+             "poppelsdorfer platz": ["Heerstr.", "Herwarthstr.", "Heerstr."]}
+    STOP_POS.update({"Heerstr.": (50.7385, 7.0995), "Stadthaus": (50.7352, 7.1002), "West": (50.7370, 7.0925),
+                     "Herwarthstr.": (50.7335, 7.1013)})
+
+
 def _iso(dt):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 

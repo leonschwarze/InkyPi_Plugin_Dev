@@ -160,5 +160,57 @@ zeile = next((z for z in fang.zeilen if z.startswith("Weiter: Zeiten")), "")
 print(zeile)
 check(all(k in zeile for k in ("Haltestellen", "Termine", "Kalender", "Wetter", "Anfahrt")), "Log nennt die Teilzeiten")
 
+
+# ---------------------------------------------------------------- Kalender-Zwischenspeicher (seit 1.76)
+aufrufe = []
+echt_kalender = p.load_calendar
+
+
+def zaehlend(*a, **k):
+    aufrufe.append(1)
+    return [{"titel": "Termin"}], ["Kalender A"]
+
+
+p.load_calendar = zaehlend
+td._WEITER_KALENDER.clear()
+heute = NOW.date()
+args = (settings, Cfg(), TZ, heute, lambda k: False)
+e1, c1 = p.load_calendar_zwischen(*args)
+e2, c2 = p.load_calendar_zwischen(*args)
+check(len(aufrufe) == 1 and e1 == e2 and c1 == c2, "zweiter Aufruf kommt aus dem Zwischenspeicher (ein Abruf bei der Nextcloud)")
+check(e2 is not td._WEITER_KALENDER["e"]["events"], "Kopie der Liste (der Speicher wird nicht verändert)")
+td._WEITER_KALENDER["e"]["t"] -= td.KALENDER_CACHE_SEKUNDEN + 1
+p.load_calendar_zwischen(*args)
+check(len(aufrufe) == 2, "nach fünf Minuten wird neu geholt")
+p.load_calendar_zwischen(dict(settings, calendars="Privat"), Cfg(), TZ, heute, lambda k: False)
+check(len(aufrufe) == 3, "andere Kalenderauswahl holt sofort neu")
+p.load_calendar_zwischen(settings, Cfg(), TZ, heute.replace(day=11), lambda k: False)
+check(len(aufrufe) == 4, "neuer Tag holt sofort neu")
+
+
+def kaputt(*a, **k):
+    raise RuntimeError("Anmeldung fehlgeschlagen")
+
+
+td._WEITER_KALENDER.clear()
+p.load_calendar = kaputt
+try:
+    p.load_calendar_zwischen(*args)
+    check(False, "Fehler wird weitergereicht")
+except RuntimeError:
+    check("e" not in td._WEITER_KALENDER, "Fehler wird nicht gemerkt, der Fehler selbst bleibt sichtbar")
+
+# im ganzen Ablauf: zweiter Druck auf Taste C ist schneller
+p.load_calendar = kalender
+td._WEITER_KALENDER.clear()
+t = time.monotonic()
+p.weiter_image(settings, Cfg(), NOW, (800, 480), TZ, lambda k: settings.get(k) == "true")
+erst = time.monotonic() - t
+t = time.monotonic()
+p.weiter_image(settings, Cfg(), NOW, (800, 480), TZ, lambda k: settings.get(k) == "true")
+zweit = time.monotonic() - t
+print(f"erster Druck {erst:.2f} s, zweiter Druck {zweit:.2f} s")
+check(any("aus dem Zwischenspeicher" in z for z in fang.zeilen), "Log nennt den Zwischenspeicher")
+
 print("\nAlles in Ordnung." if not FAILED else f"\n{len(FAILED)} Fehler.")
 sys.exit(1 if FAILED else 0)

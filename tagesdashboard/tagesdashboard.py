@@ -103,6 +103,8 @@ NINA_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
              '<path d="M24 3.5 V9 M8.5 9.5 L12.5 13.5 M39.5 9.5 L35.5 13.5 M2.5 24 H7.5 M40.5 24 H45.5" stroke="#000" '
              'stroke-width="3.4" stroke-linecap="round"/></svg>')
 
+KALENDER_CACHE_SEKUNDEN = 300  # Seite „Abfahrt“ (seit 1.76): Kalender so lange im Speicher halten (Taste C mehrfach hintereinander)
+_WEITER_KALENDER = {}          # {"key", "t", "events", "calendars"} – nur für die Seite „Abfahrt“
 _HISTORY = {}  # Wochenlast: Termine der vergangenen Wochen, einmal am Tag abgefragt (seit 1.38)
 
 WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
@@ -1102,7 +1104,7 @@ class Tagesdashboard(BasePlugin):
         def termine():  # Teil 1 braucht die Anfahrt (Termine mit Ort) – ohne sie bleibt nur die Tafel
             try:
                 with ThreadPoolExecutor(max_workers=2) as pool:  # Kalender und Wetter sind unabhängig: gleichzeitig holen
-                    f_cal = pool.submit(gemessen, "Kalender", self.load_calendar, settings, device_config, tz, now.date(), flag)
+                    f_cal = pool.submit(gemessen, "Kalender", self.load_calendar_zwischen, settings, device_config, tz, now.date(), flag)
                     f_wet = pool.submit(gemessen, "Wetter", self.load_weather, settings, tz, now, now.date(), flag, 2)
                     events, _ = f_cal.result()
                     weather = f_wet.result()
@@ -1520,6 +1522,22 @@ class Tagesdashboard(BasePlugin):
                             len(self._history), wochenlast.HISTORY_WEEKS)
         if getattr(helper, "declined_hidden", 0):
             logger.info("Kalender: %d abgelehnte Termine ausgeblendet", helper.declined_hidden)
+        return events, calendars
+
+    def load_calendar_zwischen(self, settings, device_config, tz, today, flag):
+        """Kalender für die Seite „Abfahrt“ (seit 1.76): bis KALENDER_CACHE_SEKUNDEN (5 min) aus dem Speicher, sonst wie
+        load_calendar. Der Abruf bei der Nextcloud war mit 3–5 s der längste Teil der Datenphase; ein neu angelegter
+        Termin erscheint deshalb auf dieser Seite bis zu fünf Minuten später. Nur erfolgreiche Abrufe werden gemerkt;
+        andere Einstellungen, ein neuer Tag oder eine andere Nextcloud-Adresse holen sofort neu."""
+        key = json.dumps([settings.get("nextcloudUrl"), settings.get("username"), settings.get("calendars", ""),
+                          settings.get("calendarDays"), today.isoformat()], default=str)
+        alt = _WEITER_KALENDER.get("e")
+        jetzt = time_mod.monotonic()
+        if alt and alt["key"] == key and jetzt - alt["t"] < KALENDER_CACHE_SEKUNDEN:
+            logger.info("Weiter: Kalender aus dem Zwischenspeicher (%d s alt)", jetzt - alt["t"])
+            return list(alt["events"]), alt["calendars"]
+        events, calendars = self.load_calendar(settings, device_config, tz, today, flag)
+        _WEITER_KALENDER["e"] = {"key": key, "t": time_mod.monotonic(), "events": list(events), "calendars": calendars}
         return events, calendars
 
     def calendar_days(self, events, tz, now, today, settings, flag, records, trips=None):

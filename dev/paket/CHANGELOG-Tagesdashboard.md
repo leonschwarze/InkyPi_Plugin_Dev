@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.76] – Abfahrt: keine Überlappung mehr, Kalender zwischengespeichert
+### BUGFIX
+- Seite „Abfahrt“ (Taste C), Querformat: Wechselt die Einstiegshaltestelle innerhalb einer Karte (A, B, C …), lief die dritte Haltestellenkarte in „Wann es weitergeht“. Der Haltestellenbuchstabe steht jetzt als Kreis vor der Abfahrtszeit; die eigene Zeile mit Haltestellenname und Gehminuten entfällt. Jede Karte braucht damit nur noch Ziel plus eine Zeile je Verbindung.
+### ÄNDERUNG
+- Der Haltestellenname und die Gehminuten stehen nicht mehr auf der Karte. Der Name steht neben dem Buchstaben auf der Karte, die Gehzeit steckt in „Los …“. Ohne Kartenausschnitt bleibt die Zeile mit Namen und Gehminuten wie bisher.
+- Seite „Abfahrt“: Die Termine werden 5 Minuten zwischengespeichert, mehrmaliges Drücken von Taste C hintereinander geht schneller. Ein neu angelegter Termin erscheint dort bis zu 5 Minuten später; bei anderer Kalenderauswahl, neuem Tag oder Fehler wird sofort neu geholt.
+### UPGRADE
+- Keine neue Einstellung (cfgVersion bleibt 31). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.75] – Wetterdaten werden kurz zwischengespeichert
 ### ÄNDERUNG
 - Vorhersage, aktuelle Messwerte und UV-Index werden 15 Minuten zwischengespeichert, Warnungen 5 Minuten (eine neue Unwetterwarnung erscheint so schnell). Hauptbild, Wochenansicht und Wetterseite (Taste B) nutzen denselben Speicher; das spart Netzabrufe und verkürzt vor allem wiederholte Zeichnungen. Fehlgeschlagene Abrufe werden nie gespeichert.

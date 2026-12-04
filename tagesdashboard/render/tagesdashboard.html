@@ -90,8 +90,9 @@
     <div class="wr-card">
       <div class="wr-sn"><span class="wr-ziel">→ {{ st.name }}</span>{% if st.deps and not st.deps[0].walk %}<span class="wr-los">Los {{ st.deps[0].los }}</span>{% endif %}</div>
       {% for d in st.deps %}
-      {% if d.show_stop and d.stop and not d.walk %}<div class="wr-from">{% if weiter.karte and d.letter %}<b class="wr-bl">{{ d.letter }}</b>{% endif %}<span class="wr-fn">{{ d.stop }}</span>{{ weiter.ic.walk | safe }}<span>{{ d.walk_min }} min</span></div>{% endif %}
+      {% if d.show_stop and d.stop and not d.walk and not (weiter.karte and d.letter) %}<div class="wr-from">{% if weiter.karte and d.letter %}<b class="wr-bl">{{ d.letter }}</b>{% endif %}<span class="wr-fn">{{ d.stop }}</span>{{ weiter.ic.walk | safe }}<span>{{ d.walk_min }} min</span></div>{% endif %}
       <div class="wr-dep">
+        {% if weiter.karte and d.letter and not d.walk %}<b class="wr-bl">{{ d.letter }}</b>{% endif %}
         <span class="wr-t">{{ d.dep }}</span>
         <b class="wr-chip {{ d.kind }}">{{ weiter.ic[d.veh] | safe }}{{ d.chip }}</b>
         {% if d.delay %}<b class="wr-late">+{{ d.delay }}</b>{% endif %}

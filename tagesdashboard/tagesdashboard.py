@@ -55,14 +55,14 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss)
+                   kartenausschnitt, gruss, foto)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss)
+                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -82,6 +82,14 @@ ICE_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true"><g fill="
             'stroke-linecap="round" stroke-linejoin="round"><path d="M24 4 V44 M6.7 14 L41.3 34 M6.7 34 L41.3 14"/>'
             '<path d="M18.5 7.5 L24 13 L29.5 7.5 M18.5 40.5 L24 35 L29.5 40.5 M5.5 21.5 L13 20 L10.5 12.5 '
             'M42.5 26.5 L35 28 L37.5 35.5 M5.5 26.5 L13 28 L10.5 35.5 M42.5 21.5 L35 20 L37.5 12.5"/></g></svg>')
+
+# Kamera (Fotowetter-Karte, seit 1.78), 48er-ViewBox wie die Karten-Icons: Gehäuse, Objektiv mit gelbem Kern, roter Auslöser
+FOTO_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
+             '<path d="M4 16 Q4 12 8 12 H15 L18 7 H30 L33 12 H40 Q44 12 44 16 V37 Q44 41 40 41 H8 Q4 41 4 37 Z" '
+             'fill="#FFFFFF" stroke="#000" stroke-width="3" stroke-linejoin="round"/>'
+             '<circle cx="24" cy="27" r="9.5" fill="#FFFFFF" stroke="#000" stroke-width="3"/>'
+             '<circle cx="24" cy="27" r="4" fill="#FFC400" stroke="#000" stroke-width="2.4"/>'
+             '<rect x="35" y="15.5" width="5" height="3.4" fill="#E3001B"/></svg>')
 
 # Schneewolke mit zwei Flocken (Schnee-Karte, seit 1.42), 48er-ViewBox wie die Karten-Icons; Flocken als
 # Sternchen aus drei Strichen – kleine Kreise oder Kristalle mit Seitenästen laufen bei 30 px zu
@@ -181,6 +189,8 @@ DEFAULTS = {
     # Grußkarten (seit cfgVersion 31): Schalter und Liste (JSON, leer erlaubt)
     "grussEnabled": "true",
     "grussCards": "",
+    # Fotowetter-Karte (seit cfgVersion 32)
+    "fotoEnabled": "true",
     # Regenradar (seit cfgVersion 10)
     "radarEnabled": "true",
     # Luftqualität (seit cfgVersion 11)
@@ -277,7 +287,8 @@ SINCE_VERSION.update({"snowCard": 28, "snowNight": 28, "snowWeek": 28})
 SINCE_VERSION.update({"liveCity": 29})
 SINCE_VERSION["fbEnabled"] = 30
 SINCE_VERSION["grussEnabled"] = 31
-CFG_VERSION = 31  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+SINCE_VERSION["fotoEnabled"] = 32
+CFG_VERSION = 32  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -695,6 +706,18 @@ class Tagesdashboard(BasePlugin):
                     params["run"] = run
                     params["run_icon"] = RUN_ICON.format(cls="lw-svg")
                     logger.info("Laufen: %s", run["full"])
+        # ---- Fotowetter (seit 1.78): eine Karte, wenn sich die Kamera lohnt (nur normale Ansicht) ----
+        if mode == "normal" and records and weather and flag("fotoEnabled"):
+            try:
+                shot = foto.find(records, now, focus, weather["sun_cache"](focus),
+                                 reif=lambda r: glaette.reason_at(records, r) == "Reif")
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                shot = None
+                logger.exception("Fotowetter konnte nicht bestimmt werden")
+            if shot:
+                params["foto"] = shot
+                params["foto_icon"] = FOTO_ICON.format(cls="lw-svg")
+                logger.info("Foto: %s · %s", shot["top"], shot["sub"])
         # ---- Schnee-Radar (seit 1.42, Leons Wahl „A und D für den Alltag, C für die Wochenvorschau“). Ob und wann
         # es schneit, sagt Bright Sky; Menge, Schneefallgrenze und Schneehöhe kommen von Open-Meteo (DWD ICON).
         # Abgefragt wird nur, wenn es etwas zu sagen geben kann, und vor commit, damit ein Ausfall zählt ----
@@ -954,6 +977,7 @@ class Tagesdashboard(BasePlugin):
             # Glätte-Karte endet, Lauf-Fenster beginnt („jetzt bis …“) bzw. ist zu kurz geworden (seit 1.37)
             edges += [params["ice"]["until"]] if params.get("ice") else []
             edges += [params["run"]["start"] - laufen.STEP, params["run"]["last_start"]] if params.get("run") else []
+            edges += [params["foto"]["end"]] if params.get("foto") else []  # Foto-Fenster geht zu Ende (seit 1.78)
             edges += schnee.boundaries(params.get("snow"), now)  # Schnee beginnt („ab“ → „bis etwa“) bzw. endet (seit 1.42)
             edges += festtage.boundaries(now, fest_cfg)  # Gruß und Festbild (u. a. Mitternacht an Silvester)
             edges += status.boundaries(now)  # „● Kalender“ wird zu „● Kalender seit 9:10 nicht erreichbar“

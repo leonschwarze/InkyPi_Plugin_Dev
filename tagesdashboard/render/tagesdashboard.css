@@ -716,6 +716,11 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 .ice-card { border-color: #0082C9; border-style: dashed; }
 .run-card { border-color: #2E9E3F; }
 
+/* ---- Fotowetter-Karte (seit 1.78): schwarzer Rahmen, gestrichelt = „möglich“ (Abendrot) ---- */
+.foto-card { border-color: currentColor; }
+.foto-card.foto-unsure { border-style: dashed; }
+.foto-card .tr-main { min-width: 0; }
+
 /* ---- Warnungen aus NINA (seit 1.38, Variante B „Band“) ----
  * Rotes Band über die ganze Breite unter dem Kopf; das Symbol steht auf einem weißen Feld, weil seine
  * rote Kuppel sonst im Band verschwände. Normale Ansicht: eigene Zeile „band“ im Raster (die Tageskurve

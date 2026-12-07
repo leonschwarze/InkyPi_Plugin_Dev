@@ -28,6 +28,13 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.78] – Fotowetter-Karte und Weihnachtsmützen-Katze
+### FEATURE
+- Neue Karte „Fotowetter“ über den Terminen, wenn sich die Kamera lohnt: Neuschnee (Schnee über Nacht, höchstens 1,5 °C), Nebel (Sicht unter 1 km), Raureif am Morgen oder mögliches Abendrot (halb offener Himmel, trocken, gute Sicht; gestrichelt, weil hohe Wolken in der Vorhersage fehlen). Abends zeigt sie den nächsten Tag („Foto morgen: …“). An einem schlichten klaren Tag erscheint keine Karte. (Einstellungen → Wetter → Fotowetter)
+- Heiligabend-Bild: Die Katze sitzt mit Weihnachtsmannmütze am Ufer.
+### UPGRADE
+- Neue Einstellung `fotoEnabled` (cfgVersion 32, Standard an), kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.77] – Tastenseiten: Bildzeit im Log aufgeteilt
 ### ÄNDERUNG
 - Das Log der Wetterseite (Taste B) und der Abfahrtsseite (Taste C) teilt die Zeit „Bild“ auf: `bauen` (Seite zusammensetzen), `Chromium` (Browser starten, Seite zeichnen, Screenshot) und die Größe der Seite, z. B. `Bild 9.9 s (bauen 0.4, Chromium 9.1, Seite 21 kB)`. So lässt sich auf dem Gerät erkennen, wo die Wartezeit entsteht. Am Bild selbst ändert sich nichts.

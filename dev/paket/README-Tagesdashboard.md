@@ -38,7 +38,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 
 ### Wetterkarten (erscheinen nur bei Bedarf)
 
-Regenradar, Schnee-Karte, Luftqualität, Pollenflug, Lauf-Fenster, Glätte-Hinweis fürs Rad, ungewöhnliche Wärme oder Kälte, Wetter-Meilensteine (erster Frost, erster Sommertag …) und Warnungen des Bevölkerungsschutzes (NINA) als rotes Band.
+Regenradar, Schnee-Karte, Luftqualität, Pollenflug, Lauf-Fenster, Glätte-Hinweis fürs Rad, Fotowetter (Neuschnee, Nebel, Raureif, Abendrot), ungewöhnliche Wärme oder Kälte, Wetter-Meilensteine (erster Frost, erster Sommertag …) und Warnungen des Bevölkerungsschutzes (NINA) als rotes Band.
 
 ### Besondere Bilder
 

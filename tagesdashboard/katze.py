@@ -663,6 +663,14 @@ def karte():
     return 40, 44, _sitting_body() + _head(20, 12, eyes="none") + eyes + paper
 
 
+def weihnachtsmuetze():
+    """Heiligabend (nur im Festbild, nicht in POSES): rote Weihnachtsmannmütze, weißer Rand, Zipfel mit Bommel."""
+    cap = (f'<path fill="{RED}" stroke="currentColor" d="M9.5 5 Q10 -4.5 20 -5 Q28 -5 33 -1 Q37 2.5 37.5 8 Q33 5.5 30.5 5 Z"/>'
+           f'<path fill="var(--bg)" stroke="currentColor" d="M8.5 4 H31.5 V8.2 H8.5 Z"/>'
+           f'<circle fill="var(--bg)" stroke="currentColor" cx="37.5" cy="10.5" r="3.2"/>')
+    return 42, 52, f'<g transform="translate(0 8)">{_sitting_body()}{_head(20, 13)}{cap}</g>'
+
+
 def nachtmuetze():
     """Später Abend: blaue Zipfelmütze mit gelbem Bommel, Augen fallen zu."""
     cap = (f'<path fill="{BLUE}" stroke="currentColor" d="M9.5 5.5 Q11 -4 22 -4.5 Q31 -4.5 37 4 Q38.5 7 36.5 10'

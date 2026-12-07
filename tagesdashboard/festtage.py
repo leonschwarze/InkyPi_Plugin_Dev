@@ -221,6 +221,20 @@ def scene_weihnachten(W, H, seed=0, greeting="Frohe Weihnachten", bonn=True):
                                (W - W * 0.13 - H * 0.2, H - H * 0.62, W, H)]):
             out.append(snowflake(x, y, r))
             flakes += 1
+    # Katze mit Weihnachtsmannmütze am Ufer (seit 1.78): weiße Linien auf dem dunklen Fluss, Körper in Schwarz
+    try:
+        try:
+            from . import katze as _katze
+        except ImportError:
+            from plugins.tagesdashboard import katze as _katze
+        cw, ch, body = _katze.weihnachtsmuetze()
+        k = 1.6 if not port else 1.3
+        cx0, cy0 = W * (0.30 if not port else 0.36), bank - 1
+        out.append(f'<g transform="translate({cx0 - cw * k / 2:.1f} {cy0 - ch * k:.1f}) scale({k})" '
+                   f'style="color:{WHITE};--bg:{BLACK};--cat-red:{RED};--cat-yellow:{YELLOW};--cat-blue:#0082C9" '
+                   f'stroke-width="1.0">{body}</g>')
+    except Exception:  # Zusatz: das Festbild darf nie an der Katze scheitern
+        pass
     # Lichterkette oben
     out.append(fairy_lights(W, -2, 16, [RED, YELLOW, GREEN, WHITE], WHITE, n_swags=2 if not port else 1,
                             per=9 if not port else 10))

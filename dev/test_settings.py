@@ -412,6 +412,14 @@ DB_CASES.update({
     "v31 Grußkarten an, leere Liste": {**_V30, "cfgVersion": "31", "grussEnabled": "true", "grussCards": "[]"},
 })
 
+# 1.78: Fotowetter-Karte (cfgVersion 32) – bei v31 unbekannt, also Standard an; bei v32 abgewählt = aus
+_V31 = {**DB_CASES["v31 Grußkarten an, zwei Karten"]}
+DB_CASES.update({
+    "v31 Fotowetter noch unbekannt": dict(_V31),
+    "v32 Fotowetter aus": {**_V31, "cfgVersion": "32", "fotoEnabled": None},
+    "v32 Fotowetter an": {**_V31, "cfgVersion": "32", "fotoEnabled": "true"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

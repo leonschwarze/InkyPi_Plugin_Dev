@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="31" />
+<input type="hidden" name="cfgVersion" value="32" />
 
 <div class="st">
 
@@ -138,6 +138,7 @@
     </div>
     <div class="st-hint">Der DWD berechnet den UV-Index nur für ausgewählte Orte. Liegt dein Ort nicht dabei, trag den nächstgelegenen ein (z. B. Köln). Ohne Treffer zeigt die Kachel die Bewölkung.</div>
     <label class="st-check"><input type="checkbox" class="db-check" name="iceEnabled" value="true" data-default="true" data-since="24"><span>Glätte-Hinweis fürs Rad <span class="st-note">morgens (5–10 Uhr) eine Karte über den Terminen, wenn Reif, überfrierende Nässe oder Schnee drohen; entfällt, wenn der DWD selbst vor Glätte warnt</span></span></label>
+    <label class="st-check"><input type="checkbox" class="db-check" name="fotoEnabled" value="true" data-default="true" data-since="32"><span>Fotowetter <span class="st-note">eine Karte, wenn sich die Kamera lohnt: Neuschnee, Nebel, Raureif am Morgen oder mögliches Abendrot (die Vorhersage kennt hohe Wolken nicht, deshalb „möglich“)</span></span></label>
     <label class="st-check"><input type="checkbox" class="db-check" name="runEnabled" value="true" data-default="true" data-since="24"><span>Lauf-Fenster <span class="st-note">eine Karte mit der besten Zeit für eine Runde draußen: hell, trocken, −3 bis 26 °C, nicht zu windig, nicht glatt und ohne Termin (30 min Puffer)</span></span></label>
     <div class="st-sub" data-parent="runEnabled">
         <div class="st-line">

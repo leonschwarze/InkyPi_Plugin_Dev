@@ -106,7 +106,7 @@ def main():
     ap.add_argument("plugin", choices=PLUGINS)
     ap.add_argument("--inkypi", default=os.environ.get("INKYPI_DIR", str(REPO.parent / "InkyPi")))
     ap.add_argument("--time", default="2026-11-10 15:07", help='feste Uhrzeit, z. B. "2026-11-10 21:12"')
-    ap.add_argument("--scenario", default="herbst", choices=["herbst", "winter", "sommer", "ruhig", "klar", "trocken", "nebel", "bedeckt", "regenbogen", "gewitter", "nebeltag", "reif", "regennacht"])
+    ap.add_argument("--scenario", default="herbst", choices=["herbst", "winter", "sommer", "ruhig", "klar", "trocken", "nebel", "bedeckt", "regenbogen", "gewitter", "nebeltag", "reif", "regennacht", "gold", "abendrot", "neuschnee", "fotonebel"])
     ap.add_argument("--sizes", default="800x480,480x800v,1600x1200")
     ap.add_argument("--ort", default="bonn", choices=sorted(ORTE),
                     help="Tagesdashboard: anderer Wetter-Ort (Koordinaten, Bundesland, Name in den Wetterdaten); "

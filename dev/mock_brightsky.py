@@ -17,6 +17,8 @@ Die beiden letzten sind für die Wäsche-Karte; sie haben keine Warnungen.
 "reif" (seit 1.37): klare, feuchte Frostnacht bis heute Abend trocken – morgens Reif (Glätte-Hinweis), mittags
 Lauf-Fenster.
 "nebel" und "bedeckt" (wie herbst, aber die kommende Nacht neblig bzw. bedeckt) für das Nachtbild.
+"gold", "abendrot", "neuschnee", "fotonebel" (seit 1.78): Fotowetter-Karte – klarer Tag mit tiefer Sonne, halb offener
+Himmel zum Sonnenuntergang, Schnee in der Nacht bis 7 Uhr, Nebel bis 11 Uhr mit Sicht 350 m.
 "regennacht" (seit 1.43): Regen und volle Bewölkung von 17 bis 9 Uhr – Mond verdeckt, Dachkatze im Nachtbild.
 """
 import math
@@ -42,6 +44,8 @@ def hourly(now, scenario="herbst", shift=None):
             base, amp = -3 + day * 0.4, 3
         elif scenario == "sommer":
             base, amp = 24 + (day % 3), 7
+        elif scenario == "neuschnee" and day <= 1:  # seit 1.78: Frost, Schnee in der Nacht (Fotowetter)
+            base, amp = -2, 2
         elif scenario == "reif" and day <= 1:  # seit 1.37: klare Frostnacht, morgens Reif (Glätte-Hinweis)
             base, amp = 0.5, 4
         else:
@@ -86,6 +90,17 @@ def hourly(now, scenario="herbst", shift=None):
             cloud = 15 if not (day == 0 and hour >= 17) else 60
             icon = ("clear-day" if is_day else "clear-night") if cloud < 30 else icon
             sunshine = 50 if is_day else 0
+        # seit 1.78 (Fotowetter): trockener Tag mit tiefer Sonne („gold“, klar), halb offener Himmel („abendrot“),
+        # Schnee in der Nacht bis 7 Uhr („neuschnee“), Nebel bis 11 Uhr mit Sicht 350 m („fotonebel“)
+        if scenario in ("gold", "abendrot") and day == 0:
+            cloud, precip, prob = (15 if scenario == "gold" else 55), 0, 5
+            icon = ("clear-day" if cloud < 30 else "partly-cloudy-day") if is_day else \
+                   ("clear-night" if cloud < 30 else "partly-cloudy-night")
+            sunshine = 50 if is_day else 0
+        if scenario == "neuschnee" and day == 0:
+            icon, cloud, precip, prob = ("snow", 100, 0.4, 80) if hour < 7 else ("cloudy", 85, 0, 10)
+        if scenario == "fotonebel" and day == 0 and hour < 11:
+            icon, cloud, precip, prob = "fog", 100, 0, 10
         if scenario == "winter" and icon == "rain":
             icon = "snow"
         if is_day and cloud < 80 and day != 1:
@@ -114,7 +129,7 @@ def hourly(now, scenario="herbst", shift=None):
             "relative_humidity": rh,
             "sunshine": sunshine,
             "temperature": round(temp, 1),
-            "visibility": 24000,
+            "visibility": 350 if scenario == "fotonebel" and icon == "fog" else 24000,
             "wind_direction": 230,
             "wind_gust_speed": 38 if not (day == 0 and hour >= 17) else 45,
             "wind_speed": wind,

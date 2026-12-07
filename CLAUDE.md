@@ -53,6 +53,7 @@ tagesdashboard/        Wetter + Kalender auf einem Bild, eigenständig installie
   iss.py                 ISS-Überflug fürs Nachtbild: Celestrak-TLE, SGP4, Sichtbarkeit, Textzeile, gestrichelte Bahn (seit 1.23)
   polarlicht.py          Polarlicht fürs Nachtbild (seit 1.37): Kp-Vorhersage der NOAA, dunkle Stunden, Schwelle Kp 7/8, Vorhang-SVG
   laufen.py              Lauf-Fenster (seit 1.37): beste freie, helle, trockene Spanne des Fokustags, Karte über den Terminen
+  foto.py                Fotowetter-Karte (seit 1.78): Neuschnee, Nebel, Raureif, Abendrot aus Stundenwerten und Sonnenzeiten; Goldene Stunde allein ist kein Anlass (Leons Wahl); Karte wie Lauf-Fenster (`.laundry.foto-card`), Abendrot gestrichelt; Katze mit Weihnachtsmütze im Heiligabend-Bild (`katze.weihnachtsmuetze`, nicht in POSES)
   glaette.py             Glätte-Hinweis fürs Rad (seit 1.37): Reif, überfrierende Nässe, Schnee, 5–10 Uhr; DWD-Glättewarnung hat Vorrang
   nina.py                Warnungen aus NINA (seit 1.38): Kreis per Regionalschlüssel, Gebiet gegen den Wetter-Ort (Punkt im Polygon), Band in jeder Ansicht
   feierabend.py          Feierabend-Schwelle (seit 1.47): Ende des letzten heutigen Termins, Zeile „Feierabend seit … · N Termine“ unter „Heute“, Cache-Grenze, Häkchen-SVG
@@ -104,6 +105,7 @@ dev/                   Testwerkzeuge (nicht Teil der Plugins)
   test_sicherheit.py     Schutz des App-Passworts Ende zu Ende gegen einen Schein-Server, Heimnetz-Regeln, dichte Serien, Log ohne Termintitel (seit 1.33)
   test_gestern.py        Vergleich mit dem Vortag ohne Rendern (Schwelle, Abdeckung, abends, Zeitumstellung, Abrufzeitraum)
   test_kacheln.py        Wetterkacheln seit 1.36 ohne Rendern (Wind · Böen, UV erst ab 3 und zuletzt, keine Ersatzkachel Bewölkung, abends)
+  test_foto.py           Fotowetter ohne Rendern (seit 1.78; Motive, Rangfolge, Zeitfenster, Sonne fehlt; Szenarien neuschnee, fotonebel, abendrot, gold in mock_brightsky)
   test_laufen.py         Lauf-Fenster und Glätte-Hinweis ohne Rendern (seit 1.37; Regeln, Puffer, „jetzt bis“, Szenario reif)
   test_polarlicht.py     Polarlicht ohne Rendern (seit 1.37; Formate, Schwellen, Wolken, Ausfall, Cache, Zeichnung pixelgleich ohne)
   test_nina.py           Warnungen aus NINA ohne Rendern (seit 1.38; Polygon, Abruf, Filter, Status, Signatur; generate_image: neue Warnung bricht Bild- und Nachtbild-Cache)
@@ -186,7 +188,7 @@ python dev/sync_lib.py --check  # vor dem Commit: sind die Kopien aktuell?
 ### Konventionen in `settings.html`
 
 - Ein verstecktes Feld `cfgVersion` markiert gespeicherte Einstellungen und ihr Format (0 = ohne Feld, ganz alte Instanzen). Checkboxen haben `value="true"`. Nicht angehakte Checkboxen werden vom Browser nicht gesendet, deshalb gilt: Ist `cfgVersion` vorhanden, bedeutet ein fehlender Schlüssel „aus“, sonst gilt der Standardwert aus `DEFAULTS` im Python-Code.
-- **Neue Checkbox:** `cfgVersion` erhöhen, Schlüssel in `SINCE_VERSION` (Python) eintragen und `data-since` an der Checkbox setzen. Ist die gespeicherte Version älter, gilt der Standard statt „fehlt = aus“. Alle drei Plugins haben diesen Mechanismus (Dashboard aktuell 30, Konstante `CFG_VERSION` in `tagesdashboard.py`; Wetter 2, Kalender 1).
+- **Neue Checkbox:** `cfgVersion` erhöhen, Schlüssel in `SINCE_VERSION` (Python) eintragen und `data-since` an der Checkbox setzen. Ist die gespeicherte Version älter, gilt der Standard statt „fehlt = aus“. Alle drei Plugins haben diesen Mechanismus (Dashboard aktuell 32, Konstante `CFG_VERSION` in `tagesdashboard.py`; Wetter 2, Kalender 1).
 - **Schlüssel umbenennen oder Bedeutung ändern:** nie stillschweigend. `cfgVersion` erhöhen und die Regel doppelt einbauen: `migrate_settings()` im Python-Code (am Anfang von `generate_image`, gibt eine Kopie zurück) und `migrate()` in `settings.html` (vor dem Vorbelegen). Beide Stellen müssen dasselbe tun. Werte, die durch die Migration ihre Wirkung verlieren, nicht wegwerfen, sondern auf der Seite zum Übernehmen anbieten (Beispiel: Wetter-Titel). Danach `python dev/test_settings.py` mit einem Fall für die alte Version erweitern.
 - Beispiel Wetter, cfgVersion 2 (seit 1.10): Das Titel-Radio `titleSelection` ist entfallen, `customTitle` leer = Ortsname vom DWD. Alte Daten: Titel nur übernehmen, wenn `titleSelection == "custom"` war (Standard war „auto“). Die Ortssuche füllt das Titelfeld nicht mehr aus, ein gefülltes Feld wäre jetzt ein eigener Titel.
 - Vorbelegung per JavaScript aus `pluginSettings`, wenn `loadPluginSettings` gesetzt ist. Textfelder und Auswahllisten des Dashboards bekommen ihren Standard aus dem JS-Objekt `DEFAULTS` (Schlüssel = `id` des Feldes).

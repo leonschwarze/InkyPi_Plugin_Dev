@@ -180,7 +180,12 @@ def walk_minutes(station, home, arrive, tz, now, session=None):
                 logger.info("Reise: ÖPNV-Auskunft nicht erreichbar (%s) – Weg aus der Luftlinie geschätzt", exc)
                 best = None
             if best:
-                minutes, guessed = max(1, math.ceil((arrive - best["depart"]).total_seconds() / 60)), False
+                asked = max(1, math.ceil((arrive - best["depart"]).total_seconds() / 60))
+                if anfahrt.plausible(asked, home, pos):
+                    minutes, guessed = asked, False
+                else:  # z. B. Wartezeit oder falscher Treffer: lieber die Luftlinie als ein Weg von Stunden
+                    logger.info("Reise: ÖPNV-Auskunft %d min für %.0f km Luftlinie unglaubwürdig – Schätzung",
+                                asked, anfahrt.distance_km(home, pos))
     except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
         logger.info("Reise: Weg zum Bahnhof nicht berechenbar (%s)", exc)
     _WEG[key] = (_time.time() + (WEG_TTL if not guessed else 900), minutes, guessed)

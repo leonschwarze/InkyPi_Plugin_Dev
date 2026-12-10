@@ -60,6 +60,10 @@ _BIKE = {}       # (von, nach) -> (gültig bis, Minuten)
 _TRANSIT = {}    # (von, nach, Ankunft) -> (gültig bis, Ergebnis)
 BIKE_TTL = 7 * 24 * 3600
 GEO_FAIL_TTL = 3600
+GEO_CANDIDATES = 5        # Treffer der Ortssuche, aus denen der nahe gewählt wird (pick_nearby)
+NEARBY_KM = 40            # „in der Nähe von Zuhause“ für Orte, die Bonn oder eine 53xxx-Postleitzahl nennen
+PLAUSIBLE_FACTOR = 3      # eine Auskunft gilt als unglaubwürdig, wenn sie mehr als 3-mal so lang ist wie die Schätzung …
+PLAUSIBLE_EXTRA = 60      # … plus diese Minuten (siehe plausible)
 
 
 def hm(dt):
@@ -205,12 +209,12 @@ def resolve(session, location, cfg):
     hit = _GEO.get(key)
     if hit is not None and (hit[0] is not None or hit[1] > _time.time()):
         return hit[0]
-    params = {"text": text, "language": "de", "numResults": 1}
+    params = {"text": text, "language": "de", "numResults": GEO_CANDIDATES}
     if cfg.get("home"):
         params["place"] = f"{cfg['home'][0]},{cfg['home'][1]}"
     try:
         found = _get(session, "/api/v1/geocode", params)
-        pos = (float(found[0]["lat"]), float(found[0]["lon"])) if found else None
+        pos = pick_nearby(found, text, cfg.get("home"))
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
         logger.warning("Anfahrt: Ort %r nicht gefunden: %s", text, exc)
         status.fail(NAME, f"Ort: {exc}")
@@ -218,6 +222,31 @@ def resolve(session, location, cfg):
     status.ok(NAME)  # auch ohne Treffer: Transitous hat geantwortet
     _GEO[key] = (pos, _time.time() + GEO_FAIL_TTL)
     return pos
+
+
+def pick_nearby(found, text, home):
+    """Treffer der Ortssuche -> (lat, lon) oder None.
+
+    Straßennamen gibt es in vielen Städten. Nennt der Ort aber Bonn oder eine Bonner Postleitzahl (53xxx), wird
+    der erste Treffer in der Nähe von Zuhause genommen – sonst der erste Treffer überhaupt. So landet
+    „Flemingstraße 20, 53123 Bonn“ nicht bei einer gleichnamigen Straße in einer anderen Stadt (die Wegzeit wäre
+    dann Stunden statt Minuten)."""
+    cands = []
+    for hit in found or []:
+        try:
+            cands.append((float(hit["lat"]), float(hit["lon"])))
+        except (KeyError, ValueError, TypeError):
+            continue
+    if not cands:
+        return None
+    if home and re.search(r"\bbonn\b|\b53\d{3}\b", text.lower()):
+        near = [c for c in cands if distance_km(home, c) <= NEARBY_KM]
+        if near:
+            if near[0] != cands[0]:
+                logger.warning("Anfahrt: Ort %r – erster Treffer %.0f km von Zuhause, nehme den näheren", text,
+                               distance_km(home, cands[0]))
+            return near[0]
+    return cands[0]
 
 
 def distance_km(a, b):
@@ -232,6 +261,11 @@ def estimate(a, b, mode):
     if mode == "bike":
         return max(3, math.ceil(d * 1.3 / 15 * 60) + 2)
     return max(8, math.ceil(d * 1.4 / 14 * 60) + 12)
+
+
+def plausible(minutes, a, b):
+    """Passt die Dauer einer ÖPNV-Auskunft zur Luftlinie? Wer in Bonn von A nach B will, braucht keine 4 Stunden."""
+    return minutes <= estimate(a, b, "transit") * PLAUSIBLE_FACTOR + PLAUSIBLE_EXTRA
 
 
 def _key(p):
@@ -431,6 +465,15 @@ def plan(events, records, now, tz, cfg, session=None):
                 except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
                     logger.warning("Anfahrt: ÖPNV-Verbindung nicht abrufbar (%s) – Schätzung", exc)
                     status.fail(NAME, f"ÖPNV: {exc}")
+                if res:
+                    total = (leg["arrive"] - res["depart"]).total_seconds() / 60
+                    logger.info("Anfahrt: ÖPNV %s → %s: Abfahrt %s, Ankunft %s (%.0f min, Luftlinie %.1f km)",
+                                _key(leg["from"]), _key(leg["to"]), res["depart"].strftime("%H:%M"),
+                                leg["arrive"].strftime("%H:%M"), total, distance_km(leg["from"], leg["to"]))
+                    if not plausible(total, leg["from"], leg["to"]):
+                        logger.warning("Anfahrt: ÖPNV-Auskunft %.0f min für %.1f km Luftlinie – unglaubwürdig, Schätzung",
+                                       total, distance_km(leg["from"], leg["to"]))
+                        res = None
                 if res:
                     leg.update(depart=res["depart"], how="zu Fuß" if res["walk"] else res["line"], approx=False, ride=res)
                 else:

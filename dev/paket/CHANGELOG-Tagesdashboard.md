@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.80] – Unglaubwürdige Wegzeiten der Anfahrt
+### BUGFIX
+- Die Anfahrt plante für Ziele in der eigenen Stadt teilweise Aufbruchzeiten von mehreren Stunden vor dem Termin. Zwei Ursachen sind abgesichert: Straßennamen gibt es in vielen Städten – nennt der Ort der Terminadresse die eigene Stadt oder eine Postleitzahl der Region, nimmt die Ortssuche jetzt den ersten Treffer in der Nähe des Startorts statt blind den ersten überhaupt. Und eine ÖPNV-Auskunft, die mehr als dreimal so lang dauert wie die Schätzung aus der Luftlinie plus eine Stunde, gilt als unglaubwürdig: Dann steht eine geschätzte Zeit mit „ca.“ da. Dasselbe gilt für den Weg zum Bahnhof bei Zugfahrten aus dem Kalender.
+### DOKU
+- Das Log nennt je ÖPNV-Weg Abfahrt, Ankunft, Dauer und Luftlinie (nur Koordinaten, keine Adressen), damit sich ein Ausreißer künftig nachvollziehen lässt.
+### UPGRADE
+- Keine neuen Einstellungen (cfgVersion 33), kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.79] – Zugfahrten aus dem Kalender
 ### FEATURE
 - Zugfahrten, die der DB Navigator als Kalendertermin exportiert hat, erscheinen als Zugkarte mit Live-Daten (Verspätung, Gleis, Ausfall, Störungsmeldungen), ohne dass etwas eingestellt werden muss. Erkannt wird ein Termin an einer Zeile mit Zugnummer („ICE 316“) und darunter „Ab 9:43 Bahnhof“ in der Beschreibung; bei mehreren Abschnitten zählt der erste. (Zug → „Zugfahrten aus dem Kalender zeigen“)

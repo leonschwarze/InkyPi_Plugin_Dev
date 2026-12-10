@@ -141,6 +141,17 @@ def parse(event):
             "dep": dep, "arr": arr, "platform": platform, "arr_platform": arr_platform}
 
 
+def first_on(events, day):
+    """Erste Zugfahrt am Kalendertag `day` (date) oder None. Ohne Netz und ohne Fenster – für den Chip im Nachtbild
+    und in der Wochenvorschau (seit 1.81); dort zählt nur der erste Zug des Tages."""
+    best = None
+    for ev in events or []:
+        trip = parse(ev)
+        if trip and trip["dep"].date() == day and (best is None or trip["dep"] < best["dep"]):
+            best = dict(trip, event=ev)  # event: der Rohtermin, damit die Terminzeile ausgeblendet werden kann
+    return best
+
+
 # ----------------------------------------------------------------------
 # Weg zum Bahnhof und Fenster
 # ----------------------------------------------------------------------

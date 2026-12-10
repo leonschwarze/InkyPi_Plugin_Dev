@@ -32,7 +32,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Wetter am Zielort | Wetter bei Terminen ab 30 km Entfernung | an |
 | Anfahrt | Wann man losmuss, Rad oder ÖPNV | aus |
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
-| Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später | an |
+| Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später; die Fahrten des nächsten Tages stehen auch im Nachtbild und in der Wochenvorschau | an |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
 | Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt | an |

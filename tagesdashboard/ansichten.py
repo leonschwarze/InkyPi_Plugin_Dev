@@ -141,13 +141,44 @@ def train_chip(train_cfg, d):
     return f"{train_cfg['label']} {train_cfg['dep'].hour}:{train_cfg['dep'].minute:02d}"
 
 
-def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5):
+def _train_pick(train_cfg, trip_on, d):
+    """(Abfahrt in Minuten, Chip, „ab Bahnhof“, Kalenderfahrt oder None) des gezeigten Zuges, sonst None."""
+    cands = []
+    trip = trip_on(d) if trip_on else None
+    if trip:
+        cands.append((trip["dep"].hour * 60 + trip["dep"].minute,
+                      f"{trip['label']} {trip['dep'].hour}:{trip['dep'].minute:02d}", f"ab {trip['station']}", trip))
+    chip = train_chip(train_cfg, d)
+    if chip:
+        cands.append((train_cfg["dep"].hour * 60 + train_cfg["dep"].minute, chip, f"ab {train_cfg['station']}", None))
+    return min(cands, key=lambda c: c[0]) if cands else None
+
+
+def train_line(train_cfg, trip_on, d):
+    """(Chip, „ab Bahnhof“) für den Tag d (seit 1.81): fester Zug oder erste Kalenderfahrt (reise.first_on), bei beiden
+    die frühere – für die Planung zu Hause zählt der erste Zug. Ohne Zug: (None, "")."""
+    best = _train_pick(train_cfg, trip_on, d)
+    return (best[1], best[2]) if best else (None, "")
+
+
+def without_train_event(items, train_cfg, trip_on, d):
+    """Termine des Tages ohne die Zeile der Kalenderfahrt, wenn deren Chip gezeigt wird (seit 1.82): der Chip sagt
+    dasselbe. Gewinnt der feste Zug, bleibt die Terminzeile stehen."""
+    best = _train_pick(train_cfg, trip_on, d)
+    if not best or best[3] is None:
+        return items
+    return [it for it in items if it.get("source") is not best[3]["event"]]
+
+
+def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5, trip_on=None):
     """Nachtbild für den kommenden Tag (vor Mittag: heute, sonst morgen)."""
     d = now.date() if now.hour < 12 else now.date() + timedelta(days=1)
     wx = day_summary(w, dwd, icons, records, d, "nt-icon") if records else None
     low = night_low(records, now) if records else None
     sr, _ = sun_cache(d) if sun_cache else (None, None)
+    items = without_train_event(items, train_cfg, trip_on, d)
     timed = [it for it in items if not it["all_day"]]
+    chip, chip_from = train_line(train_cfg, trip_on, d)
     return {
         "weekday": WOCHENTAGE[d.weekday()],
         "date": f"{d.day}. {MONATE[d.month - 1]}",
@@ -159,8 +190,8 @@ def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5
         "all_day": [it for it in items if it["all_day"]][:2],
         "events": timed[:max_events],
         "more": max(0, len(timed) - max_events),
-        "train": train_chip(train_cfg, d),
-        "train_from": f"ab {train_cfg['station']}" if train_chip(train_cfg, d) else "",
+        "train": chip,
+        "train_from": chip_from,
         "moon": moon(datetime.combine(now.date(), time(23), tzinfo=now.tzinfo)),
     }
 
@@ -224,7 +255,7 @@ def free_text(free):
 
 
 def week(now, records, day_items, w, dwd, icons, train_cfg, per_row=3, has_calendar=True, evening=EVENING,
-         snow_days=None):
+         snow_days=None, trip_on=None):
     """Wochenvorschau: die nächsten Tage Mo–So (sonntags: ab morgen).
 
     evening: Fenster für die freien Abende oder None (Schalter aus); ohne Kalender keine Aussage.
@@ -237,8 +268,9 @@ def week(now, records, day_items, w, dwd, icons, train_cfg, per_row=3, has_calen
     snow = snow_days(records, [start + timedelta(days=i) for i in range(7)]) if snow_days and records else {}
     for i in range(7):
         d = start + timedelta(days=i)
-        items = day_items(d)
-        if show_free and free_evening(items, d, now.tzinfo, evening):
+        all_items = day_items(d)
+        items = without_train_event(all_items, train_cfg, trip_on, d)
+        if show_free and free_evening(all_items, d, now.tzinfo, evening):  # die Fahrt zählt als Termin
             free.append(KURZ[d.weekday()])
         wx = day_summary(w, dwd, icons, records, d) if records else None
         if d in snow:
@@ -252,7 +284,7 @@ def week(now, records, day_items, w, dwd, icons, train_cfg, per_row=3, has_calen
             "wx": wx,
             "items": items[:per_row],
             "more": max(0, len(items) - per_row),
-            "train": train_chip(train_cfg, d),
+            "train": train_line(train_cfg, trip_on, d)[0],
         })
     end = start + timedelta(days=6)
     span = (f"{start.day}.–{end.day}. {MONATE[end.month - 1]}" if start.month == end.month

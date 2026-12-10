@@ -949,6 +949,7 @@ class Tagesdashboard(BasePlugin):
                               snow_caps=bool(snow_data) and mode == "night" and schnee.caps(
                                   snow_data, now, ansichten.window_end(now, *night_win) if night_win else now + timedelta(hours=7)),
                               snow_week=(snow_data,) if mode == "week" and flag("snowWeek") else None,
+                              trip_on=(lambda day: reise.first_on(events, day)) if reise_cfg else None,
                               run_file=laufbilanz.clean_path(opt("runFile")) if flag("runLogEnabled") else None,
                               # seit 1.43: lebende Stadt; weiße Gipfel, wenn auf dem Ölberg Schnee liegt
                               live_city=flag("liveCity"),
@@ -1390,7 +1391,7 @@ class Tagesdashboard(BasePlugin):
     def special_view(self, params, mode, now, tz, events, weather, train_cfg, cal_error, art=False, night_end=None,
                      moon_cat=False, meteors=False, eclipses=False, planets=False, iss_pos=None, river=None,
                      polar=None, pi=False, free_win=None, dims=(800, 480), load=False, run_file=None,
-                     snow_caps=False, snow_week=None, live_city=False, peaks=False, kp_min=7):
+                     snow_caps=False, snow_week=None, live_city=False, peaks=False, kp_min=7, trip_on=None):
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"})
         records = weather["records"] if weather else []
         w = weather["dwd_plugin"] if weather else None
@@ -1401,7 +1402,7 @@ class Tagesdashboard(BasePlugin):
         if mode == "night":
             d = now.date() if now.hour < 12 else now.date() + timedelta(days=1)
             params["night"] = ansichten.night(now, records if w else [], items_on(d), w, dwd, icons, train_cfg,
-                                              weather["sun_cache"] if weather else None)
+                                              weather["sun_cache"] if weather else None, trip_on=trip_on)
             if art:
                 wx = nachtgrafik.night_weather(records, now, night_end or now + timedelta(hours=7)) if records else None
                 meteor_info = meteore.active(d) if meteors else None
@@ -1483,7 +1484,8 @@ class Tagesdashboard(BasePlugin):
             portrait = params["orientation"] == "portrait"
             params["week"] = ansichten.week(now, records if w else [], items_on, w, dwd, icons, train_cfg,
                                             per_row=4 if portrait else 3, has_calendar=not cal_error,
-                                            evening=free_win, snow_days=schnee.snow_days if snow_week else None)
+                                            evening=free_win, snow_days=schnee.snow_days if snow_week else None,
+                                            trip_on=trip_on)
             if snow_week:  # Wo liegt Schnee? (seit 1.42, Variante C) und 15.–24.12. weiße Weihnachten
                 try:
                     params["snow_line"] = schnee.umland(snow_week[0], now)

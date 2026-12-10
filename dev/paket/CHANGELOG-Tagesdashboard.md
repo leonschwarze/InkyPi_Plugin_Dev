@@ -28,6 +28,18 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.82] – Keine doppelte Terminzeile bei der Zugfahrt
+### ÄNDERUNG
+- Zeigt das Nachtbild oder die Wochenvorschau den Chip einer Kalenderfahrt, entfällt die Terminzeile derselben Fahrt, weil der Chip dasselbe sagt. Andere Termine bleiben, ebenso die Terminzeile, wenn der feste Zug früher fährt und deshalb den Chip stellt. Die Fahrt zählt für „freie Abende“ weiter als Termin.
+### UPGRADE
+- Keine neue Einstellung, kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
+## [1.81] – Zugfahrten des nächsten Tages im Nachtbild
+### FEATURE
+- Das Nachtbild und die Wochenvorschau zeigen die erste Zugfahrt des Tages aus dem Kalender als Chip („ICE 316 9:43 ab Köln Hbf“), genau wie den festen Zug. Gibt es am selben Tag einen festen Zug und eine Kalenderfahrt, steht die frühere da. Ohne Kalenderfahrt bleiben beide Bilder unverändert. (Zug → „Zugfahrten aus dem Kalender zeigen“)
+### UPGRADE
+- Keine neue Einstellung, kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.80] – Unglaubwürdige Wegzeiten der Anfahrt
 ### BUGFIX
 - Die Anfahrt plante für Ziele in der eigenen Stadt teilweise Aufbruchzeiten von mehreren Stunden vor dem Termin. Zwei Ursachen sind abgesichert: Straßennamen gibt es in vielen Städten – nennt der Ort der Terminadresse die eigene Stadt oder eine Postleitzahl der Region, nimmt die Ortssuche jetzt den ersten Treffer in der Nähe des Startorts statt blind den ersten überhaupt. Und eine ÖPNV-Auskunft, die mehr als dreimal so lang dauert wie die Schätzung aus der Luftlinie plus eine Stunde, gilt als unglaubwürdig: Dann steht eine geschätzte Zeit mit „ca.“ da. Dasselbe gilt für den Weg zum Bahnhof bei Zugfahrten aus dem Kalender.

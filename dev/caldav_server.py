@@ -209,12 +209,16 @@ def seed(home, base):
     put("arbeit", ev("Haushaltsklausur mit ausführlicher Beratung aller Einzelpläne und Investitionsprogramme",
                      f"{d(2)}T090000", f"{d(2)}T170000", "Gustav-Stresemann-Institut"))
     if "reise" in os.environ.get("DEV_PROTO", ""):
+        # DEV_PROTO=reise-morgen (seit 1.81): dieselbe Fahrt, aber erst morgen (Nachtbild) bzw. am Montag nach heute
+        # (Wochenvorschau: reise-woche); sonst heute.
+        _off = 1 if "reise-morgen" in os.environ.get("DEV_PROTO", "") else 0
+        _off = (7 - base.weekday()) % 7 or 7 if "reise-woche" in os.environ.get("DEV_PROTO", "") else _off
         # DEV_PROTO=reise (seit 1.79): Zugfahrt heute, so wie der DB Navigator sie exportiert (Zeiten wie im echten
         # Beispiel: ICE 316 ab Köln Hbf 9:43, an Bruxelles Midi 11:35). DEV_PROTO=reise-umstieg: zwei Abschnitte.
-        navi = (f"Köln Hbf ➞ Bruxelles Midi\n{d(0)[6:]}.{d(0)[4:6]}.{d(0)[:4]}\n2. Klasse\n\nICE 316\nNach Bruxelles Midi\n"
+        navi = (f"Köln Hbf ➞ Bruxelles Midi\n{d(_off)[6:]}.{d(_off)[4:6]}.{d(_off)[:4]}\n2. Klasse\n\nICE 316\nNach Bruxelles Midi\n"
                 "Ab 9:43 Köln Hbf, Gleis 5 D-G\nAn 11:35 Bruxelles Midi, Gleis 7\n\nDauer: 1h 52min\n\n"
                 "Alle Angaben ohne Gewähr. Fahrplanänderungen vorbehalten.")
-        put("personal", ev("Köln Hbf ➞ Bruxelles Midi", f"{d(0)}T094300", f"{d(0)}T113500", "Köln Hbf", desc=navi))
+        put("personal", ev("Köln Hbf ➞ Bruxelles Midi", f"{d(_off)}T094300", f"{d(_off)}T113500", "Köln Hbf", desc=navi))
     put("personal", ev("Nachtzug nach Wien", f"{d(2)}T221500", f"{d(3)}T073000", "Köln Hbf"))
     put("familie", ev("Wochenende in Wien", d(3), d(6), allday=True))
     put("arbeit", ev("Abgesagt: Planungsrunde", f"{d(1)}T140000", f"{d(1)}T150000", extra="\nSTATUS:CANCELLED"))

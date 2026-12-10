@@ -33,7 +33,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Anfahrt | Wann man losmuss, Rad oder ÖPNV | aus |
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
 | Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später; die Fahrten des nächsten Tages stehen auch im Nachtbild und in der Wochenvorschau | an |
-| Plan B beim Zug | Ausweichverbindung von zu Hause (ICE hervorgehoben), wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“ | an |
+| Plan B beim Zug | Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“ | an |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
 | Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt; fällt alles aus, zeichnet das Dashboard mit den zuletzt guten Daten weiter („Keine Verbindung seit …“) | an |
@@ -193,7 +193,7 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Neue Nextcloud-Adresse wird nicht angenommen | Erst speichern, dann aktualisieren; nach einem Umzug `sudo rm /usr/local/inkypi/src/config/nextcloud_pin.json` und neu speichern |
 | Seite „Abfahrt“ ohne Kartenausschnitt | Kacheln nicht ladbar: `journalctl -u inkypi.service | grep Kachel`; der Pi braucht Zugriff auf `tile.openstreetmap.org`; geladene Kacheln liegen 30 Tage in `kartenkacheln/` |
 | Seite „Abfahrt“ erscheint langsam | Zeiten im Log: `journalctl -u inkypi.service \| grep "Weiter: Zeiten"` (Daten = Netz, Karte, Bild, Farbwandlung) |
-| Zugkarte einer Kalenderfahrt erscheint nicht | Termin muss in der Beschreibung eine Zeile mit Zugnummer (`ICE 316`) und darunter `Ab 9:43 <Bahnhof>` haben (Export aus dem DB Navigator); `journalctl -u inkypi.service \| grep Reise` zeigt erkannte Fahrten mit dem Beginn der Karte |
+| Zugkarte einer Kalenderfahrt erscheint nicht | Termin muss in der Beschreibung entweder eine Zeile mit Zugnummer (`ICE 316`) und darunter `Ab 9:43 <Bahnhof>` haben (Export aus dem DB Navigator) oder die Zeilen `Zug: RB48` und `Abfahrt: <Bahnhof> um 11.12.2026, 08:54`; `journalctl -u inkypi.service \| grep Reise` zeigt erkannte Fahrten mit dem Beginn der Karte |
 | Welche Funktionen laufen wirklich? | Auf dem Pi `bash pi_pruefliste.sh 7` (Ordner `aktualisierung/`): je Funktion „läuft“, „FEHLER“, „unklar“ oder „keine Spur“ aus dem Journal der letzten 7 Tage |
 | Update wird nicht installiert | `sudo inkypi-update --verlauf` und `journalctl -u inkypi-update.service` |
 | Akzente falsch („Ã©“) | Das Dashboard setzt UTF-8 selbst; Plugin auf aktuellen Stand bringen |

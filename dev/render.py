@@ -123,6 +123,9 @@ def main():
     ap.add_argument("--reise", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "down"],
                     help="Tagesdashboard: Zugfahrt aus dem Kalender (Navigator-Export ICE 316 ab Köln Hbf 9:43, seit 1.79); "
                          "Zeit z. B. 08:40 wählen; DEV_REISE_WEG=aus lässt die ÖPNV-Auskunft ausfallen")
+    ap.add_argument("--reise-zug", choices=["ice", "rb48"], default="ice", dest="reise_zug",
+                    help="mit --reise: ice = Navigator-Export ICE 316 ab Köln Hbf (Standard); rb48 = Regionalzug RB 48 ab "
+                         "Bonn Hbf 8:54 im Format Zug:/Abfahrt:/Ankunft: (seit 1.85, Zeit z. B. 08:35; mit --planb Plan B nach Köln)")
     ap.add_argument("--strecke", default="ruhig", choices=["ruhig", "stoerung", "gesperrt", "baustelle", "behoben",
                                                           "beides", "down"],
                     help="Tagesdashboard mit --train: simulierte Streckenmeldungen der VRR-Auskunft (dev/mock_vrr.py)")
@@ -204,7 +207,7 @@ def main():
         shift = {1: args.gestern} if evening else {-1: -args.gestern}
     mock_brightsky.install(now, args.scenario, fail=args.fail == "wetter", fail_uv=args.fail == "uv", shift=shift)
     if args.reise:
-        os.environ["DEV_PROTO"] = (os.environ.get("DEV_PROTO", "") + ",reise").strip(",")
+        os.environ["DEV_PROTO"] = (os.environ.get("DEV_PROTO", "") + ",reise" + (",reise-rb48" if args.reise_zug == "rb48" else "")).strip(",")
     if args.train or args.reise:
         import mock_bahn
         mock_bahn.install(now, args.train or args.reise)
@@ -328,7 +331,7 @@ def main():
     if args.planb:
         tag += f"_planb-{args.planb}"
     if args.reise:
-        tag += f"_reise-{args.reise}"
+        tag += f"_reise-{args.reise}" + ("-rb48" if args.reise_zug == "rb48" else "")
     if args.news != "normal":
         tag += f"_news-{args.news}"
     if args.radar != "trocken":

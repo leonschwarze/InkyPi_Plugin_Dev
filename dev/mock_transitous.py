@@ -72,6 +72,37 @@ def _plan_dus(now, scenario):
     return {"itineraries": [ice, umsteigen, eigener, spaeter, gestrichen], "direct": []}
 
 
+def _plan_koeln(now, scenario):
+    """Plan B für die RB 48 (seit 1.85): Verbindungen von zu Hause nach Köln Hbf, Uhrzeiten fest für den Morgen am
+    Renderdatum. beide: ICE ab Siegburg/Bonn (an 9:20) und RE 5 (an 9:31); ice: nur der ICE; nichts: nur die RB 48
+    selbst und eine gestrichene Fahrt."""
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def t(h, m):
+        return _iso(day.replace(hour=h, minute=m))
+
+    def leg(mode, short, h, m, frm, sched=None, **extra):
+        return dict({"mode": mode, "routeShortName": short, "startTime": t(h, m), "scheduledStartTime": t(*(sched or (h, m))),
+                     "realTime": True, "from": {"name": frm}}, **extra)
+    ice = {"startTime": t(8, 42), "endTime": t(9, 20), "transfers": 1, "legs": [
+        {"mode": "WALK", "duration": 240},
+        leg("TRAM", "66", 8, 46, "Bonn, Rosental"),
+        leg("HIGHSPEED_RAIL", "ICE 523", 9, 1, "Siegburg/Bonn")]}
+    re5 = {"startTime": t(8, 44), "endTime": t(9, 31), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 300},
+        leg("BUS", "62", 8, 49, "Bonn, Rosental"), leg("REGIONAL_RAIL", "RE 5", 8, 57, "Bonn Hbf")]}
+    eigener = {"startTime": t(8, 44), "endTime": t(9, 47), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 300},
+        leg("BUS", "62", 8, 49, "Bonn, Rosental"), leg("REGIONAL_RAIL", "RB48", 9, 19, "Bonn Hbf", sched=(8, 54))]}
+    gestrichen = {"startTime": t(8, 40), "endTime": t(9, 15), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 240}, leg("HIGHSPEED_RAIL", "ICE 819", 8, 55, "Siegburg/Bonn", cancelled=True)]}
+    if scenario == "ice":
+        return {"itineraries": [ice, eigener], "direct": []}
+    if scenario == "nichts":
+        return {"itineraries": [eigener, gestrichen], "direct": []}
+    return {"itineraries": [ice, re5, eigener, gestrichen], "direct": []}
+
+
 def install(now, anfahrt, fail=None):
     def fake_get(session, path, params):
         if fail:
@@ -84,6 +115,8 @@ def install(now, anfahrt, fail=None):
         to = tuple(float(x) for x in params["toPlace"].split(","))
         if abs(to[0] - 51.22) < 1e-3 and params.get("arriveBy") != "true":
             return _plan_dus(now, os.environ.get("DEV_PLANB", "beide"))
+        if abs(to[0] - 50.9432) < 1e-3 and params.get("arriveBy") != "true" and os.environ.get("DEV_PLANB"):
+            return _plan_koeln(now, os.environ.get("DEV_PLANB", "beide"))
         name = next((k for k, v in PLACES.items() if abs(v[0] - to[0]) < 1e-4 and abs(v[1] - to[1]) < 1e-4), "bonn hbf")
         lines = LINES.get(name, [("BUS", "603")] * 3)
         base = now.astimezone(timezone.utc)

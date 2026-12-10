@@ -15,7 +15,16 @@ Aufbau eines Navigator-Termins (so exportiert, Beispiel mit erfundenen Zeiten):
                  Ab 9:43 Köln Hbf, Gleis 5 D-G
                  An 11:35 Bruxelles Midi, Gleis 7
                  Dauer: 1h 52min …
-Erkannt wird ein Abschnitt an drei Dingen: eine Zeile mit Gattung und Nummer („ICE 316“, „RE 5“),
+Zweites Format (seit 1.85, Regionalzüge, z. B. aus der Verbindungsauskunft geteilt):
+  Titel          RB48 nach Köln
+  Ort            Bonn Hbf
+  Beschreibung   Geplant: 11.12.2026, 08:54 bis 09:22, MEZ
+                 Zug: RB48
+                 Abfahrt: Bonn Hbf um 11.12.2026, 08:54
+                 Ankunft: Köln Hbf um 11.12.2026, 09:22
+  Hier steht das Datum in den Zeilen selbst; erkannt wird „Zug: …“ mit „Abfahrt: … um Datum, Zeit“ darunter.
+
+Erkannt wird ein Abschnitt (erstes Format) an drei Dingen: eine Zeile mit Gattung und Nummer („ICE 316“, „RE 5“),
 darunter „Ab <Zeit> <Bahnhof>“ (und meist „An <Zeit> <Bahnhof>“). Gebraucht wird nur der **erste
 Abschnitt**: Das Display hängt zu Hause, gezeigt wird also der Zug, den man als Erstes nimmt. Wie der
 Export mehrere Abschnitte (Umstiege) schreibt, ist nicht an einem echten Termin geprüft; die Suche
@@ -50,6 +59,10 @@ STOP_LINE = re.compile(r"^\s*(?P<kind>Ab|An)\s+(?P<h>\d{1,2})[:.](?P<m>\d{2})\s+
 PLATFORM = re.compile(r",\s*Gleis\s*(?P<p>[^,]+?)\s*$", re.I)
 TO_LINE = re.compile(r"^\s*Nach\s+(?P<name>.+?)\s*$", re.I)
 # Wörter, die wie Gattung + Zahl aussehen, aber keine Züge sind („2. Klasse“ hat einen Punkt, „Wagen 12“ nicht)
+# Zweites Format: „Zug: RB48“, „Abfahrt: Bonn Hbf um 11.12.2026, 08:54“, „Ankunft: Köln Hbf um 11.12.2026, 09:22“
+LABEL_TRAIN = re.compile(r"^\s*Zug\s*:\s*(?P<cat>[A-Za-zÄÖÜäöü]{1,5})\s?(?P<num>\d{1,5})\b", re.I)
+LABEL_STOP = re.compile(r"^\s*(?P<kind>Abfahrt|Ankunft)\s*:\s*(?P<name>.+?)\s+um\s+(?P<d>\d{1,2})\.(?P<mo>\d{1,2})\.(?P<y>\d{4})"
+                        r"\s*,?\s*(?P<h>\d{1,2})[:.](?P<m>\d{2})(?P<rest>.*)$", re.I)
 NOT_A_TRAIN = {"WAGEN", "GLEIS", "PLATZ", "SITZ", "KLASSE", "TAG", "UHR", "SEITE", "BAHNSTEIG"}
 
 DEFAULTS = {"lead": 30, "buffer": 5, "after": 15}
@@ -88,6 +101,64 @@ def _at(day, h, m, not_before=None):
 
 
 def parse(event):
+    """Zugtermin -> erster Abschnitt als Dict, sonst None. Zwei Formate (siehe Kopf der Datei): Navigator-Export
+    („ICE 316“ / „Ab 9:43 …“) und das Format mit „Zug:“, „Abfahrt:“, „Ankunft:“ (seit 1.85)."""
+    return _parse_navigator(event) or _parse_labeled(event)
+
+
+def _parse_labeled(event):
+    """Format „Zug: RB48 / Abfahrt: Bonn Hbf um 11.12.2026, 08:54 / Ankunft: Köln Hbf um …“; nur der erste Zug."""
+    text = str(event.get("description") or "")
+    if not text or event.get("all_day"):
+        return None
+    lines = [ln.strip() for ln in text.replace("\r", "").split("\n")]
+    start = None
+    for i, line in enumerate(lines):
+        m = LABEL_TRAIN.match(line)
+        if m and m.group("cat").upper() not in NOT_A_TRAIN:
+            start = (i, m)
+            break
+    if start is None:
+        return None
+    i, m = start
+    stops = {}
+    for nxt in lines[i + 1:]:
+        if LABEL_TRAIN.match(nxt):  # nächster Zug (Umstieg) – zählt nicht mehr
+            break
+        st = LABEL_STOP.match(nxt)
+        if st and st.group("kind").capitalize() not in stops:
+            stops[st.group("kind").capitalize()] = st
+    if "Abfahrt" not in stops:
+        return None
+    tz = event["start"].tzinfo
+
+    def when(st):
+        return datetime(int(st.group("y")), int(st.group("mo")), int(st.group("d")), int(st.group("h")), int(st.group("m")),
+                        tzinfo=tz)
+
+    def where(st):
+        name, platform = st.group("name"), ""
+        pm = re.search(r"Gleis\s*(?P<p>[^,]+?)\s*$", st.group("rest") or "", re.I)
+        if pm:
+            platform = pm.group("p").strip()
+        return name.strip(), platform
+    try:
+        dep = when(stops["Abfahrt"])
+        arr = when(stops["Ankunft"]) if "Ankunft" in stops else None
+    except ValueError:  # unmögliches Datum
+        return None
+    if abs((dep - event["start"]).total_seconds()) > 12 * 3600:
+        return None
+    if arr is not None and arr < dep:
+        arr += timedelta(days=1)
+    station, platform = where(stops["Abfahrt"])
+    target, arr_platform = where(stops["Ankunft"]) if "Ankunft" in stops else ("", "")
+    cat, num = m.group("cat").upper(), m.group("num")
+    return {"cat": cat, "num": num, "label": f"{cat} {num}", "station": station, "target": target,
+            "dep": dep, "arr": arr, "platform": platform, "arr_platform": arr_platform}
+
+
+def _parse_navigator(event):
     """Navigator-Termin -> erster Abschnitt als Dict, sonst None.
 
     {"cat": "ICE", "num": "316", "label": "ICE 316", "station": "Köln Hbf", "target": "Bruxelles Midi",

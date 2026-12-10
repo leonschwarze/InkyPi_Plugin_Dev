@@ -26,6 +26,7 @@ Meldungen: ein alter Verspätungsgrund hängt immer am Zug (darf nur bei Verspä
 dazu eine abgelaufene und eine inhaltsleere Meldung, die nie erscheinen dürfen.
 """
 
+import os
 import requests
 
 SCENARIOS = ["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger",
@@ -39,11 +40,26 @@ NORD = "Brühl|Köln Süd|Köln Hbf|Köln Messe/Deutz|Düsseldorf Hbf|Düsseldor
 KOELN = "8000207"
 
 
+def _rb48():
+    """DEV_PROTO=reise-rb48 (seit 1.85): zusätzlich RB 48 (Linie 48) ab Bonn Hbf 8:54, an Köln Hbf 9:22."""
+    return "reise-rb48" in os.environ.get("DEV_PROTO", "")
+
+
+RB48_ID = "-7781-{d}0854"
+
+
 class _Resp:
     def __init__(self, text, status=200):
         self.content = text.encode("utf-8")
         self.text = text
         self.status_code = status
+
+
+def _rb48_bonn(d):
+    if not _rb48():
+        return ""
+    return (f'<s id="{RB48_ID.format(d=d)}-9"><tl f="N" t="p" o="800337" c="RB" n="11437"/>\n'
+            f' <dp pt="{d}0854" pp="2" l="48" ppth="Roisdorf|Brühl|Köln Hbf|Solingen Hbf|Wuppertal-Oberbarmen"/></s>\n')
 
 
 def _plan(day):
@@ -67,16 +83,36 @@ def _plan(day):
  <dp pt="{d}0834" pp="2" l="1" ppth="{NORD}"/></s>
 <s id="-7771-{d}0804-9"><tl f="N" t="p" o="800337" c="RB" n="11433"/>
  <dp pt="{d}0804" pp="2" l="48" ppth="Roisdorf|Brühl|Köln Hbf|Solingen Hbf|Wuppertal-Oberbarmen"/></s>
-<s id="-8881-{d}0857-6"><tl f="N" t="p" o="X1" c="RE" n="10421"/>
+{_rb48_bonn(d)}<s id="-8881-{d}0857-6"><tl f="N" t="p" o="X1" c="RE" n="10421"/>
  <dp pt="{d}0857" pp="3" l="5" ppth="Bonn UN Campus|Bonn-Bad Godesberg|Remagen|Andernach|Koblenz Hbf"/></s>
 </timetable>"""
+
+
+def _rb48_koeln(d):
+    if not _rb48():
+        return ""
+    return (f'<s id="{RB48_ID.format(d=d)}-12"><tl f="N" t="p" o="800337" c="RB" n="11437"/>\n'
+            f' <ar pt="{d}0922" pp="9" l="48" ppth="Bonn Hbf|Roisdorf|Brühl"/>\n'
+            f' <dp pt="{d}0924" pp="9" l="48" ppth="Solingen Hbf|Wuppertal-Oberbarmen"/></s>\n')
+
+
+def _rb48_aenderung(d, scenario, ort):
+    """Verspätung/Ausfall der RB 48 in Bonn (Abfahrt) bzw. Köln (Ankunft) je Szenario."""
+    if not _rb48():
+        return ""
+    dp = {"leicht": f'ct="{d}0858"', "spaet": f'ct="{d}0919"', "gleis": f'ct="{d}0854" cp="3"',
+          "ausfall": f'cs="c" clt="{d}0800"'}.get(scenario, "")
+    ar = {"leicht": f'ct="{d}0926"', "spaet": f'ct="{d}0947"', "ausfall": 'cs="c"'}.get(scenario, "")
+    if ort == "bonn":
+        return f'<s id="{RB48_ID.format(d=d)}-9" eva="8000044"><dp {dp}/></s>\n'
+    return f'<s id="{RB48_ID.format(d=d)}-12" eva="8000207"><ar {ar}/></s>\n'
 
 
 def _plan_koeln(day):
     d = day.strftime("%y%m%d")
     return f"""<?xml version='1.0' encoding='UTF-8'?>
 <timetable station='Köln Hbf'>
-<s id="-3161-{d}0943-5"><tl f="F" t="p" o="80" c="ICE" n="316"/>
+{_rb48_koeln(d)}<s id="-3161-{d}0943-5"><tl f="F" t="p" o="80" c="ICE" n="316"/>
  <dp pt="{d}0943" pp="5" l="" ppth="Aachen Hbf|Liège-Guillemins|Bruxelles-Midi"/></s>
 <s id="-2181-{d}0943-3"><tl f="N" t="p" o="X1" c="RE" n="10218"/>
  <dp pt="{d}0943" pp="8" l="1" ppth="Köln Messe/Deutz|Düsseldorf Hbf|Hamm(Westf)"/></s>
@@ -89,7 +125,7 @@ def _changes_koeln(day, scenario):
           "ausfall": f'cs="c" clt="{d}0900"'}.get(scenario, "")
     return f"""<?xml version='1.0' encoding='UTF-8'?>
 <timetable station='Köln Hbf'>
-<s id="-3161-{d}0943-5"><dp {dp}/></s>
+{_rb48_aenderung(d, scenario, "koeln")}<s id="-3161-{d}0943-5"><dp {dp}/></s>
 </timetable>"""
 
 
@@ -129,7 +165,7 @@ def _changes(day, scenario):
     }.get(scenario, "")
     return f"""<?xml version='1.0' encoding='UTF-8'?>
 <timetable station='Bonn Hbf' eva='8000044'>
-<s id="-7771-{d}0804-9" eva="8000044"><dp ct="{d}0809"/></s>
+{_rb48_aenderung(d, scenario, "bonn")}<s id="-7771-{d}0804-9" eva="8000044"><dp ct="{d}0809"/></s>
 {_nachbarn(d, scenario)}
 <s id="-5551-{d}0804-6" eva="8000044">
   <m id="r2" t="h" pr="3" cat="Information" ts="{d}0500"/>

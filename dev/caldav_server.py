@@ -218,7 +218,14 @@ def seed(home, base):
         navi = (f"Köln Hbf ➞ Bruxelles Midi\n{d(_off)[6:]}.{d(_off)[4:6]}.{d(_off)[:4]}\n2. Klasse\n\nICE 316\nNach Bruxelles Midi\n"
                 "Ab 9:43 Köln Hbf, Gleis 5 D-G\nAn 11:35 Bruxelles Midi, Gleis 7\n\nDauer: 1h 52min\n\n"
                 "Alle Angaben ohne Gewähr. Fahrplanänderungen vorbehalten.")
-        put("personal", ev("Köln Hbf ➞ Bruxelles Midi", f"{d(_off)}T094300", f"{d(_off)}T113500", "Köln Hbf", desc=navi))
+        if "reise-rb48" in os.environ.get("DEV_PROTO", ""):
+            # seit 1.85: Regionalzug im Format „Zug: / Abfahrt: … um Datum, Zeit / Ankunft: …“ (Muster-Termin von Leon)
+            dd = f"{d(_off)[6:]}.{d(_off)[4:6]}.{d(_off)[:4]}"
+            rb = (f"Geplant: {dd}, 08:54 bis 09:22, MEZ\nOrt: Bonn Hbf\nZug: RB48\nAbfahrt: Bonn Hbf um {dd}, 08:54\n"
+                  f"Ankunft: Köln Hbf um {dd}, 09:22")
+            put("personal", ev("RB48 nach Köln", f"{d(_off)}T085400", f"{d(_off)}T092200", "Bonn Hbf", desc=rb))
+        else:
+            put("personal", ev("Köln Hbf ➞ Bruxelles Midi", f"{d(_off)}T094300", f"{d(_off)}T113500", "Köln Hbf", desc=navi))
     put("personal", ev("Nachtzug nach Wien", f"{d(2)}T221500", f"{d(3)}T073000", "Köln Hbf"))
     put("familie", ev("Wochenende in Wien", d(3), d(6), allday=True))
     put("arbeit", ev("Abgesagt: Planungsrunde", f"{d(1)}T140000", f"{d(1)}T150000", extra="\nSTATUS:CANCELLED"))

@@ -28,6 +28,13 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.85] – Regionalzüge aus dem Kalender und Plan B für Kalenderfahrten
+### FEATURE
+- Zugfahrten aus dem Kalender werden auch im Format „Zug: RB48 / Abfahrt: Bonn Hbf um 11.12.2026, 08:54 / Ankunft: Köln Hbf um 11.12.2026, 09:22“ erkannt, nicht nur als DB-Navigator-Export. Datum, Abfahrt und Ankunft stehen dort in den Zeilen selbst; bei mehreren Zügen zählt der erste. Die Karte zeigt auch hier die Ankunft am Ausstieg, den Chip im Nachtbild und in der Wochenvorschau gibt es ebenfalls. (Zug → „Zugfahrten aus dem Kalender zeigen“)
+- Plan B und die Streckenlage gelten für Kalenderfahrten wie für den festen Zug: Fällt die Fahrt aus, ist sie spät oder ist die Strecke gestört, erscheint unter der Zugkarte eine Ausweichverbindung von zu Hause zum Ausstieg des Termins. Ohne bekannten Ausstieg (Ziel im Ausland) bleibt es bei der Zugkarte. (Zug → „Plan B“)
+### UPGRADE
+- Keine neue Einstellung, kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.84] – Plan B erkennt, ob nur ein Zug hängt oder die Strecke gestört ist
 ### FEATURE
 - Streckenlage: Ein Modell wertet alle Züge in dieselbe Richtung von 90 Minuten vor bis 45 Minuten nach deinem Zug aus, aus OpenBoards (die vorhandenen Schlüssel genügen), bei Lücken ergänzt durch die öffentliche Abfahrtstafel. Es unterscheidet „ruhig“, „ein einzelner Zug hängt“, „nur deine Linie betroffen“ und „Strecke gestört“, gewichtet nach Nähe zu deinem Zug und schätzt daraus seine Verspätung (Zug, Plan B).

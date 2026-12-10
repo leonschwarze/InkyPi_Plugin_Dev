@@ -6,8 +6,9 @@ Auslöser (jeder einzelne genügt, Schwelle TRIGGER_MIN = 15 Minuten):
   * der Zug fährt am Start mit mindestens 15 min Verspätung ab oder kommt am Ausstieg so spät an
   * auf der Strecke ist vorab eine Störung gemeldet (Streckenmeldung der VRR-Auskunft, strecke.py)
     oder die Bahn meldet an diesem Zug eine Störung (rote Meldung im Störungsmonitor)
-  * ein Zug, der vor dem RE 5 in dieselbe Richtung fährt, hat selbst schon mindestens 15 min Verspätung
-    (er schiebt die Verspätung oft nach hinten) – gelesen aus der Abfahrtstafel des Startbahnhofs
+  * die Lage auf der Strecke (streckenlage.py, seit 1.84): Das Modell wertet alle Züge in dieselbe Richtung rund
+    um den RE 5 aus (OpenBoards, ergänzend IRIS), unterscheidet „ein einzelner Zug hängt“ von „streckenweite
+    Störung“ und schätzt daraus die Verspätung des RE 5; ab 15 min Prognose löst Plan B aus
 
 Verbindungen: eine einzige Abfrage bei Transitous von zu Hause zum Ausstieg ab jetzt. Weil sie von zu Hause
 startet, enthält jede Verbindung schon den Weg zum Bahnhof (Stadtbahn/Bus) – so steht „spätestens los um …“
@@ -25,7 +26,6 @@ Nie ein Netzfehler bis ins Bild: Löst etwas aus und Transitous antwortet nicht,
 
 import logging
 import re
-import xml.etree.ElementTree as ET
 from datetime import timedelta
 
 try:
@@ -38,9 +38,8 @@ except ImportError:  # Tests importieren die Module ohne Paket
 logger = logging.getLogger(__name__)
 
 NAME = "Plan B"            # Name in der Statusanzeige
-TRIGGER_MIN = 15           # ab so vielen Minuten Verspätung (am Zug oder bei einem Vorgänger) zeigt die Karte Plan B
+TRIGGER_MIN = 15           # ab so vielen Minuten Verspätung (am Zug oder laut Streckenlage) zeigt die Karte Plan B
 GUARANTEE_MIN = 20         # Mobilitätsgarantie der Bahn
-LOOKBACK_MIN = 75          # Vorgänger: Züge, die höchstens so lange vor dem eigenen Zug abfahren sollten
 LONG_MODES = {"HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL"}
 RAIL_MODES = {"RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "SUBURBAN"}
 LONG_CATS = {"ICE", "IC", "EC", "ECE", "TGV", "RJ", "RJX", "NJ"}
@@ -54,10 +53,10 @@ def read_config(flag):
 # ----------------------------------------------------------------------
 # Auslöser (ohne Netz, damit testbar)
 # ----------------------------------------------------------------------
-def reasons(train, preceding_delay=0):
+def reasons(train, lage=None):
     """Gründe für Plan B als Liste kurzer Texte, wichtigster zuerst. Leer: Plan B bleibt ausgeblendet.
 
-    `train` ist das Ergebnis von bahn.load; `preceding_delay` die größte Verspätung eines Vorgängerzuges."""
+    `train` ist das Ergebnis von bahn.load; `lage` das Urteil von streckenlage.load (oder None)."""
     if not train or train.get("state") in ("gone",):
         return []  # abgefahren: Umsteigen lohnt nicht mehr
     out = []
@@ -77,8 +76,8 @@ def reasons(train, preceding_delay=0):
         out.append("Streckenstörung")
     elif any(a.get("level") == "high" and a.get("source") == "train" for a in alerts):
         out.append("Störung gemeldet")
-    if preceding_delay >= TRIGGER_MIN:
-        out.append(f"Vorgänger +{preceding_delay}")
+    if lage and lage.get("trigger") and lage.get("text"):
+        out.append(lage["text"])
     return out
 
 
@@ -90,70 +89,6 @@ def expected_delay(train):
         return 999
     arr = train.get("arrival") or {}
     return max(arr.get("delay", 0), train.get("delay", 0))
-
-
-# ----------------------------------------------------------------------
-# Vorgänger: Abfahrtstafel des Startbahnhofs
-# ----------------------------------------------------------------------
-def preceding_from_iris(plan_xmls, changes_xml, planned_dt, target, tz):
-    """Größte Verspätung (Minuten) der Züge, die vor `planned_dt` in Richtung `target` abfahren sollten.
-
-    plan_xmls: Sollfahrpläne der Stunde vor und der Abfahrtsstunde (bytes); changes_xml: fchg des Bahnhofs.
-    Richtung heißt: der Zielbahnhof steht im geplanten Laufweg (ppth). Der Zug selbst (pt == planned_dt) zählt nicht."""
-    changed = {}
-    if changes_xml:
-        for s in ET.fromstring(changes_xml).iter("s"):
-            dp = s.find("dp")
-            if dp is not None and dp.get("ct"):
-                changed[s.get("id")] = dp.get("ct")
-    want = bahn.short_name(target).lower()
-    start = planned_dt - timedelta(minutes=LOOKBACK_MIN)
-    worst = 0
-    for xml in plan_xmls:
-        for s in ET.fromstring(xml).iter("s"):
-            dp = s.find("dp")
-            if dp is None or not dp.get("pt"):
-                continue
-            path = [bahn.short_name(p).lower() for p in (dp.get("ppth") or "").split("|")]
-            if want not in path:
-                continue
-            try:
-                planned = bahn.iris_time(dp.get("pt"), tz)
-            except ValueError:
-                continue
-            if not (start <= planned < planned_dt):
-                continue
-            if s.get("id") in changed:
-                try:
-                    delay = round((bahn.iris_time(changed[s.get("id")], tz) - planned).total_seconds() / 60)
-                except ValueError:
-                    continue
-                worst = max(worst, delay)
-    return worst
-
-
-def load_preceding(session, cfg, planned_dt, tz):
-    """Verspätung der Vorgänger über die öffentliche IRIS-Tafel; 0, wenn nicht abrufbar (dann entfällt nur dieser Auslöser)."""
-    try:
-        srcs = bahn.sources()
-        eva, _ = bahn.station(session, srcs, cfg["station"])
-        plans = []
-        for h in (-1, 0):
-            slot = (planned_dt + timedelta(hours=h)).strftime("%y%m%d%H")
-            try:
-                plans.append(bahn.fetch(session, srcs, f"plan/{eva}/{slot[:6]}/{slot[6:]}"))
-            except RuntimeError:
-                continue
-        if not plans or not cfg.get("target"):
-            return 0
-        try:
-            changes = bahn.fetch(session, srcs, f"fchg/{eva}")
-        except RuntimeError:
-            changes = None
-        return preceding_from_iris(plans, changes, planned_dt, cfg["target"], tz)
-    except (RuntimeError, ET.ParseError, ValueError) as exc:
-        logger.info("Plan B: Vorgänger nicht auswertbar (%s)", exc)
-        return 0
 
 
 # ----------------------------------------------------------------------
@@ -280,15 +215,16 @@ def planned_arrival(train, now, tz):
     return dt
 
 
-def build(train, cfg, now, tz, home, session=None, preceding=None):
+def build(train, cfg, now, tz, home, session=None, lage=None):
     """Plan-B-Karte für `train` oder None (kein Anlass). Wirft nie einen Fehler.
 
     cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts."""
-    delay_before = preceding if preceding is not None else 0
-    why = reasons(train, delay_before)
+    why = reasons(train, lage)
     if not why:
         return None
-    guarantee = expected_delay(train) >= GUARANTEE_MIN
+    if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
+        why = why + [lage["tag"]]  # Etikett („Einzelfall“); löst die Lage selbst aus, steht sie schon da
+    guarantee = expected_delay(train) >= GUARANTEE_MIN or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN)
     card = {"why": why, "guarantee": guarantee, "rows": [], "problem": ""}
     if not home or home[0] is None or not cfg.get("target"):
         card["problem"] = "Ohne Wohnort oder Ausstieg keine Verbindungen"

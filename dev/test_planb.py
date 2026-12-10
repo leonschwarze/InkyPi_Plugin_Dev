@@ -2,7 +2,7 @@
 
   python dev/test_planb.py
 
-Prüft: Auslöser und Schwellen (15 min), Vorgänger aus der IRIS-Tafel, Auswahl der Verbindungen (ICE hervorgehoben,
+Prüft: Auslöser und Schwellen (15 min), Lage der Strecke (Modell: dev/test_streckenlage.py), Auswahl der Verbindungen (ICE hervorgehoben,
 schnellste nur, wenn ≥ 3 min früher), Ausschluss des eigenen Zuges, Zubringer, Vergleich mit der planmäßigen Ankunft,
 Garantie ab 20 min, Fehlerfall (kein Netzfehler bis ins Bild) und Gegenprobe: ohne Anlass keine Karte.
 """
@@ -63,22 +63,13 @@ check("Baustelle auf der Strecke löst nicht aus",
       planb.reasons(train(alerts=[{"source": "route", "kind": "build", "level": "info", "text": "x"}])), [])
 check("rote Meldung am Zug", planb.reasons(train(alerts=[{"source": "train", "kind": "notice", "level": "high", "text": "x"}])),
       ["Störung gemeldet"])
-check("Vorgänger +14 nicht", planb.reasons(train(state="ok"), 14), [])
-check("Vorgänger +15", planb.reasons(train(state="ok"), 15), ["Vorgänger +15"])
+check("Lage ohne Auslöser: nichts", planb.reasons(train(state="ok"), {"trigger": False, "text": "Vorgänger 5 +11"}), [])
+check("Lage löst aus: Text der Lage", planb.reasons(train(state="ok"), {"trigger": True, "text": "Vorgänger 5 +22"}),
+      ["Vorgänger 5 +22"])
 check("Garantie: +19 nein", planb.expected_delay(train(delay=19, arrival={"delay": 19})), 19)
 check("Ausfall zählt für die Garantie", planb.expected_delay(train(state="cancelled")) >= planb.GUARANTEE_MIN, True)
 
-# ---- Vorgänger aus IRIS --------------------------------------------------------
-plan = b"""<timetable><s id="-1-2607-1"><dp pt="2611100734" ppth="Koeln Hbf|Duesseldorf Hbf"/></s>
-<s id="-2-2607-1"><dp pt="2611100804" ppth="Koeln Hbf|Duesseldorf Hbf"/></s>
-<s id="-3-2607-1"><dp pt="2611100740" ppth="Remagen|Koblenz Hbf"/></s></timetable>""".replace(b"Koeln", "Köln".encode()).replace(
-    b"Duesseldorf", "Düsseldorf".encode())
-chg = b"""<timetable><s id="-1-2607-1"><dp ct="2611100753"/></s><s id="-2-2607-1"><dp ct="2611100830"/></s>
-<s id="-3-2607-1"><dp ct="2611100800"/></s></timetable>"""
 pt = datetime(2026, 11, 10, 8, 4, tzinfo=TZ)
-check("Vorgänger: +19 in Richtung Ziel, der eigene Zug und die Gegenrichtung zählen nicht",
-      planb.preceding_from_iris([plan], chg, pt, "Düsseldorf Hbf", TZ), 19)
-check("Vorgänger ohne Änderungen", planb.preceding_from_iris([plan], None, pt, "Düsseldorf Hbf", TZ), 0)
 
 # ---- Verbindungen --------------------------------------------------------------
 data = mock_transitous._plan_dus(NOW, "beide")

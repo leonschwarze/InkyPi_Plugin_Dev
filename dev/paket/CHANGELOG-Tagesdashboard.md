@@ -28,6 +28,16 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.84] – Plan B erkennt, ob nur ein Zug hängt oder die Strecke gestört ist
+### FEATURE
+- Streckenlage: Ein Modell wertet alle Züge in dieselbe Richtung von 90 Minuten vor bis 45 Minuten nach deinem Zug aus, aus OpenBoards (die vorhandenen Schlüssel genügen), bei Lücken ergänzt durch die öffentliche Abfahrtstafel. Es unterscheidet „ruhig“, „ein einzelner Zug hängt“, „nur deine Linie betroffen“ und „Strecke gestört“, gewichtet nach Nähe zu deinem Zug und schätzt daraus seine Verspätung (Zug, Plan B).
+- Plan B erscheint auch bei pünktlich gemeldetem Zug, wenn die Schätzung mindestens 15 Minuten ergibt, zum Beispiel „Strecke: 4 von 5 Zügen +20“ oder „Vorgänger RE5 +22“. Hängt nur ein fremder Zug, bleibt die Karte aus; ist der eigene Zug spät und der Rest pünktlich, trägt die Karte das Etikett „Einzelfall“ (Zug, Plan B).
+### ÄNDERUNG
+- Der bisherige Auslöser „ein Zug davor hat mindestens 15 Minuten Verspätung“ entfällt zugunsten der Streckenlage: Ein einzelner verspäteter Zug einer anderen Linie löst nicht mehr aus, mehrere betroffene Züge schon.
+- Die Kopfzeile der Plan-B-Karte darf zweizeilig sein, damit Grund und Etikett nicht abgeschnitten werden.
+### UPGRADE
+- Keine neue Einstellung, kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`. Die Abfrage braucht bis zu vier zusätzliche OpenBoards-Aufrufe je Aktualisierung im Zugfenster.
+
 ## [1.83] – Plan B für den Pendelzug, Totalausfall, Kalenderausfall
 ### FEATURE
 - Plan B: Wackelt der Zug, erscheint unter der Zugkarte eine rot umrandete Karte mit einer Ausweichverbindung von zu Hause zum Ausstieg – „los 7:52 → an 9:07“, Einstiegsbahnhof und Zubringer (Bus/Stadtbahn), die beste Verbindung mit Fernverkehr (ICE) blau hervorgehoben, dazu die schnellste insgesamt, wenn sie mindestens 3 Minuten früher ankommt (Zug, Plan B).

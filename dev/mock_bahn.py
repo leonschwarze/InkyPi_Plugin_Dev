@@ -12,7 +12,12 @@ Szenarien (render.py --train ...):
   sev      Streckensperrung hinter Köln, Ersatzverkehr, Düsseldorf entfällt (drei Meldungen)
   ohnelive Sollfahrplan da, Änderungen nicht abrufbar
   down     Bahn-API gar nicht erreichbar
-  stark    +22 (Plan B, seit 1.83); vorgaenger: RE 5 pünktlich, aber der Zug 7:34 fährt mit +19
+  stark    +22 (Plan B, seit 1.83); vorgaenger: RE 5 pünktlich, aber der Zug 7:34 (Linie RE 5) fährt mit +22
+  strecke  (seit 1.84) RE 5 pünktlich, aber vier Züge davor und danach (RE 5, ICE, RE 1) hängen mit +18 bis +30:
+           die Streckenlage ist „streckenweit“
+  einzel   (seit 1.84) RE 5 selbst +22, dazu nur ein ICE um 7:19 mit +45, sonst alles pünktlich: Einzelfall
+Der Grundverkehr (RE 1 6:34 und 7:50, RE 5 7:04, ICE 523 7:19, RE 1 8:34) steht in jedem Szenario im Sollfahrplan;
+ohne Änderungen gelten schon abgefahrene Züge als pünktlich (Streckenlage, seit 1.84).
 
 Im Sollfahrplan stehen um 8:04 bewusst zwei Züge (RE 5 und RB 48), damit die Suche
 nach Linie geprüft wird, und der RE 5 der Gegenrichtung um 8:57. In Düsseldorf Hbf kommt
@@ -23,7 +28,8 @@ dazu eine abgelaufene und eine inhaltsleere Meldung, die nie erscheinen dürfen.
 
 import requests
 
-SCENARIOS = ["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger"]
+SCENARIOS = ["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger",
+             "strecke", "einzel"]
 
 NORD = "Brühl|Köln Süd|Köln Hbf|Köln Messe/Deutz|Düsseldorf Hbf|Düsseldorf Flughafen|Duisburg Hbf|Oberhausen Hbf|Wesel"
 
@@ -49,6 +55,16 @@ def _plan(day):
  <dp pt="{d}0804" pp="1" l="5" ppth="{NORD}"/></s>
 <s id="-4441-{d}0734-6"><tl f="N" t="p" o="X1" c="RE" n="10416"/>
  <dp pt="{d}0734" pp="1" l="5" ppth="{NORD}"/></s>
+<s id="-4301-{d}0634-6"><tl f="N" t="p" o="X1" c="RE" n="10100"/>
+ <dp pt="{d}0634" pp="2" l="1" ppth="{NORD}"/></s>
+<s id="-4311-{d}0704-6"><tl f="N" t="p" o="X1" c="RE" n="10414"/>
+ <dp pt="{d}0704" pp="1" l="5" ppth="{NORD}"/></s>
+<s id="-4321-{d}0719-7"><tl f="F" t="p" o="80" c="ICE" n="523"/>
+ <dp pt="{d}0719" pp="4" l="" ppth="Köln Hbf|Düsseldorf Hbf|Duisburg Hbf|Dortmund Hbf"/></s>
+<s id="-4331-{d}0750-6"><tl f="N" t="p" o="X1" c="RE" n="10102"/>
+ <dp pt="{d}0750" pp="2" l="1" ppth="{NORD}"/></s>
+<s id="-4341-{d}0834-6"><tl f="N" t="p" o="X1" c="RE" n="10104"/>
+ <dp pt="{d}0834" pp="2" l="1" ppth="{NORD}"/></s>
 <s id="-7771-{d}0804-9"><tl f="N" t="p" o="800337" c="RB" n="11433"/>
  <dp pt="{d}0804" pp="2" l="48" ppth="Roisdorf|Brühl|Köln Hbf|Solingen Hbf|Wuppertal-Oberbarmen"/></s>
 <s id="-8881-{d}0857-6"><tl f="N" t="p" o="X1" c="RE" n="10421"/>
@@ -77,6 +93,17 @@ def _changes_koeln(day, scenario):
 </timetable>"""
 
 
+def _nachbarn(d, scenario):
+    """Änderungen der Nachbarzüge (Streckenlage, seit 1.84)."""
+    cts = {
+        "vorgaenger": {"4441-0734": "0756"},
+        "strecke": {"4311-0704": "0722", "4321-0719": "0749", "4441-0734": "0758", "4331-0750": "0810"},
+        "einzel": {"4321-0719": "0804"},
+    }.get(scenario, {})
+    return "".join(f'<s id="-{k.split("-")[0]}-{d}{k.split("-")[1]}-{"7" if k.startswith("4321") else "6"}" eva="8000044">'
+                   f'<dp ct="{d}{v}"/></s>\n' for k, v in cts.items())
+
+
 def _changes(day, scenario):
     d = day.strftime("%y%m%d")
     dp = {
@@ -88,6 +115,7 @@ def _changes(day, scenario):
         "kurz": f'ct="{d}0816" cpth="Brühl|Köln Süd|Köln Hbf"',
         "stoerung": f'ct="{d}0813"',
         "stark": f'ct="{d}0826"',
+        "einzel": f'ct="{d}0826"',
         "sev": f'cpth="Brühl|Köln Süd|Köln Hbf"',
     }.get(scenario, "")
     extra = {
@@ -102,7 +130,7 @@ def _changes(day, scenario):
     return f"""<?xml version='1.0' encoding='UTF-8'?>
 <timetable station='Bonn Hbf' eva='8000044'>
 <s id="-7771-{d}0804-9" eva="8000044"><dp ct="{d}0809"/></s>
-{'<s id="-4441-' + d + '0734-6" eva="8000044"><dp ct="' + d + '0753"/></s>' if scenario == "vorgaenger" else ""}
+{_nachbarn(d, scenario)}
 <s id="-5551-{d}0804-6" eva="8000044">
   <m id="r2" t="h" pr="3" cat="Information" ts="{d}0500"/>
   <m id="r3" t="h" pr="2" cat="Bauarbeiten" from="{d}0000" to="{d}0600" ext="Nächtliche Bauarbeiten zwischen Bonn und Köln (abgelaufen)"/>
@@ -129,7 +157,7 @@ def _changes_dus(day, scenario):
     d = day.strftime("%y%m%d")
     ar = {
         "leicht": f'ct="{d}0901"', "spaet": f'ct="{d}0906"', "ausfall": 'cs="c"',
-        "gleis": f'ct="{d}0900"', "kurz": 'cs="c"', "sev": 'cs="c"', "stark": f'ct="{d}0920"',
+        "gleis": f'ct="{d}0900"', "kurz": 'cs="c"', "sev": 'cs="c"', "stark": f'ct="{d}0920"', "einzel": f'ct="{d}0920"',
         "stoerung": f'ct="{d}0911" cp="18"',
     }.get(scenario, "")
     extra = ""

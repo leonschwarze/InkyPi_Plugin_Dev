@@ -1,0 +1,327 @@
+"""
+Streckenlage (seit 1.84): Hängt nur ein einzelner Zug hinterher, oder ist die Verspätung streckenbedingt?
+
+Plan B (planb.py) fragt dieses Modell, ob der Pendelzug wegen der Lage auf der Strecke voraussichtlich mit
+mindestens 15 Minuten Verspätung ankommt, auch wenn er selbst noch pünktlich gemeldet ist.
+
+Beobachtungen: alle Züge, die rund um den Pendelzug (bis 90 min davor, 45 min danach) vom Startbahnhof in
+Richtung Ausstieg fahren. Quelle zuerst OpenBoards (die Schlüssel liegen schon in der .env des Pi), und nur
+wenn das zu wenig liefert, ergänzt die öffentliche IRIS-Tafel. Jede Beobachtung:
+    planned  geplante Abfahrt (datetime)        delay  Verspätung in Minuten (0 = pünktlich)
+    cancelled  fällt aus                         line   Anzeigename („RE5“), ids  alle Schreibweisen der Linie
+    long     Fernverkehr (ICE, IC, ...)          known  die Bahn kennt eine Ist-Zeit, oder der Zug ist schon weg
+
+Urteil (assess), in dieser Reihenfolge:
+    unklar         weniger als 2 Züge mit bekannter Ist-Zeit: das Modell sagt nichts
+    ruhig          kein anderer Zug mit Verspätung ab 10 min
+    streckenweit   mindestens 2 andere Züge betroffen, und entweder trifft es mehr als die Hälfte der (nach
+                   Nähe zum Pendelzug gewichteten) Züge oder mindestens zwei verschiedene Linien
+    linie          betroffen sind nur Züge der eigenen Linie (Umlauf, Fahrzeug): die Verspätung wird oft
+                   mitgeschleppt, weil derselbe Zug in der Gegenrichtung wiederkommt
+    einzelzug      ein fremder Zug (oder nur wenige) hängen, der Rest läuft: kein Grund zur Sorge
+
+Prognose für den Pendelzug (Faustwerte, noch nicht an echten Störungen kalibriert, siehe Konstanten):
+    streckenweit   gewichteter Median der Verspätungen der betroffenen Züge × CARRY_STRECKE
+    linie          (Verspätung des letzten Zuges der Linie davor, bei mehr als CLOSE_MIN Abstand minus
+                   BUFFER_WENDE) × CARRY_LINIE
+    einzelzug      0; Ausnahme „Blockade“: ein Zug höchstens BLOCK_AHEAD_MIN davor mit mindestens
+                   BLOCK_MIN Verspätung bremst den Nachfolger auf derselben Strecke (halber Wert)
+    ruhig/unklar   0
+
+Ausgelöst wird, wenn die Prognose TRIGGER_MIN erreicht. Das Modell ersetzt nicht die Meldung am Zug selbst
+(planb.reasons wertet die weiter aus); es liefert zusätzlich den Anlass „Strecke“/„Vorgänger“ und, wenn Plan B
+sowieso erscheint, ein Etikett („Einzelfall“, wenn nur der eigene Zug hängt).
+
+Nie ein Netzfehler bis ins Bild: Nicht abrufbare Quellen heißen „unklar“ (das Modell schweigt), der Rest läuft.
+"""
+
+import logging
+import re
+import xml.etree.ElementTree as ET
+from datetime import timedelta
+
+try:
+    from . import bahn, openboards, status
+except ImportError:  # Tests importieren die Module ohne Paket
+    import bahn
+    import openboards
+    import status
+
+logger = logging.getLogger(__name__)
+
+NAME = "Streckenlage"       # Name in der Statusanzeige
+BACK_MIN = 90               # so weit vor dem Pendelzug beginnt das Fenster
+FWD_MIN = 45                # und so weit danach endet es
+AFFECTED_MIN = 10           # ab so viel Verspätung gilt ein Zug als betroffen
+CANCEL_AS = 30              # ein ausgefallener Zug zählt wie so viele Minuten Verspätung
+HALF_LIFE_MIN = 45          # ein Zug 45 min vom Pendelzug entfernt zählt halb so viel wie einer direkt davor
+SAME_LINE_BOOST = 1.5       # Züge der eigenen Linie zählen mehr (gleiche Fahrzeuge, gleiche Fahrweise)
+LONG_WEIGHT = 0.6           # Fernverkehr zählt weniger (andere Fahrweise, eigene Ursachen)
+MIN_OBS = 2                 # weniger bekannte Züge: „unklar“
+SHARE_SYSTEM = 0.5          # Anteil betroffener Züge, ab dem die Lage „streckenweit“ ist
+CARRY_STRECKE = 0.8         # so viel der Streckenverspätung bekommt der Pendelzug ab
+CARRY_LINIE = 0.8           # so viel der Verspätung des Vorgängers der Linie wird mitgeschleppt
+BUFFER_WENDE = 5            # Pufferzeit an der Endstelle (nur bei einem Vorgänger, der nicht dicht davor fährt)
+CLOSE_MIN = 45              # „dicht davor“: gleiche Fahrstraße, die Verspätung wird ohne Puffer weitergegeben
+LINE_BACK_MIN = 130         # ein Vorgänger der Linie zählt höchstens so weit zurück (ein Umlauf)
+BLOCK_AHEAD_MIN = 25        # „Blockade“: Zug höchstens so lange vor dem Pendelzug ...
+BLOCK_MIN = 20              # ... mit mindestens so viel Verspätung
+TRIGGER_MIN = 15            # Prognose ab hier löst Plan B aus (wie planb.TRIGGER_MIN)
+LONG_CATS = {"ICE", "IC", "EC", "ECE", "TGV", "RJ", "RJX", "NJ"}
+MIN_FROM_OB = 3             # liefert OpenBoards weniger bekannte Züge, ergänzt IRIS
+NOT_RATED = {"verdict": "unklar", "expected": 0, "trigger": False, "text": "", "tag": "", "n": 0, "affected": 0,
+             "median": 0}
+
+
+def _norm(text):
+    return re.sub(r"[^A-Z0-9]", "", str(text or "").upper())
+
+
+def _is_long(cat):
+    return _norm(cat) in LONG_CATS
+
+
+# ----------------------------------------------------------------------
+# Modell (ohne Netz, damit testbar)
+# ----------------------------------------------------------------------
+def _weight(o, planned_dt, own_key):
+    minutes = abs((o["planned"] - planned_dt).total_seconds()) / 60
+    w = 0.5 ** (minutes / HALF_LIFE_MIN)
+    if own_key and own_key in o["ids"]:
+        w *= SAME_LINE_BOOST
+    if o["long"]:
+        w *= LONG_WEIGHT
+    return w
+
+
+def _eff(o):
+    return CANCEL_AS if o["cancelled"] else o["delay"]
+
+
+def _wmedian(items):
+    """Gewichteter Median von (Wert, Gewicht)."""
+    items = sorted(items)
+    half = sum(w for _, w in items) / 2
+    acc = 0.0
+    for v, w in items:
+        acc += w
+        if acc >= half:
+            return v
+    return items[-1][0] if items else 0
+
+
+def assess(obs, own_line, planned_dt, own=None):
+    """Urteil über die Lage. `obs`: Beobachtungen ANDERER Züge; `own_line`: Linie des Pendelzuges („RE5“);
+    `own`: {"delay": min, "cancelled": bool} des Pendelzuges, wenn bekannt (nur für das Etikett)."""
+    own_key = _norm(own_line)
+    known = [o for o in obs if o["known"]]
+    n = len(known)
+    own_hit = bool(own) and (own.get("cancelled") or own.get("delay", 0) >= AFFECTED_MIN)
+    if n < MIN_OBS:
+        return dict(NOT_RATED, n=n)
+    aff = [o for o in known if o["cancelled"] or o["delay"] >= AFFECTED_MIN]
+    out = {"n": n, "affected": len(aff), "median": 0, "expected": 0, "trigger": False, "text": "", "tag": "",
+           "verdict": "ruhig"}
+    if not aff:
+        if own_hit:
+            out["tag"] = "Einzelfall"
+        return out
+    w_all = sum(_weight(o, planned_dt, own_key) for o in known)
+    w_aff = sum(_weight(o, planned_dt, own_key) for o in aff)
+    share = w_aff / w_all if w_all else 0
+    lines = {o["line"] for o in aff}
+    out["median"] = round(_wmedian([(_eff(o), _weight(o, planned_dt, own_key)) for o in aff]))
+    if len(aff) >= 2 and (share >= SHARE_SYSTEM or len(lines) >= 2):
+        out["verdict"] = "streckenweit"
+        out["expected"] = round(out["median"] * CARRY_STRECKE)
+        out["tag"] = "Strecke betroffen"
+        out["text"] = f"Strecke: {len(aff)} von {n} Zügen +{out['median']}"
+    elif all(own_key in o["ids"] for o in aff):
+        out["verdict"] = "linie"
+        # der letzte Zug der Linie vor dem Pendelzug, höchstens ein Umlauf zurück
+        before = [o for o in aff if o["planned"] < planned_dt
+                  and (planned_dt - o["planned"]) <= timedelta(minutes=LINE_BACK_MIN)]
+        if before:
+            last = max(before, key=lambda o: o["planned"])
+            close = (planned_dt - last["planned"]) <= timedelta(minutes=CLOSE_MIN)
+            out["expected"] = max(0, round((_eff(last) - (0 if close else BUFFER_WENDE)) * CARRY_LINIE))
+            out["text"] = f"Vorgänger {last['line']} +{_eff(last)}"
+        out["tag"] = "Linie betroffen"
+    else:
+        out["verdict"] = "einzelzug"
+        ahead = [o for o in aff if timedelta(0) < planned_dt - o["planned"] <= timedelta(minutes=BLOCK_AHEAD_MIN)
+                 and _eff(o) >= BLOCK_MIN]
+        if ahead:
+            worst = max(ahead, key=_eff)
+            out["expected"] = round(_eff(worst) * 0.5)
+            out["text"] = f"Zug davor +{_eff(worst)}"
+        elif own_hit:
+            out["tag"] = "Einzelfall"
+    out["trigger"] = out["expected"] >= TRIGGER_MIN
+    return out
+
+
+# ----------------------------------------------------------------------
+# Beobachtungen aus OpenBoards
+# ----------------------------------------------------------------------
+def observations_openboards(boards, target_eva, planned_dt, now, tz):
+    """`boards`: Antworten von openboards.fetch("departures", ...) -> Beobachtungen in Richtung Ausstieg."""
+    seen = {}
+    for data in boards:
+        name_of = openboards.names(data)
+        for e in data.get("departures") or []:
+            if not e.get("timeSchedule"):
+                continue
+            try:
+                p = openboards.parse(e, name_of, tz)
+            except (ValueError, KeyError, TypeError):
+                continue
+            via = set(p["via_evas"])
+            toward = str(target_eva) in {str(x) for x in via} or str(p["dest_eva"]) == str(target_eva)
+            if not toward:
+                continue
+            tr = e.get("transport") or {}
+            cat = tr.get("category") or ""
+            line = (tr.get("line") or {}).get("name") or tr.get("journeyDescription") or f"{cat}{tr.get('journeyNumber') or ''}"
+            key = (e.get("journeyId") or line, p["planned"].strftime("%Y%m%d%H%M"))
+            delay = 0 if p["cancelled"] else max(0, round((p["actual"] - p["planned"]).total_seconds() / 60))
+            seen[key] = {"planned": p["planned"], "delay": delay, "cancelled": p["cancelled"],
+                         "line": _display(line), "ids": openboards.idents(e), "long": _is_long(cat) or _is_long(line[:3]),
+                         "known": p["realtime"] or p["planned"] <= now, "source": "OpenBoards"}
+    return list(seen.values())
+
+
+def _display(line):
+    return re.sub(r"\s+", "", str(line or "")) or "Zug"
+
+
+# ----------------------------------------------------------------------
+# Beobachtungen aus der öffentlichen IRIS-Tafel
+# ----------------------------------------------------------------------
+def observations_iris(plan_xmls, changes_xml, planned_dt, target, now, tz):
+    """Sollfahrpläne (Stunden um den Pendelzug) + fchg des Startbahnhofs -> Beobachtungen in Richtung `target`."""
+    changed = {}
+    if changes_xml:
+        for s in ET.fromstring(changes_xml).iter("s"):
+            dp = s.find("dp")
+            if dp is not None and (dp.get("ct") or dp.get("cs") == "c"):
+                changed[s.get("id")] = (dp.get("ct"), dp.get("cs") == "c")
+    want = bahn.short_name(target).lower()
+    lo, hi = planned_dt - timedelta(minutes=BACK_MIN), planned_dt + timedelta(minutes=FWD_MIN)
+    seen = {}
+    for xml in plan_xmls:
+        for s in ET.fromstring(xml).iter("s"):
+            dp, tl = s.find("dp"), s.find("tl")
+            if dp is None or not dp.get("pt"):
+                continue
+            if want not in [bahn.short_name(p).lower() for p in (dp.get("ppth") or "").split("|")]:
+                continue
+            try:
+                planned = bahn.iris_time(dp.get("pt"), tz)
+            except ValueError:
+                continue
+            if not (lo <= planned <= hi):
+                continue
+            cat = (tl.get("c") if tl is not None else "") or ""
+            num = (tl.get("n") if tl is not None else "") or ""
+            lname = dp.get("l") or f"{cat}{num}"
+            ids = {_norm(lname), _norm(cat + lname), _norm(cat + num)}
+            delay, cancelled, has_ist = 0, False, False
+            ch = changed.get(s.get("id"))
+            if ch:
+                ct, cancelled = ch
+                if ct:
+                    try:
+                        delay = max(0, round((bahn.iris_time(ct, tz) - planned).total_seconds() / 60))
+                        has_ist = True
+                    except ValueError:
+                        pass
+            seen[s.get("id")] = {"planned": planned, "delay": 0 if cancelled else delay, "cancelled": cancelled,
+                                 "line": _display(lname), "ids": ids, "long": _is_long(cat),
+                                 "known": has_ist or cancelled or planned <= now, "source": "IRIS"}
+    return list(seen.values())
+
+
+# ----------------------------------------------------------------------
+# Laden (Netz)
+# ----------------------------------------------------------------------
+def _from_openboards(session, cfg, planned_dt, now, tz, cid, key, srcs):
+    eva, _ = bahn.station(session, srcs, cfg["station"])
+    t_eva, _ = bahn.station(session, srcs, cfg["target"])
+    boards, errors = [], 0
+    # Das Fenster einer Tafel ist 30 min lang: 90 min davor, der eigene Zug selbst und 45 min danach
+    for offset in (-BACK_MIN, -BACK_MIN + 30, -BACK_MIN + 60, 25):
+        try:
+            boards.append(openboards.fetch(session, "departures", eva, planned_dt + timedelta(minutes=offset), cid, key))
+        except RuntimeError as exc:
+            errors += 1
+            logger.info("Streckenlage: OpenBoards-Fenster %+d min nicht abrufbar (%s)", offset, exc)
+    if errors == 4:
+        raise RuntimeError("OpenBoards nicht abrufbar")
+    return observations_openboards(boards, t_eva, planned_dt, now, tz)
+
+
+def _from_iris(session, cfg, planned_dt, now, tz):
+    srcs = bahn.sources()
+    eva, _ = bahn.station(session, srcs, cfg["station"])
+    plans = []
+    for h in (-2, -1, 0, 1):
+        slot = (planned_dt + timedelta(hours=h)).strftime("%y%m%d%H")
+        try:
+            plans.append(bahn.fetch(session, srcs, f"plan/{eva}/{slot[:6]}/{slot[6:]}"))
+        except RuntimeError:
+            continue
+    if not plans:
+        raise RuntimeError("IRIS nicht abrufbar")
+    try:
+        changes = bahn.fetch(session, srcs, f"fchg/{eva}")
+    except RuntimeError:
+        changes = None
+    return observations_iris(plans, changes, planned_dt, cfg["target"], now, tz)
+
+
+def collect(session, cfg, planned_dt, now, tz, client_id=None, api_key=None):
+    """Beobachtungen aller Züge in Richtung Ausstieg: OpenBoards zuerst, IRIS nur als Ergänzung."""
+    obs, srcs = [], bahn.sources()
+    if client_id and api_key:
+        try:
+            obs = _from_openboards(session, cfg, planned_dt, now, tz, client_id, api_key, srcs)
+        except (RuntimeError, ValueError, KeyError, TypeError) as exc:
+            logger.info("Streckenlage: OpenBoards nicht nutzbar (%s)", exc)
+    if sum(1 for o in obs if o["known"]) < MIN_FROM_OB:
+        try:
+            extra = _from_iris(session, cfg, planned_dt, now, tz)
+        except (RuntimeError, ET.ParseError, ValueError) as exc:
+            logger.info("Streckenlage: IRIS nicht nutzbar (%s)", exc)
+            extra = []
+        have = {(o["line"], o["planned"].strftime("%H%M")) for o in obs}
+        obs += [o for o in extra if (o["line"], o["planned"].strftime("%H%M")) not in have]
+    return obs
+
+
+def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None):
+    """Urteil über die Strecke für den Pendelzug `train` (Ergebnis von bahn.load). Wirft nie einen Fehler;
+    ohne Daten kommt „unklar“ zurück (dann entfällt nur dieser Teil von Plan B)."""
+    if not cfg.get("target") or not cfg.get("station"):
+        return dict(NOT_RATED)
+    status.use(NAME)
+    try:
+        obs = collect(session, cfg, planned_dt, now, tz, client_id, api_key)
+        own_key = _norm(f"{cfg.get('cat', '')}{cfg.get('num', '')}")
+        # der Pendelzug selbst gehört nicht zu den „anderen“ Zügen (gleiche Linie, gleiche Minute)
+        others = [o for o in obs if not (own_key in o["ids"]
+                                         and abs((o["planned"] - planned_dt).total_seconds()) <= 120)]
+        own = None
+        if train and train.get("state") not in (None, "unknown"):
+            arr = train.get("arrival") or {}
+            own = {"delay": max(train.get("delay", 0), arr.get("delay", 0)),
+                   "cancelled": train.get("state") in ("cancelled", "partial")}
+        res = assess(others, own_key, planned_dt, own)
+        status.ok(NAME)
+        logger.info("Streckenlage: %s (%d Züge, %d betroffen, Prognose +%d)", res["verdict"], res["n"],
+                    res["affected"], res["expected"])
+        return res
+    except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
+        logger.warning("Streckenlage nicht auswertbar (%s)", type(exc).__name__)
+        status.fail(NAME, type(exc).__name__)
+        return dict(NOT_RATED)

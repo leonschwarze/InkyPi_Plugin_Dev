@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb)
+                                        planb, streckenlage)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -820,13 +820,15 @@ class Tagesdashboard(BasePlugin):
             params["train"] = bahn.load(reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg, now, tz,
                                         client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                         api_key=device_config.load_env_key("DB_API_KEY"))
-            if planb.read_config(flag) and params["train"].get("state") != "unknown":
-                # Plan B (seit 1.83): nur bei Anlass; Vorgänger-Verspätung wird nur abgefragt, wenn sonst nichts auslöst
+            if planb.read_config(flag) and params["train"].get("state") not in ("unknown", "gone"):
+                # Plan B (seit 1.83); die Streckenlage (seit 1.84) wertet OpenBoards/IRIS für alle Züge der Strecke aus
                 plan_cfg = reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg
-                before = 0 if planb.reasons(params["train"]) else planb.load_preceding(
-                    requests.Session(), plan_cfg, bahn.planned_time(plan_cfg, now, tz), tz)
+                lage = streckenlage.load(requests.Session(), plan_cfg, bahn.planned_time(plan_cfg, now, tz), now, tz,
+                                         params["train"],
+                                         client_id=device_config.load_env_key("DB_CLIENT_ID"),
+                                         api_key=device_config.load_env_key("DB_API_KEY"))
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
-                                              preceding=before)
+                                              lage=lage)
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None

@@ -359,7 +359,7 @@
 .pb-head { display: flex; align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.8); min-width: 0; }
 .pb-tag { flex: 0 0 auto; background: #000; color: #fff; border-radius: calc(var(--u) * 0.5);
   padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.8); white-space: nowrap; }
-.pb-why { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-why { flex: 1 1 auto; min-width: 0; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .pb-gar { flex: 0 0 auto; background: #2E9E3F; color: #fff; border-radius: calc(var(--u) * 0.5);
   padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); white-space: nowrap; }
 .pb-row { display: flex; align-items: center; gap: calc(var(--u) * 0.9); min-width: 0; }

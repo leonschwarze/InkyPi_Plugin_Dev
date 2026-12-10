@@ -32,6 +32,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Wetter am Zielort | Wetter bei Terminen ab 30 km Entfernung | an |
 | Anfahrt | Wann man losmuss, Rad oder ÖPNV | aus |
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
+| Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später | an |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
 | Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt | an |
@@ -121,7 +122,7 @@ Nicht über den Plugin Manager aktualisieren: Er lädt `main` ohne Prüfung. Das
 2. **Wetter-Ort:** Ort oder Koordinaten eintragen. Die Ortssuche trägt auch das **Bundesland** ein (Feiertage im Monatsbild, Schwelle für Polarlicht, Schnee-Orte im Umland). Einige Standardwerte gibt es nur für Bonn (Zug, Ziele der Seite „Abfahrt“, lokale Nachrichten, Luft-Messstation, Pollen-Teilregion, Warnregion, Livestream); anderswo bleiben diese Felder leer, und die Funktion ist aus, bis du etwas einträgst.
 3. **Nextcloud:** Adresse (`https://…`), Benutzername und App-Passwort. Das Passwort wird als Schlüssel in InkyPi gespeichert, dessen Name mit `NEXTCLOUD_` oder `NC_` beginnen muss. `http://` und abgeschaltete Zertifikatsprüfung gehen nur im Heimnetz.
 4. **Einstellungen speichern.** Nach einem Update musst du nichts neu speichern, außer der Changelog nennt es ausdrücklich.
-5. Optional: Anfahrt (Startort, „Eigene Orte“ wie `Rathaus = Beispielstraße 1, 12345 Musterstadt`), Zug (Strecke, Ausstieg, Wochentage), Geburtstage, Grußkarten (Anlass, Datum, Nachricht bis 160 Zeichen), Warnungen (Regionalschlüssel deines Kreises), Laufbuch.
+5. Optional: Anfahrt (Startort, „Eigene Orte“ wie `Rathaus = Beispielstraße 1, 12345 Musterstadt`), Zug (Strecke, Ausstieg, Wochentage) oder Zugfahrten aus dem Kalender (Vorlauf, Puffer), Geburtstage, Grußkarten (Anlass, Datum, Nachricht bis 160 Zeichen), Warnungen (Regionalschlüssel deines Kreises), Laufbuch.
 
 **Laufbuch (optional):** Eine Textdatei in der Nextcloud (Standard `InkyPi/laufen.txt`), eine Zeile je Lauf `Datum;Kilometer;Minuten`, z. B. `2026-11-22;5,2;31`. Ein iPhone-Kurzbefehl kann die Zeile anhängen (Datum und Eingaben abfragen, Text zusammensetzen, „An Textdatei anhängen“). Zeilen mit `#` sind Kommentare.
 
@@ -171,6 +172,7 @@ Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), das Hilfsbil
 | Luftqualität | [sensor.community](https://sensor.community) (ODbL), Umweltbundesamt | nein |
 | Termine | Nextcloud (CalDAV) | App-Passwort |
 | Zug, Streckenmeldungen | VRR Open Service über [opendata-oepnv.de](https://www.opendata-oepnv.de/ht/de/api) | optional |
+| Zugfahrten aus dem Kalender | Kalendertermin aus dem DB Navigator (Nextcloud), Live-Daten wie beim Zug, Weg zum Bahnhof über [Transitous](https://transitous.org) | nein |
 | Anfahrt, Abfahrtsseite | [Transitous](https://transitous.org) (DELFI-Fahrplan) | nein |
 | Kartenausschnitt der Abfahrtsseite | Kacheln von [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap-Mitwirkende, ODbL) | nein |
 | Rheinpegel | PEGELONLINE (Wasserstraßen- und Schifffahrtsverwaltung) | nein |
@@ -190,10 +192,11 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Neue Nextcloud-Adresse wird nicht angenommen | Erst speichern, dann aktualisieren; nach einem Umzug `sudo rm /usr/local/inkypi/src/config/nextcloud_pin.json` und neu speichern |
 | Seite „Abfahrt“ ohne Kartenausschnitt | Kacheln nicht ladbar: `journalctl -u inkypi.service | grep Kachel`; der Pi braucht Zugriff auf `tile.openstreetmap.org`; geladene Kacheln liegen 30 Tage in `kartenkacheln/` |
 | Seite „Abfahrt“ erscheint langsam | Zeiten im Log: `journalctl -u inkypi.service \| grep "Weiter: Zeiten"` (Daten = Netz, Karte, Bild, Farbwandlung) |
+| Zugkarte einer Kalenderfahrt erscheint nicht | Termin muss in der Beschreibung eine Zeile mit Zugnummer (`ICE 316`) und darunter `Ab 9:43 <Bahnhof>` haben (Export aus dem DB Navigator); `journalctl -u inkypi.service \| grep Reise` zeigt erkannte Fahrten mit dem Beginn der Karte |
 | Update wird nicht installiert | `sudo inkypi-update --verlauf` und `journalctl -u inkypi-update.service` |
 | Akzente falsch („Ã©“) | Das Dashboard setzt UTF-8 selbst; Plugin auf aktuellen Stand bringen |
 
-**Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Zielort`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
+**Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Zielort`, `Reise`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
 
 **Zustandsdateien** (neben InkyPis `device.json`): `tasten_zustand.json`, `tagesdashboard_klima.json`, `tagesdashboard_pi.json`, `tagesdashboard_apt.json`, `nextcloud_pin.json`; Ordner `kartenkacheln/` (Kartenkacheln der Abfahrtsseite, darf gelöscht werden).
 

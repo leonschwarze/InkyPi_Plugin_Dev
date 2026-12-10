@@ -117,6 +117,9 @@ def main():
                     "Uhrzeit (am Tag von --time, oder \"gestern 22:40\"). Ohne: Ausfall beginnt jetzt")
     ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down"],
                     help="Tagesdashboard: Zuganzeige einschalten und Bahn-Daten simulieren (Zeit im Zugfenster wählen)")
+    ap.add_argument("--reise", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "down"],
+                    help="Tagesdashboard: Zugfahrt aus dem Kalender (Navigator-Export ICE 316 ab Köln Hbf 9:43, seit 1.79); "
+                         "Zeit z. B. 08:40 wählen; DEV_REISE_WEG=aus lässt die ÖPNV-Auskunft ausfallen")
     ap.add_argument("--strecke", default="ruhig", choices=["ruhig", "stoerung", "gesperrt", "baustelle", "behoben",
                                                           "beides", "down"],
                     help="Tagesdashboard mit --train: simulierte Streckenmeldungen der VRR-Auskunft (dev/mock_vrr.py)")
@@ -197,9 +200,11 @@ def main():
         evening = switch.isdigit() and now.hour >= int(switch)
         shift = {1: args.gestern} if evening else {-1: -args.gestern}
     mock_brightsky.install(now, args.scenario, fail=args.fail == "wetter", fail_uv=args.fail == "uv", shift=shift)
-    if args.train:
+    if args.reise:
+        os.environ["DEV_PROTO"] = (os.environ.get("DEV_PROTO", "") + ",reise").strip(",")
+    if args.train or args.reise:
         import mock_bahn
-        mock_bahn.install(now, args.train)
+        mock_bahn.install(now, args.train or args.reise)
         import mock_vrr  # Streckenmeldungen immer simulieren (Standard: nur unpassende, Bild bleibt wie bisher)
         mock_vrr.install(now, args.strecke)
     import mock_news  # Feeds immer simulieren: Renders sollen nicht vom echten Nachrichtenstand abhängen
@@ -246,6 +251,10 @@ def main():
     module = __import__(f"plugins.{args.plugin}.{args.plugin}", fromlist=["x"])
     if args.plugin == "tagesdashboard":  # erfundene Comics nicht Randall Munroe zuschreiben (Screenshots in docs/)
         __import__("plugins.tagesdashboard.xkcd", fromlist=["x"]).CREDIT = "Beispiel"
+    if args.reise and args.plugin == "tagesdashboard":
+        import mock_transitous  # Weg zum Bahnhof immer erfunden (Köln Hbf: 45 min)
+        mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]),
+                                fail=bool(os.environ.get("DEV_REISE_WEG")))
     if args.plugin == "tagesdashboard":
         import mock_ziel  # Reiseziel-Wetter und Celestrak immer simulieren (nie echtes Netz)
         mock_ziel.install(now)
@@ -309,6 +318,8 @@ def main():
     tag = f"{args.plugin}_{args.scenario}_{now:%H%M}" + (f"_ohne-{args.fail}" if args.fail else "")
     if args.train:
         tag += f"_zug-{args.train}" + (f"_strecke-{args.strecke}" if args.strecke != "ruhig" else "")
+    if args.reise:
+        tag += f"_reise-{args.reise}"
     if args.news != "normal":
         tag += f"_news-{args.news}"
     if args.radar != "trocken":

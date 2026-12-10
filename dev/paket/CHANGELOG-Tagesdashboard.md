@@ -28,6 +28,17 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.79] – Zugfahrten aus dem Kalender
+### FEATURE
+- Zugfahrten, die der DB Navigator als Kalendertermin exportiert hat, erscheinen als Zugkarte mit Live-Daten (Verspätung, Gleis, Ausfall, Störungsmeldungen), ohne dass etwas eingestellt werden muss. Erkannt wird ein Termin an einer Zeile mit Zugnummer („ICE 316“) und darunter „Ab 9:43 Bahnhof“ in der Beschreibung; bei mehreren Abschnitten zählt der erste. (Zug → „Zugfahrten aus dem Kalender zeigen“)
+- Die Karte erscheint zur Zeit zum Aufbrechen: Abfahrt minus Weg zum Bahnhof (ÖPNV-Auskunft, ersatzweise geschätzt aus der Entfernung zum Wetter-Ort) minus Puffer (Standard 5 min) minus Vorlauf (Standard 30 min). Je weiter der Abfahrtsbahnhof, desto früher; sie bleibt bis 15 Minuten nach der Abfahrt. Bild und Takt stellen sich zum Fensterbeginn von selbst um. Ist zugleich der feste Zug aktiv, gewinnt die Kalenderfahrt. (Zug → „Karte schon … min vor der Zeit zum Aufbrechen“, „Puffer am Bahnhof“)
+- Bekannte Auslandsziele stehen deutsch auf der Karte („nach Brüssel“ statt der landessprachlichen Schreibweise); ist das Ziel für die Zeile zu lang, entfällt das „nach“.
+### ÄNDERUNG
+- Liegt der Ausstieg einer Kalenderfahrt im Ausland und kennt ihn die Bahn-Auskunft nicht, zeigt die Karte keine Ankunftszeile und die Statusanzeige meldet keinen Ausfall.
+- Das Log nennt bei Kalenderfahrten nur Zugnummer und Uhrzeiten, keine Bahnhöfe.
+### UPGRADE
+- Neue Einstellungen `reiseEnabled` (Standard an), `reiseLead`, `reiseBuffer` (cfgVersion 33), kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`. Für aktuelle Live-Daten das Wechselintervall der Playlist auf 5 Minuten stellen (wie beim festen Zug).
+
 ## [1.78] – Fotowetter-Karte und Weihnachtsmützen-Katze
 ### FEATURE
 - Neue Karte „Fotowetter“ über den Terminen, wenn sich die Kamera lohnt: Neuschnee (Schnee über Nacht, höchstens 1,5 °C), Nebel (Sicht unter 1 km), Raureif am Morgen oder mögliches Abendrot (halb offener Himmel, trocken, gute Sicht; gestrichelt, weil hohe Wolken in der Vorhersage fehlen). Abends zeigt sie den nächsten Tag („Foto morgen: …“). An einem schlichten klaren Tag erscheint keine Karte. (Einstellungen → Wetter → Fotowetter)

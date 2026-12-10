@@ -683,6 +683,9 @@ class NextcloudKalender(BasePlugin):
             result.append({
                 "title": str(ev.get("summary") or "(ohne Titel)").strip(),
                 "location": str(ev.get("location") or "").strip(),
+                # Beschreibung: nur das Dashboard liest sie (Zugfahrten aus dem DB Navigator, reise.py);
+                # sie wird nirgends angezeigt oder protokolliert
+                "description": str(ev.get("description") or "").strip(),
                 "start": start,
                 "end": max(end, start),
                 "all_day": all_day,

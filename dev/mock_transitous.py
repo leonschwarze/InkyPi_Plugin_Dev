@@ -6,7 +6,8 @@ Alles erfunden: dev/render.py kennzeichnet es in der Fußzeile als Beispieldaten
 from datetime import timedelta, timezone
 
 PLACES = {"bonn hbf": (50.7323, 7.0970), "juridicum bonn": (50.7266, 7.0866), "poppelsdorfer platz": (50.7245, 7.0905),
-          "poppelsdorfer allee 12": (50.7232, 7.0890), "stadthaus": (50.7352, 7.1000)}
+          "poppelsdorfer allee 12": (50.7232, 7.0890), "stadthaus": (50.7352, 7.1000),
+          "köln hbf": (50.9432, 6.9587)}
 LINES = {"bonn hbf": [("BUS", "62"), ("TRAM", "16"), ("BUS", "62")],
          "juridicum bonn": [("BUS", "603")] * 3,
          "poppelsdorfer platz": [("TRAM", "63"), ("BUS", "603"), ("TRAM", "63")]}
@@ -51,7 +52,7 @@ def install(now, anfahrt, fail=None):
         base = now.astimezone(timezone.utc)
         if params.get("arriveBy") == "true":
             arrive = base.fromisoformat(params["time"].replace("Z", "+00:00"))
-            start = arrive - timedelta(minutes=30)
+            start = arrive - timedelta(minutes=45 if name == "köln hbf" else 30)  # Köln: 45 min ab Bonn (seit 1.79)
             return {"itineraries": [{"startTime": _iso(start), "endTime": _iso(arrive - timedelta(minutes=5)), "transfers": 0,
                                      "legs": [{"mode": "BUS", "routeShortName": "603", "startTime": _iso(start + timedelta(minutes=4)),
                                                "from": {"name": "Bonn Hbf"}}]}], "direct": []}

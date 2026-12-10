@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="32" />
+<input type="hidden" name="cfgVersion" value="33" />
 
 <div class="st">
 
@@ -266,6 +266,15 @@
             <summary>Aktualisierung und API-Schlüssel</summary>
             <div class="st-hint">Damit die Zugdaten aktuell bleiben, unter <b>Einstellungen</b> das Wechselintervall (Plugin Cycle Interval) und bei diesem Dashboard das Aktualisierungsintervall auf <b>5 Minuten</b> stellen. Außerhalb des Zeitfensters zeichnet das Dashboard nur so oft neu, wie unter <b>Aktualisierung</b> (unten) eingestellt.</div>
             <div class="st-hint">Optional unter <b>API Keys</b>: <code>DB_CLIENT_ID</code> und <code>DB_API_KEY</code> vom DB API Marketplace (kostenlos). In der Anwendung muss die API <b>OpenBoards</b> abonniert sein. Ohne Schlüssel oder bei einem Fehler nutzt das Dashboard die öffentliche Abfahrtstafel der Bahn.</div>
+        </details>
+    </div>
+    <label class="st-check"><input type="checkbox" class="db-check" name="reiseEnabled" value="true" data-default="true" data-since="33"><span>Zugfahrten aus dem Kalender zeigen (Export aus dem DB Navigator)</span></label>
+    <div class="st-sub" data-parent="reiseEnabled">
+        <div class="st-line"><span>Karte schon</span><input type="number" min="0" max="240" step="5" id="reiseLead" name="reiseLead" class="form-input st-num" /><span>min vor der Zeit zum Aufbrechen</span></div>
+        <div class="st-line"><span>Puffer am Bahnhof</span><input type="number" min="0" max="60" step="1" id="reiseBuffer" name="reiseBuffer" class="form-input st-num" /><span>min</span></div>
+        <details class="st-why">
+            <summary>So wird entschieden</summary>
+            <div class="st-hint">Ein Termin gilt als Zugfahrt, wenn in der Beschreibung eine Zeile mit Zugnummer („ICE 316“) und darunter „Ab 9:43 Köln Hbf“ steht – so schreibt der DB Navigator seinen Kalenderexport. Die Karte erscheint ab: Abfahrt minus Weg zum Bahnhof (ÖPNV-Auskunft, ersatzweise geschätzt aus der Entfernung zum Wetter-Ort) minus Puffer minus „Karte schon … min vorher“. Je weiter der Abfahrtsbahnhof entfernt ist, desto früher kommt sie. Sie bleibt bis 15 Minuten nach der Abfahrt. Bei mehreren Abschnitten zählt der erste. Ist zugleich die feste Zugkarte oben aktiv, gewinnt die Kalenderfahrt. Das Wechselintervall (Einstellungen, Plugin Cycle Interval) sollte für aktuelle Live-Daten bei 5 Minuten stehen.</div>
         </details>
     </div>
 </section>
@@ -613,6 +622,7 @@
         trainStation: 'Bonn Hbf', trainLine: 'RE 5', trainTime: '08:04', trainFrom: '06:30', trainTo: '08:15',
         trainTarget: 'Düsseldorf Hbf',
         quietMinutes: '15',
+        reiseLead: '30', reiseBuffer: '5',
         laundryFrom: '17:00', laundryTo: '23:00',
         weiterStops: 'Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz',
         tripBuffer: '5', tripRainProb: '30', tripMaxGap: '90', tripLead: '120',

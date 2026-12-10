@@ -420,6 +420,17 @@ DB_CASES.update({
     "v32 Fotowetter an": {**_V31, "cfgVersion": "32", "fotoEnabled": "true"},
 })
 
+# 1.79: Zugfahrten aus dem Kalender (cfgVersion 33) – bei v32 unbekannt, also Standard an; bei v33 abgewählt = aus;
+# eigene Werte für Vorlauf und Puffer bleiben erhalten
+_V32 = {**DB_CASES["v32 Fotowetter an"]}
+DB_CASES.update({
+    "v32 Kalenderfahrten noch unbekannt": dict(_V32),
+    "v33 Kalenderfahrten aus, Werte gemerkt": {**_V32, "cfgVersion": "33", "reiseEnabled": None,
+                                              "reiseLead": "45", "reiseBuffer": "10"},
+    "v33 Kalenderfahrten an, eigene Werte": {**_V32, "cfgVersion": "33", "reiseEnabled": "true",
+                                            "reiseLead": "45", "reiseBuffer": "10"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

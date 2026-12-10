@@ -165,12 +165,14 @@ def seed(home, base):
         ics = ics.replace("UID:X", f"UID:{uid}").replace("\n", "\r\n")
         s.put(home + f"{cid}/{uid}.ics", data=ics.encode(), headers={"Content-Type": "text/calendar"}).raise_for_status()
 
-    def ev(summary, start, end, loc="", extra="", allday=False):
+    def ev(summary, start, end, loc="", extra="", allday=False, desc=""):
         if allday:
             times = f"DTSTART;VALUE=DATE:{start}\nDTEND;VALUE=DATE:{end}"
         else:
             times = f"DTSTART;TZID=Europe/Berlin:{start}\nDTEND;TZID=Europe/Berlin:{end}"
         loc = f"\nLOCATION:{loc}" if loc else ""
+        if desc:  # Beschreibung (seit 1.79: Navigator-Export); Zeilenumbrüche maskieren wie in ICS
+            loc += "\nDESCRIPTION:" + desc.replace("\n", "\\n")
         return f"BEGIN:VEVENT\nUID:X\nDTSTAMP:20260101T000000Z\nSUMMARY:{summary}\n{times}{loc}{extra}\nEND:VEVENT"
 
     mkcal("personal", "Persönlich", "#0082C9")
@@ -206,6 +208,13 @@ def seed(home, base):
         + f"DTEND;TZID=Europe/Berlin:{moved + timedelta(days=1):%Y%m%d}T203000\nEND:VEVENT")
     put("arbeit", ev("Haushaltsklausur mit ausführlicher Beratung aller Einzelpläne und Investitionsprogramme",
                      f"{d(2)}T090000", f"{d(2)}T170000", "Gustav-Stresemann-Institut"))
+    if "reise" in os.environ.get("DEV_PROTO", ""):
+        # DEV_PROTO=reise (seit 1.79): Zugfahrt heute, so wie der DB Navigator sie exportiert (Zeiten wie im echten
+        # Beispiel: ICE 316 ab Köln Hbf 9:43, an Bruxelles Midi 11:35). DEV_PROTO=reise-umstieg: zwei Abschnitte.
+        navi = (f"Köln Hbf ➞ Bruxelles Midi\n{d(0)[6:]}.{d(0)[4:6]}.{d(0)[:4]}\n2. Klasse\n\nICE 316\nNach Bruxelles Midi\n"
+                "Ab 9:43 Köln Hbf, Gleis 5 D-G\nAn 11:35 Bruxelles Midi, Gleis 7\n\nDauer: 1h 52min\n\n"
+                "Alle Angaben ohne Gewähr. Fahrplanänderungen vorbehalten.")
+        put("personal", ev("Köln Hbf ➞ Bruxelles Midi", f"{d(0)}T094300", f"{d(0)}T113500", "Köln Hbf", desc=navi))
     put("personal", ev("Nachtzug nach Wien", f"{d(2)}T221500", f"{d(3)}T073000", "Köln Hbf"))
     put("familie", ev("Wochenende in Wien", d(3), d(6), allday=True))
     put("arbeit", ev("Abgesagt: Planungsrunde", f"{d(1)}T140000", f"{d(1)}T150000", extra="\nSTATUS:CANCELLED"))

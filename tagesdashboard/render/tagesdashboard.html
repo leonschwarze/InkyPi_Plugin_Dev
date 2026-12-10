@@ -1102,8 +1102,22 @@
       while (t.getBoundingClientRect().height > 9.5 * u && f > 1.7) { f -= 0.1; t.style.fontSize = (f * u) + 'px'; }
     });
   }
+  // Zugkarte: Ist das Ziel zu lang für die Zeile (Kalenderfahrten: „Brüssel“ neben „pünktlich“), entfällt das
+  // „nach“ – „9:43 Brüssel“ statt „9:43 nach Brüs…“. Passt es auch dann nicht, kürzt die CSS-Regel mit „…“.
+  // Das Markup bleibt unverändert, damit die Karte sonst pixelgleich bleibt.
+  function fitTrain(top) {
+    const d = top.querySelector('.tr-dest');
+    if (!d) return;
+    if (d.dataset.full) d.textContent = d.dataset.full;
+    if (top.scrollWidth > top.clientWidth + 1 && /^nach /.test(d.textContent)) {
+      d.dataset.full = d.textContent;
+      d.textContent = d.textContent.replace(/^nach /, '');
+    }
+  }
+
   function fitAll() {
     fitGreet();
+    document.querySelectorAll('.train .tr-top').forEach(fitTrain);
     document.querySelectorAll('.wx-mile').forEach(fitMile);
     document.querySelectorAll('.cal').forEach(fitComics);
     document.querySelectorAll('.graph').forEach(fitGraph);

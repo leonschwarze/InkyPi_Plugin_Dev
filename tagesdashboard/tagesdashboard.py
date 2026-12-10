@@ -55,14 +55,14 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto)
+                   kartenausschnitt, gruss, foto, reise)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto)
+                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -150,6 +150,8 @@ DEFAULTS = {
     "trainTarget": "Düsseldorf Hbf",
     "trainAlerts": "true",
     "trainRoute": "true",       # Streckenmeldungen der VRR-Auskunft (seit cfgVersion 12)
+    # Zugfahrten aus dem Kalender (seit cfgVersion 33)
+    "reiseEnabled": "true", "reiseLead": "30", "reiseBuffer": "5",
     # Nachrichten (seit cfgVersion 3)
     "newsEnabled": "true",
     "newsFrom": "06:00", "newsTo": "09:30",
@@ -288,7 +290,8 @@ SINCE_VERSION.update({"liveCity": 29})
 SINCE_VERSION["fbEnabled"] = 30
 SINCE_VERSION["grussEnabled"] = 31
 SINCE_VERSION["fotoEnabled"] = 32
-CFG_VERSION = 32  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+SINCE_VERSION["reiseEnabled"] = 33
+CFG_VERSION = 33  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -443,6 +446,13 @@ class Tagesdashboard(BasePlugin):
         is_bonn = ort.is_bonn(*self.home_position(settings))
         train_cfg = bahn.read_config(opt, flag)
         train_now = bool(train_cfg) and bahn.in_window(now, train_cfg)
+        # Zugfahrten aus dem Kalender (seit 1.79, reise.py): erkannt beim letzten vollen Lauf, hier nur nachgesehen,
+        # ob ein Fenster offen ist (der Kalender selbst wird erst nach der Cache-Entscheidung geladen)
+        reise_cfg = reise.read_config(opt, flag)
+        if reise_cfg is None:
+            reise.forget()
+        fahrt = reise.active(now) if reise_cfg else None
+        train_now = train_now or bool(fahrt)
         news_cfg = nachrichten.read_config(opt, flag, bahn.parse_hhmm, state=self.home_state(settings), bonn=is_bonn)
         news_now = bool(news_cfg) and nachrichten.in_window(now, news_cfg)
         laundry_win = None
@@ -599,6 +609,16 @@ class Tagesdashboard(BasePlugin):
                 logger.info("Urlaub erkannt: %s bis %s", vacation["dest"], vacation["last"])
                 mode = "urlaub"
                 news_now = train_now = False
+
+        # ---- Zugfahrten aus dem Kalender: erkennen, Fenster berechnen; bei offenem Fenster die Zugkarte zeigen ----
+        if reise_cfg and not cal_error:  # ohne Kalender nichts überschreiben: die gemerkten Fahrten bleiben
+            try:
+                reise.update(events, now, tz, self.home_position(settings), reise_cfg)
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.exception("Zugfahrten konnten nicht gelesen werden")
+            fahrt = reise.active(now)
+            if fahrt and mode == "normal":
+                train_now = True
 
         # ---- Anfahrt: Rad oder ÖPNV, wann los? (nur in der normalen Ansicht) ----
         trip_cfg = anfahrt.read_config(opt, flag, *self.home_position(settings))
@@ -772,7 +792,7 @@ class Tagesdashboard(BasePlugin):
             params["news"] = nachrichten.load(news_cfg, now)
             params["news_sources"] = list(dict.fromkeys(it["source"] for g in params["news"] for it in g["items"]))
         if train_now:
-            params["train"] = bahn.load(train_cfg, now, tz,
+            params["train"] = bahn.load(reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg, now, tz,
                                         client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                         api_key=device_config.load_env_key("DB_API_KEY"))
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
@@ -968,6 +988,7 @@ class Tagesdashboard(BasePlugin):
             quiet = self._opt(settings, "quietMinutes")
             quiet_until = now + timedelta(minutes=int(quiet) if quiet.isdigit() else 15)
             edges = [bahn.next_window_start(now, train_cfg)] if train_cfg else []
+            edges += [reise.next_start(now)] if reise_cfg else []  # Fenster der nächsten Kalenderfahrt (seit 1.79)
             edges += nachrichten.boundaries(now, news_cfg) if news_cfg else []
             edges += waesche.boundaries(now, *laundry_win) if laundry_win else []
             edges += ansichten.boundaries(now, *night_win) if night_win else []

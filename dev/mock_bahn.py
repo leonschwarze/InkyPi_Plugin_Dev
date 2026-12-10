@@ -27,6 +27,11 @@ SCENARIOS = ["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "s
 NORD = "Brühl|Köln Süd|Köln Hbf|Köln Messe/Deutz|Düsseldorf Hbf|Düsseldorf Flughafen|Duisburg Hbf|Oberhausen Hbf|Wesel"
 
 
+# Köln Hbf (seit 1.79, Kalenderfahrten): ICE 316 nach Bruxelles-Midi um 9:43, Gleis 5; „Bruxelles Midi“ kennt die
+# Auskunft nicht (Ausland), wie in echt. Szenarien wie oben: ok, leicht, spaet, ausfall, gleis (andere = ok).
+KOELN = "8000207"
+
+
 class _Resp:
     def __init__(self, text, status=200):
         self.content = text.encode("utf-8")
@@ -45,6 +50,27 @@ def _plan(day):
  <dp pt="{d}0804" pp="2" l="48" ppth="Roisdorf|Brühl|Köln Hbf|Solingen Hbf|Wuppertal-Oberbarmen"/></s>
 <s id="-8881-{d}0857-6"><tl f="N" t="p" o="X1" c="RE" n="10421"/>
  <dp pt="{d}0857" pp="3" l="5" ppth="Bonn UN Campus|Bonn-Bad Godesberg|Remagen|Andernach|Koblenz Hbf"/></s>
+</timetable>"""
+
+
+def _plan_koeln(day):
+    d = day.strftime("%y%m%d")
+    return f"""<?xml version='1.0' encoding='UTF-8'?>
+<timetable station='Köln Hbf'>
+<s id="-3161-{d}0943-5"><tl f="F" t="p" o="80" c="ICE" n="316"/>
+ <dp pt="{d}0943" pp="5" l="" ppth="Aachen Hbf|Liège-Guillemins|Bruxelles-Midi"/></s>
+<s id="-2181-{d}0943-3"><tl f="N" t="p" o="X1" c="RE" n="10218"/>
+ <dp pt="{d}0943" pp="8" l="1" ppth="Köln Messe/Deutz|Düsseldorf Hbf|Hamm(Westf)"/></s>
+</timetable>"""
+
+
+def _changes_koeln(day, scenario):
+    d = day.strftime("%y%m%d")
+    dp = {"leicht": f'ct="{d}0946"', "spaet": f'ct="{d}0953"', "gleis": f'ct="{d}0943" cp="6"',
+          "ausfall": f'cs="c" clt="{d}0900"'}.get(scenario, "")
+    return f"""<?xml version='1.0' encoding='UTF-8'?>
+<timetable station='Köln Hbf'>
+<s id="-3161-{d}0943-5"><dp {dp}/></s>
 </timetable>"""
 
 
@@ -119,6 +145,13 @@ def install(now, scenario):
         if "iris.noncd.db.de" in url or "apis.deutschebahn.com" in url:
             if scenario == "down" or (scenario == "ohnelive" and "/fchg/" in url):
                 raise requests.ConnectionError("simulierter Ausfall der Bahn-API")
+            if f"/{KOELN}" in url:  # Köln Hbf (Kalenderfahrten)
+                if "/plan/" in url:
+                    return _Resp(_plan_koeln(now.date()))
+                if "/fchg/" in url:
+                    return _Resp(_changes_koeln(now.date(), scenario))
+            if "/station/" in url and "Bruxelles" in url:
+                return _Resp("<stations/>")  # Ausland: unbekannt
             dus = "/8000085" in url
             if "/plan/" in url:
                 return _Resp(_plan_dus(now.date(), url.rstrip("/").rsplit("/", 1)[1]) if dus else _plan(now.date()))

@@ -123,6 +123,16 @@ def iris_time(value, tz):
     return datetime.strptime(value, "%y%m%d%H%M").replace(tzinfo=tz)
 
 
+def planned_time(cfg, now, tz):
+    """Planmäßige Abfahrt: bei einer Fahrt aus dem Kalender (reise.py, `dep_dt`) mit Datum, sonst
+    die eingestellte Uhrzeit von heute."""
+    return cfg.get("dep_dt") or datetime.combine(now.date(), cfg["dep"], tzinfo=tz)
+
+
+def when_text(planned_dt, now):
+    return "heute" if planned_dt.date() == now.date() else f"am {planned_dt.day}.{planned_dt.month}."
+
+
 # ----------------------------------------------------------------------
 # Einstellungen und Zeitfenster
 # ----------------------------------------------------------------------
@@ -348,6 +358,26 @@ def short_name(name):
     return re.sub(r"\s+Hbf$", "", name or "").strip()
 
 
+# Auslandsbahnhöfe kommen mit dem Namen der Landessprache („Bruxelles-Midi“) – auf der Karte zu lang und für
+# Deutsche ungewohnt. Deutsche Namen für die Ziele, die ab Bonn/Köln üblich sind; alles andere bleibt unverändert.
+EXONYMS = {"bruxelles": "Brüssel", "brussel": "Brüssel", "liège": "Lüttich", "luik": "Lüttich", "praha": "Prag",
+           "milano": "Mailand", "roma": "Rom", "warszawa": "Warschau", "københavn": "Kopenhagen",
+           "paris": "Paris", "amsterdam": "Amsterdam", "antwerpen": "Antwerpen", "anvers": "Antwerpen",
+           "venezia": "Venedig"}
+
+
+def exonym(name):
+    """Bekannte Auslandsziele deutsch ("Bruxelles-Midi" -> "Brüssel"); alles andere bleibt, wie es ist
+    (auch „Hbf“: die feste Zugkarte zeigt Inlandsziele seit jeher unverändert)."""
+    first = re.split(r"[-\s]", name or "", maxsplit=1)[0].lower()
+    return EXONYMS[first] if first in EXONYMS else name
+
+
+def nice_name(name):
+    """Anzeigename eines Bahnhofs: Hbf weg, Auslandsziele deutsch."""
+    return exonym(short_name(name))
+
+
 def status(plan, changes, planned_dt, now, tz):
     """Fasst Plan und Änderungen zu den Werten zusammen, die angezeigt werden."""
     actual = iris_time(changes["ct"], tz) if changes.get("ct") else planned_dt
@@ -374,9 +404,9 @@ def status(plan, changes, planned_dt, now, tz):
         "state": state, "badge": badge, "delay": delay,
         "planned": hm(planned_dt), "actual": hm(actual),
         # Ziel laut Plan; endet der Zug früher, steht das zusätzlich als Hinweis da
-        "dest": planned_dest or dest, "platform": platform, "platform_changed": platform_changed,
+        "dest": exonym(planned_dest or dest), "platform": platform, "platform_changed": platform_changed,
         "planned_platform": plan["platform"],
-        "note": f"endet in {short_name(dest)}" if shortened and not cancelled else "",
+        "note": f"endet in {exonym(short_name(dest))}" if shortened and not cancelled else "",
     }
 
 
@@ -408,7 +438,7 @@ def arrival(root, name, stop, path, tz):
     planned = iris_time(stop["pt"], tz)
     actual = iris_time(ch["ct"], tz) if ch.get("ct") else planned
     skipped = bool(path) and not any(short_name(p) == short_name(name) for p in path)
-    return {"name": short_name(name), "planned": hm(planned), "actual": hm(actual),
+    return {"name": nice_name(name), "planned": hm(planned), "actual": hm(actual),
             "delay": max(0, round((actual - planned).total_seconds() / 60)),
             "cancelled": ch.get("cs") == "c" or skipped,
             "platform": ch.get("cp") or stop["platform"],
@@ -421,7 +451,7 @@ def _load_iris(cfg, now, tz, session=None):
 
     Zusätzlich (Störungsmonitor): Ankunft am Ausstieg und die Meldungen, die an diesem Zug
     in Abfahrts- und Ausstiegsbahnhof hängen – also nur, was genau diese Fahrt betrifft."""
-    planned_dt = datetime.combine(now.date(), cfg["dep"], tzinfo=tz)
+    planned_dt = planned_time(cfg, now, tz)
     base = {"label": cfg["label"], "planned": hm(planned_dt), "actual": hm(planned_dt), "dest": "",
             "platform": "", "platform_changed": False, "note": "", "delay": 0,
             "arrival": None, "alerts": []}
@@ -436,7 +466,7 @@ def _load_iris(cfg, now, tz, session=None):
         if plan is None:
             anzeige.ok(NAME)  # die Bahn hat geantwortet, der Zug fährt heute nur nicht
             return dict(base, state="unknown", badge="nicht im Fahrplan",
-                        note=f"{cfg['label']} um {hm(planned_dt)} heute nicht gefunden")
+                        note=f"{cfg['label']} um {hm(planned_dt)} {when_text(planned_dt, now)} nicht gefunden")
         try:
             root = ET.fromstring(fetch(session, srcs, f"fchg/{eva}"))
             s = _stop(root, plan["id"])
@@ -468,8 +498,10 @@ def _load_iris(cfg, now, tz, session=None):
                     until = iris_time(t_stop["pt"], tz)
                     msgs += find_messages(t_root, t_stop["id"])
             except (RuntimeError, ET.ParseError, ValueError) as exc:
-                logger.info("Ausstieg %s nicht auswertbar: %s", cfg["target"], exc)
-                anzeige.fail(NAME, f"Ausstieg: {exc}")
+                (logger.info("Ausstieg der Kalenderfahrt nicht auswertbar (Bahnhof unbekannt oder nicht erreichbar)")
+                 if cfg.get("soft_target") else logger.info("Ausstieg %s nicht auswertbar: %s", cfg["target"], exc))
+                if not cfg.get("soft_target"):  # Fahrt aus dem Kalender: Ausstieg oft im Ausland, dort kennt die Auskunft ihn nicht
+                    anzeige.fail(NAME, f"Ausstieg: {exc}")
 
         if cfg.get("alerts", True):
             arr = out["arrival"] or {}
@@ -513,7 +545,7 @@ def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
     if entry is None:
         anzeige.ok(NAME)  # die Bahn hat geantwortet, der Zug fährt heute nur nicht
         return dict(base, state="unknown", badge="nicht im Fahrplan",
-                    note=f"{cfg['label']} um {hm(planned_dt)} heute nicht gefunden")
+                    note=f"{cfg['label']} um {hm(planned_dt)} {when_text(planned_dt, now)} nicht gefunden")
     p = openboards.parse(entry, openboards.names(data), tz)
     plan = {"platform": p["planned_platform"], "path": [p["dest"]] if p["dest"] else []}
     changes = {"ct": p["actual"].strftime("%y%m%d%H%M")}
@@ -530,7 +562,7 @@ def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
         try:
             a, a_entry, a_msgs = _ob_arrival(session, cfg, p, planned_dt, tz, cid, key, srcs)
             if a:
-                out["arrival"] = {"name": short_name(cfg["target"]), "planned": hm(a["planned"]),
+                out["arrival"] = {"name": nice_name(cfg["target"]), "planned": hm(a["planned"]),
                                   "actual": hm(a["actual"]),
                                   "delay": max(0, round((a["actual"] - a["planned"]).total_seconds() / 60)),
                                   "cancelled": a["cancelled"], "platform": a["platform"],
@@ -538,8 +570,10 @@ def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
                 until = a["planned"]
                 msgs += openboards.messages(a_entry, a_msgs)
         except (RuntimeError, ValueError) as exc:
-            logger.info("Ausstieg %s nicht auswertbar: %s", cfg["target"], exc)
-            anzeige.fail(NAME, f"Ausstieg: {exc}")
+            (logger.info("Ausstieg der Kalenderfahrt nicht auswertbar (Bahnhof unbekannt oder nicht erreichbar)")
+                 if cfg.get("soft_target") else logger.info("Ausstieg %s nicht auswertbar: %s", cfg["target"], exc))
+            if not cfg.get("soft_target"):
+                anzeige.fail(NAME, f"Ausstieg: {exc}")
     if cfg.get("alerts", True):
         arr = out["arrival"] or {}
         delayed = out["delay"] >= 1 or out["state"] == "cancelled" or arr.get("delay", 0) >= 1 \
@@ -569,7 +603,7 @@ def load(cfg, now, tz, client_id=None, api_key=None, session=None):
     """Live-Status des Zuges: mit Schlüsseln zuerst OpenBoards, bei Fehlern (oder ohne Schlüssel) IRIS."""
     session = session or requests.Session()
     if client_id and api_key:
-        planned_dt = datetime.combine(now.date(), cfg["dep"], tzinfo=tz)
+        planned_dt = planned_time(cfg, now, tz)
         base = {"label": cfg["label"], "planned": hm(planned_dt), "actual": hm(planned_dt), "dest": "",
                 "platform": "", "platform_changed": False, "note": "", "delay": 0,
                 "arrival": None, "alerts": []}

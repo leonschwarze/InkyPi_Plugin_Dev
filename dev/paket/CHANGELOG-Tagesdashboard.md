@@ -28,6 +28,19 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.83] – Plan B für den Pendelzug, Totalausfall, Kalenderausfall
+### FEATURE
+- Plan B: Wackelt der Zug, erscheint unter der Zugkarte eine rot umrandete Karte mit einer Ausweichverbindung von zu Hause zum Ausstieg – „los 7:52 → an 9:07“, Einstiegsbahnhof und Zubringer (Bus/Stadtbahn), die beste Verbindung mit Fernverkehr (ICE) blau hervorgehoben, dazu die schnellste insgesamt, wenn sie mindestens 3 Minuten früher ankommt (Zug, Plan B).
+- Auslöser sind Ausfall oder Teilausfall, mindestens 15 Minuten Verspätung am Start oder am Ausstieg, eine vorab gemeldete Störung auf der Strecke oder eine rote Störungsmeldung am Zug, und ein Zug davor in dieselbe Richtung mit mindestens 15 Minuten Verspätung (Zug, Plan B).
+- Der Abstand zur planmäßigen Ankunft des Zuges steht je Verbindung als Abzeichen (gelb später, grün früher); „Garantie greift“ erscheint ab 20 Minuten erwarteter Verspätung oder bei Ausfall (Zug, Plan B).
+- Totalausfall: Fallen Wetter und Kalender gleichzeitig aus (Internet weg), zeichnet das Dashboard mit den zuletzt guten Daten weiter und schreibt in den Kopf „Keine Verbindung seit 9:10 · Daten von 9:05“; Daten älter als 12 Stunden werden nicht mehr gezeigt.
+- Prüfliste für den Pi: `aktualisierung/pi_pruefliste.sh` wertet das Journal aus und nennt je Funktion, ob sie läuft, scheitert oder keine Spur hinterlässt.
+### ÄNDERUNG
+- Solange Plan B sichtbar ist, weichen die anderen Karten (Aufbruch, Regen, Luft, Wäsche, Klima, Schnee, Laufen, Foto, Livestream, Wahl, Gruß).
+- Bei einem Kalenderausfall steht in der Wochenvorschau „Kalender nicht erreichbar“ statt „frei“, im Nachtbild statt „Keine Termine“.
+### UPGRADE
+- Neue Einstellung `trainPlanB` (Standard an, cfgVersion 34), kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`. Die Prüfliste liegt im Ordner `aktualisierung/` und läuft von Hand: `bash pi_pruefliste.sh 7`.
+
 ## [1.82] – Keine doppelte Terminzeile bei der Zugfahrt
 ### ÄNDERUNG
 - Zeigt das Nachtbild oder die Wochenvorschau den Chip einer Kalenderfahrt, entfällt die Terminzeile derselben Fahrt, weil der Chip dasselbe sagt. Andere Termine bleiben, ebenso die Terminzeile, wenn der feste Zug früher fährt und deshalb den Chip stellt. Die Fahrt zählt für „freie Abende“ weiter als Termin.

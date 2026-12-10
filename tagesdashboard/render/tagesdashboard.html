@@ -277,7 +277,7 @@
     {% for it in night.events %}
     <div class="nt-ev"><span class="nt-bar" style="background: {{ it.color }};"></span><span class="nt-time">{{ it.short }}</span><span class="nt-title">{{ it.title }}{% if it.location %}<small>{{ it.location }}</small>{% endif %}</span></div>
     {% endfor %}
-    {% if not night.events and not night.all_day and not night.train %}<div class="nt-none">Keine Termine</div>{% endif %}
+    {% if not night.events and not night.all_day and not night.train %}<div class="nt-none">{{ 'Kalender nicht erreichbar' if night.no_calendar else 'Keine Termine' }}</div>{% endif %}
     {% if night.more %}<div class="nt-more" data-n="{{ night.more }}">+ {{ night.more }} weitere</div>{% endif %}
     {% if view_error %}<div class="nt-err">{{ view_error }}</div>{% endif %}
   </section>
@@ -349,7 +349,7 @@
           {% else %}<span class="wk-chip" style="--c: {{ it.color }};"><b>{{ it.short }}</b>&nbsp;{{ it.title }}</span>{% endif %}
         {% endfor %}
         {% if r.more %}<span class="wk-more">+{{ r.more }}</span>{% endif %}
-        {% if not r["items"] and not r.train %}<span class="wk-free">frei</span>{% endif %}
+        {% if not r["items"] and not r.train %}{% if week.no_calendar %}<span class="wk-free wk-nocal">Kalender nicht erreichbar</span>{% else %}<span class="wk-free">frei</span>{% endif %}{% endif %}
       </div>
     </div>
     {% endfor %}
@@ -448,7 +448,7 @@
   <header class="head{% if status %} has-status{% endif %}">
     <span class="h-date">{{ date_str }}{% if advent %}<span class="h-adv">{{ advent | safe }}</span>{% endif %}{% for g in greetings[:2] %}<span class="h-fest">{{ g.icon | safe }}{{ g.text }}</span>{% endfor %}</span>
     {% if status %}{# Statusanzeige (seit 1.21): roter Punkt + Quelle, nach ~2 h „seit … nicht erreichbar“; fitStatus kürzt #}
-    <span class="h-status">{% for s in status %}<span class="h-st{% if s.long %} h-st-long{% endif %}"><svg class="h-dot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg><span class="h-st-txt">{{ s.name }}{% if s.long %}<span class="h-st-since"> seit&nbsp;{{ s.since }}</span><span class="h-st-what"> nicht erreichbar</span>{% endif %}</span></span>{% endfor %}</span>
+    <span class="h-status">{% for s in status %}<span class="h-st{% if s.long %} h-st-long{% endif %}"><svg class="h-dot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg><span class="h-st-txt">{{ s.name }}{% if s.long %}<span class="h-st-since"> seit&nbsp;{{ s.since }}</span><span class="h-st-what">{{ s.what or ' nicht erreichbar' }}</span>{% endif %}</span></span>{% endfor %}</span>
     {% endif %}
     <span class="h-meta"{% if place and advent %} data-noplace="KW {{ kw }} · Stand {{ updated }}"{% endif %}>{% if place %}{{ place }} · {% endif %}KW {{ kw }} · Stand {{ updated }}</span>
   </header>
@@ -622,6 +622,23 @@
         {% if train.alerts | length > (3 if orientation == 'portrait' else 2) %}<li class="tr-alert tr-more">+ {{ train.alerts | length - (3 if orientation == 'portrait' else 2) }} weitere Meldung{{ 'en' if train.alerts | length - (3 if orientation == 'portrait' else 2) > 1 }}</li>{% endif %}
       </ul>
       {% endif %}
+    </div>
+    {% endif %}
+    {% if planb %}
+    <!-- Plan B (seit 1.83): Ausweichverbindung, wenn der Pendelzug wackelt -->
+    <div class="planb">
+      <div class="pb-head"><span class="pb-tag">Plan B</span><span class="pb-why">{{ planb.why | join(' · ') }}</span>{% if planb.guarantee %}<span class="pb-gar">Garantie greift</span>{% endif %}</div>
+      {% for r in planb.rows %}
+      <div class="pb-row pb-{{ r.kind }}">
+        <span class="pb-line">{{ r.line }}</span>
+        <div class="tr-main">
+          <div class="tr-top pb-top">los <b>{{ r.go }}</b> &rarr; an <b>{{ r.arr }}</b></div>
+          <div class="tr-sub">{{ r.board }} {{ r.dep }}{% if r.how %} · {{ r.how }}{% endif %}</div>
+        </div>
+        {% if r.diff_text %}<span class="tr-badge pb-diff {{ 'pb-late' if r.diff > 0 else 'pb-ok' }}">{{ r.diff_text }}</span>{% endif %}
+      </div>
+      {% endfor %}
+      {% if planb.problem %}<div class="tr-sub pb-problem">{{ planb.problem }}</div>{% endif %}
     </div>
     {% endif %}
     {% if trip %}

@@ -115,8 +115,11 @@ def main():
     ap.add_argument("--fail", choices=["wetter", "kalender", "uv"], help="Ausfall einer Datenquelle simulieren")
     ap.add_argument("--seit", metavar="HH:MM", help="Statusanzeige: simulierte Ausfälle laufen schon seit dieser "
                     "Uhrzeit (am Tag von --time, oder \"gestern 22:40\"). Ohne: Ausfall beginnt jetzt")
-    ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down"],
+    ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger"],
                     help="Tagesdashboard: Zuganzeige einschalten und Bahn-Daten simulieren (Zeit im Zugfenster wählen)")
+    ap.add_argument("--planb", choices=["beide", "ice", "nichts", "down"],
+                    help="Tagesdashboard mit --train: simulierte Verbindungen für Plan B (dev/mock_transitous.py, seit 1.83); "
+                         "Zeit z. B. 07:42, dazu --train stark")
     ap.add_argument("--reise", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "down"],
                     help="Tagesdashboard: Zugfahrt aus dem Kalender (Navigator-Export ICE 316 ab Köln Hbf 9:43, seit 1.79); "
                          "Zeit z. B. 08:40 wählen; DEV_REISE_WEG=aus lässt die ÖPNV-Auskunft ausfallen")
@@ -255,6 +258,10 @@ def main():
         import mock_transitous  # Weg zum Bahnhof immer erfunden (Köln Hbf: 45 min)
         mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]),
                                 fail=bool(os.environ.get("DEV_REISE_WEG")))
+    if args.planb and args.plugin == "tagesdashboard":
+        import mock_transitous  # Verbindungen von zu Hause nach Düsseldorf (Plan B), nie echtes Netz
+        os.environ["DEV_PLANB"] = args.planb
+        mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]), fail=args.planb == "down")
     if args.plugin == "tagesdashboard":
         import mock_ziel  # Reiseziel-Wetter und Celestrak immer simulieren (nie echtes Netz)
         mock_ziel.install(now)
@@ -318,6 +325,8 @@ def main():
     tag = f"{args.plugin}_{args.scenario}_{now:%H%M}" + (f"_ohne-{args.fail}" if args.fail else "")
     if args.train:
         tag += f"_zug-{args.train}" + (f"_strecke-{args.strecke}" if args.strecke != "ruhig" else "")
+    if args.planb:
+        tag += f"_planb-{args.planb}"
     if args.reise:
         tag += f"_reise-{args.reise}"
     if args.news != "normal":

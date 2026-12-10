@@ -170,7 +170,7 @@ def without_train_event(items, train_cfg, trip_on, d):
     return [it for it in items if it.get("source") is not best[3]["event"]]
 
 
-def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5, trip_on=None):
+def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5, trip_on=None, has_calendar=True):
     """Nachtbild für den kommenden Tag (vor Mittag: heute, sonst morgen)."""
     d = now.date() if now.hour < 12 else now.date() + timedelta(days=1)
     wx = day_summary(w, dwd, icons, records, d, "nt-icon") if records else None
@@ -192,6 +192,7 @@ def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5
         "more": max(0, len(timed) - max_events),
         "train": chip,
         "train_from": chip_from,
+        "no_calendar": not has_calendar,  # Kalender nicht erreichbar: „Keine Termine“ wäre eine falsche Aussage (seit 1.83)
         "moon": moon(datetime.combine(now.date(), time(23), tzinfo=now.tzinfo)),
     }
 
@@ -302,4 +303,5 @@ def week(now, records, day_items, w, dwd, icons, train_cfg, per_row=3, has_calen
     if show_free:
         summary.append(free_text(free))
     return {"start": start, "kw": start.isocalendar()[1], "span": span, "span_short": span_short, "summary": summary,
-            "rows": rows, "free": free if show_free else None}
+            "rows": rows, "free": free if show_free else None,
+            "no_calendar": not has_calendar}  # statt „frei“ steht dann „Kalender nicht erreichbar“ (seit 1.83)

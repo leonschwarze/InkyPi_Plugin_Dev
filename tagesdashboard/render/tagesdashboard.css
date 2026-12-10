@@ -349,6 +349,30 @@
 .tr-route .tr-mark svg { width: 82%; height: 82%; fill: none; stroke: currentColor;
   stroke-width: 1.6; stroke-linecap: butt; }
 .train.has-alerts:has(.lv-high) { border-color: #E3001B; }
+/* ---------------- Plan B für den Pendelzug (seit 1.83) ---------------- */
+.planb { flex: 0 0 auto; margin-bottom: calc(var(--u) * 0.9); padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
+  border: calc(var(--u) * 0.3) solid #E3001B; border-radius: calc(var(--u) * 1); display: flex; flex-direction: column;
+  gap: calc(var(--u) * 0.35); }
+/* Bei Plan B gehört die Spalte dem Zug: alle anderen Karten (Aufbruch, Regen, Luft, Wäsche, Klima, Schnee, Laufen,
+   Foto, Livestream, Wahl, Gruß) weichen, bis der Anlass vorbei ist */
+:has(> .planb) > :is(.xcard, .trip, .nowcast, .air, .laundry) { display: none; }
+.pb-head { display: flex; align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.8); min-width: 0; }
+.pb-tag { flex: 0 0 auto; background: #000; color: #fff; border-radius: calc(var(--u) * 0.5);
+  padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.8); white-space: nowrap; }
+.pb-why { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-gar { flex: 0 0 auto; background: #2E9E3F; color: #fff; border-radius: calc(var(--u) * 0.5);
+  padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); white-space: nowrap; }
+.pb-row { display: flex; align-items: center; gap: calc(var(--u) * 0.9); min-width: 0; }
+.pb-line { flex: 0 0 auto; background: #0082C9; color: #fff; border-radius: calc(var(--u) * 0.5);
+  padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.9); white-space: nowrap; }
+.pb-fast .pb-line { background: #000; }
+.pb-top { font-size: calc(var(--u) * 2.1); }
+.pb-diff { font-size: calc(var(--u) * 1.9); }
+.pb-late { background: #FFE500; color: #000; }
+.pb-ok { background: #2E9E3F; color: #fff; }
+.pb-problem { opacity: 0.85; }
+.mono .pb-line, .mono .pb-tag { background: currentColor; color: var(--bg, #fff); }
+
 
 /* ---------------- Nachrichten (morgens, nur im Zeitfenster) ----------------
  * Die rechte Spalte zeigt dann nur die heutigen Termine (höchstens 58 % der Höhe),

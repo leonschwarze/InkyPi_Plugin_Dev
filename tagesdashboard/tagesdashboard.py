@@ -55,14 +55,15 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise)
+                   kartenausschnitt, gruss, foto, reise, planb)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise)
+                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
+                                        planb)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -150,6 +151,7 @@ DEFAULTS = {
     "trainTarget": "Düsseldorf Hbf",
     "trainAlerts": "true",
     "trainRoute": "true",       # Streckenmeldungen der VRR-Auskunft (seit cfgVersion 12)
+    "trainPlanB": "true",       # Plan B bei Störung oder Verspätung (seit cfgVersion 34)
     # Zugfahrten aus dem Kalender (seit cfgVersion 33)
     "reiseEnabled": "true", "reiseLead": "30", "reiseBuffer": "5",
     # Nachrichten (seit cfgVersion 3)
@@ -290,8 +292,9 @@ SINCE_VERSION.update({"liveCity": 29})
 SINCE_VERSION["fbEnabled"] = 30
 SINCE_VERSION["grussEnabled"] = 31
 SINCE_VERSION["fotoEnabled"] = 32
+SINCE_VERSION["trainPlanB"] = 34
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 33  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 34  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -299,6 +302,10 @@ _NIGHT_CACHE = {}
 
 # Außerhalb des Zug-Zeitfensters wird ein fertiges Bild wiederverwendet (siehe generate_image)
 _IMAGE_CACHE = {}
+# Zuletzt gute Daten (seit 1.83): fallen Wetter UND Kalender aus (Router weg, Internet weg), zeichnet das Dashboard damit weiter
+# und sagt im Kopf, seit wann keine Verbindung besteht und von wann die Daten sind. Nur im Speicher.
+_LAST_GOOD = {}
+STALE_MAX = timedelta(hours=12)  # ältere Daten zeigt das Dashboard nicht mehr (dann wie bisher: kein Bild)
 EDGE_TOLERANCE = timedelta(minutes=1)
 
 
@@ -573,6 +580,8 @@ class Tagesdashboard(BasePlugin):
                                                    if mode == "monat" else 0,
                                                    history=mode == "week" and flag("loadEnabled"))
             status.ok("Kalender")  # ein einzelner unlesbarer Kalender hat schon fail gemeldet
+            _LAST_GOOD["calendar"] = (now, events, calendars)
+            _LAST_GOOD.pop("down_since", None)
         except RuntimeError as exc:
             cal_error = str(exc)
             logger.warning("Kalender nicht verfügbar: %s", exc)
@@ -583,15 +592,31 @@ class Tagesdashboard(BasePlugin):
         try:
             weather = self.load_weather(settings, tz, now, focus, flag, days=8 if mode == "week" else 2)
             status.ok("Wetter")
+            _LAST_GOOD["weather"] = (now, weather)
+            _LAST_GOOD.pop("down_since", None)
         except RuntimeError as exc:
             wx_error = str(exc)
             logger.warning("Wetter nicht verfügbar: %s", exc)
             status.fail("Wetter", exc)
 
+        offline = None
         if weather is None and cal_error:
-            status.commit(now)  # Ausfall trotzdem mitzählen, auch wenn es kein Bild gibt
-            self.pi_record(now, device_config, flag("piEnabled"))
-            raise RuntimeError(f"Weder Wetter noch Kalender verfügbar. Wetter: {wx_error} Kalender: {cal_error}")
+            old_w, old_c = _LAST_GOOD.get("weather"), _LAST_GOOD.get("calendar")
+            usable = lambda item: bool(item) and now - item[0] <= STALE_MAX  # noqa: E731
+            if usable(old_w) or usable(old_c):
+                # Totalausfall: mit den zuletzt guten Daten weiterzeichnen (seit 1.83), der Kopf sagt es
+                since = _LAST_GOOD.setdefault("down_since", now)
+                if usable(old_w):
+                    weather, wx_error = old_w[1], None
+                if usable(old_c):
+                    events, calendars, cal_error = old_c[1], old_c[2], None
+                newest = max(item[0] for item in (old_w, old_c) if usable(item))
+                offline = {"since": status.since_text(since, now), "data": status.since_text(newest, now)}
+                logger.warning("Keine Verbindung seit %s – Daten von %s", offline["since"], offline["data"])
+            else:
+                status.commit(now)  # Ausfall trotzdem mitzählen, auch wenn es kein Bild gibt
+                self.pi_record(now, device_config, flag("piEnabled"))
+                raise RuntimeError(f"Weder Wetter noch Kalender verfügbar. Wetter: {wx_error} Kalender: {cal_error}")
 
         use_colors = flag("useColors")
         for ev in events:
@@ -795,6 +820,13 @@ class Tagesdashboard(BasePlugin):
             params["train"] = bahn.load(reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg, now, tz,
                                         client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                         api_key=device_config.load_env_key("DB_API_KEY"))
+            if planb.read_config(flag) and params["train"].get("state") != "unknown":
+                # Plan B (seit 1.83): nur bei Anlass; Vorgänger-Verspätung wird nur abgefragt, wenn sonst nichts auslöst
+                plan_cfg = reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg
+                before = 0 if planb.reasons(params["train"]) else planb.load_preceding(
+                    requests.Session(), plan_cfg, bahn.planned_time(plan_cfg, now, tz), tz)
+                params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
+                                              preceding=before)
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None
@@ -836,6 +868,10 @@ class Tagesdashboard(BasePlugin):
         status.commit(now)
         self.pi_record(now, device_config, flag("piEnabled"))
         params["status"] = status.report(now) if mode == "normal" else []
+        if offline:  # ein Hinweis statt „● Wetter ● Kalender“: die Ursache ist dieselbe
+            params["status"] = [{"name": "Keine Verbindung", "since": offline["since"], "long": True,
+                                 "what": f" · Daten von\u00a0{offline['data']}"}]
+            params["offline_text"] = f"Keine Verbindung seit {offline['since']} · Daten von {offline['data']}"
         if params["status"]:
             logger.info("Status im Kopf: %s", ", ".join(
                 f"{s['name']} seit {s['since']}" + (" (lang)" if s["long"] else "") for s in params["status"]))
@@ -933,7 +969,7 @@ class Tagesdashboard(BasePlugin):
                 free_evening=(lambda items, d: ansichten.free_evening(items, d, tz, free_win)) if free_win and not cal_error else None,
                 today=today, state=self.home_state(settings))
             params["month"]["bday_icon"] = festtage.icon("geburtstag", "mo-ic")
-            params["view_error"] = cal_error or params.get("wx_error")
+            params["view_error"] = cal_error or params.get("wx_error") or params.get("offline_text")
         if mode == "urlaub":
             self.urlaub_view(params, vacation, today, weather, dimensions, tz, now)
         if mode == "fest":
@@ -983,6 +1019,8 @@ class Tagesdashboard(BasePlugin):
                                        "until": min(end, nachtgrafik.next_change(now)) if art_kw else end,
                                        "end": end, "warn": warn_sig, "art_kw": art_kw,
                                        "params": params if art_kw else None}
+        if offline:
+            use_cache = False  # nie ein Offline-Bild merken: kommt das Netz zurück, soll der nächste Lauf neu zeichnen
         if use_cache:
             # Bild höchstens quietMinutes lang wiederverwenden und nie über eine Fenstergrenze
             # hinweg (Zugfenster beginnt, Nachrichten erscheinen oder verschwinden).
@@ -1402,7 +1440,8 @@ class Tagesdashboard(BasePlugin):
         if mode == "night":
             d = now.date() if now.hour < 12 else now.date() + timedelta(days=1)
             params["night"] = ansichten.night(now, records if w else [], items_on(d), w, dwd, icons, train_cfg,
-                                              weather["sun_cache"] if weather else None, trip_on=trip_on)
+                                              weather["sun_cache"] if weather else None, trip_on=trip_on,
+                                              has_calendar=not cal_error)
             if art:
                 wx = nachtgrafik.night_weather(records, now, night_end or now + timedelta(hours=7)) if records else None
                 meteor_info = meteore.active(d) if meteors else None
@@ -1519,7 +1558,7 @@ class Tagesdashboard(BasePlugin):
                     logger.info("Pi: %s", " · ".join(p["text"] for p in params["pi_parts"]))
                 except Exception:  # Zusatz: nie das ganze Bild verlieren
                     logger.exception("Zustand des Pi konnte nicht ermittelt werden")
-        params["view_error"] = cal_error or params.get("wx_error")
+        params["view_error"] = cal_error or params.get("wx_error") or params.get("offline_text")
 
     # ==================================================================
     # Kalender

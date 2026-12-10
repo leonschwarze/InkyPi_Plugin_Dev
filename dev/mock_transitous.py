@@ -7,7 +7,7 @@ from datetime import timedelta, timezone
 
 PLACES = {"bonn hbf": (50.7323, 7.0970), "juridicum bonn": (50.7266, 7.0866), "poppelsdorfer platz": (50.7245, 7.0905),
           "poppelsdorfer allee 12": (50.7232, 7.0890), "stadthaus": (50.7352, 7.1000),
-          "köln hbf": (50.9432, 6.9587)}
+          "köln hbf": (50.9432, 6.9587), "düsseldorf hbf": (51.2200, 6.7943)}
 LINES = {"bonn hbf": [("BUS", "62"), ("TRAM", "16"), ("BUS", "62")],
          "juridicum bonn": [("BUS", "603")] * 3,
          "poppelsdorfer platz": [("TRAM", "63"), ("BUS", "603"), ("TRAM", "63")]}
@@ -37,6 +37,41 @@ def _iso(dt):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _plan_dus(now, scenario):
+    """Plan B (seit 1.83): Verbindungen von zu Hause nach Düsseldorf Hbf, Uhrzeiten fest für den Dienstagmorgen am
+    Renderdatum. scenario: beide (ICE 9:07 und schnellere Umsteigeverbindung 9:03), ice (nur ICE), nichts (nur der RE 5
+    selbst und eine gestrichene Fahrt), down wird in install() über `fail` abgebildet."""
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def t(h, m):
+        return _iso(day.replace(hour=h, minute=m))
+
+    def leg(mode, short, h, m, frm, sched=None, **extra):
+        return dict({"mode": mode, "routeShortName": short, "startTime": t(h, m), "scheduledStartTime": t(*(sched or (h, m))),
+                     "realTime": True, "from": {"name": frm}}, **extra)
+    ice = {"startTime": t(7, 52), "endTime": t(9, 7), "transfers": 1, "legs": [
+        {"mode": "WALK", "duration": 240},
+        leg("TRAM", "66", 7, 56, "Bonn, Rosental"),
+        leg("HIGHSPEED_RAIL", "ICE 521", 8, 21, "Siegburg/Bonn")]}
+    umsteigen = {"startTime": t(7, 50), "endTime": t(9, 3), "transfers": 1, "legs": [
+        {"mode": "WALK", "duration": 300},
+        leg("BUS", "62", 7, 55, "Bonn, Rosental"),
+        leg("REGIONAL_RAIL", "RB 48", 8, 9, "Bonn Hbf"), leg("REGIONAL_RAIL", "RE 1", 8, 33, "Köln Hbf")]}
+    eigener = {"startTime": t(7, 50), "endTime": t(9, 6), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 300},
+        leg("BUS", "62", 7, 55, "Bonn, Rosental"), leg("REGIONAL_RAIL", "RE5", 8, 11, "Bonn Hbf", sched=(8, 4))]}
+    spaeter = {"startTime": t(8, 22), "endTime": t(9, 29), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 300},
+        leg("TRAM", "16", 8, 28, "Bonn, Rosental"), leg("REGIONAL_RAIL", "RE 5", 8, 34, "Bonn Hbf")]}
+    gestrichen = {"startTime": t(8, 0), "endTime": t(8, 50), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 240}, leg("HIGHSPEED_RAIL", "ICE 819", 8, 15, "Siegburg/Bonn", cancelled=True)]}
+    if scenario == "ice":
+        return {"itineraries": [ice, eigener, spaeter], "direct": []}
+    if scenario == "nichts":
+        return {"itineraries": [eigener, gestrichen], "direct": []}
+    return {"itineraries": [ice, umsteigen, eigener, spaeter, gestrichen], "direct": []}
+
+
 def install(now, anfahrt, fail=None):
     def fake_get(session, path, params):
         if fail:
@@ -47,6 +82,8 @@ def install(now, anfahrt, fail=None):
             pos = PLACES.get(key)
             return [{"lat": pos[0], "lon": pos[1], "name": params["text"]}] if pos else []
         to = tuple(float(x) for x in params["toPlace"].split(","))
+        if abs(to[0] - 51.22) < 1e-3 and params.get("arriveBy") != "true":
+            return _plan_dus(now, os.environ.get("DEV_PLANB", "beide"))
         name = next((k for k, v in PLACES.items() if abs(v[0] - to[0]) < 1e-4 and abs(v[1] - to[1]) < 1e-4), "bonn hbf")
         lines = LINES.get(name, [("BUS", "603")] * 3)
         base = now.astimezone(timezone.utc)

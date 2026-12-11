@@ -119,7 +119,7 @@ Nicht über den Plugin Manager aktualisieren: Er lädt `main` ohne Prüfung. Das
 
 ## Einrichtung
 
-1. In InkyPi das Plugin **Tagesdashboard** öffnen. Die Einstellungen sind nach dem Tagesablauf gegliedert: Wetter-Ort, Nextcloud, Wetter, Termine, Nachrichten, Zug, Anfahrt, Wäsche, Wochenvorschau, Nachtbild, Festtage und Geburtstage, Grußkarten, Aktualisierung, Erweitert, Updates.
+1. In InkyPi das Plugin **Tagesdashboard** öffnen. Die Einstellungen sind in Gruppen gegliedert (Einrichtung, Wetter, Termine und Wege, Morgens und abends, Übersichten und Nacht, Anlässe und Katze, System). Jeder Abschnitt ist eine zugeklappte Zeile mit Kurzstatus; ein Tipp öffnet ihn. Kurze Erklärungen stehen hinter einem kleinen „i“.
 2. **Wetter-Ort:** Ort oder Koordinaten eintragen. Die Ortssuche trägt auch das **Bundesland** ein (Feiertage im Monatsbild, Schwelle für Polarlicht, Schnee-Orte im Umland). Einige Standardwerte gibt es nur für Bonn (Zug, Ziele der Seite „Abfahrt“, lokale Nachrichten, Luft-Messstation, Pollen-Teilregion, Warnregion, Livestream); anderswo bleiben diese Felder leer, und die Funktion ist aus, bis du etwas einträgst.
 3. **Nextcloud:** Adresse (`https://…`), Benutzername und App-Passwort. Das Passwort wird als Schlüssel in InkyPi gespeichert, dessen Name mit `NEXTCLOUD_` oder `NC_` beginnen muss. `http://` und abgeschaltete Zertifikatsprüfung gehen nur im Heimnetz.
 4. **Einstellungen speichern.** Nach einem Update musst du nichts neu speichern, außer der Changelog nennt es ausdrücklich.
@@ -127,7 +127,7 @@ Nicht über den Plugin Manager aktualisieren: Er lädt `main` ohne Prüfung. Das
 
 **Laufbuch (optional):** Eine Textdatei in der Nextcloud (Standard `InkyPi/laufen.txt`), eine Zeile je Lauf `Datum;Kilometer;Minuten`, z. B. `2026-11-22;5,2;31`. Ein iPhone-Kurzbefehl kann die Zeile anhängen (Datum und Eingaben abfragen, Text zusammensetzen, „An Textdatei anhängen“). Zeilen mit `#` sind Kommentare.
 
-**Schärfe:** Für ein schärferes Bild Bildeinstellungen in InkyPi auf 1,0, `inky_saturation` höchstens 0,5 und in `/etc/fonts/local.conf` den Autohinter aktivieren; „Schärfer auf Inky-Displays“ steht unter „Erweitert“.
+**Schärfe:** Für ein schärferes Bild Bildeinstellungen in InkyPi auf 1,0, `inky_saturation` höchstens 0,5 und in `/etc/fonts/local.conf` den Autohinter aktivieren; „Schärfer auf Inky-Displays“ steht im Abschnitt Nextcloud unter „Erweitert“.
 
 ## Bedienung
 

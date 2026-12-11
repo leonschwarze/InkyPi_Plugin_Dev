@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.90] – Aufgeräumte Einstellungsseite
+### ÄNDERUNG
+- Die Einstellungen sind in sieben Gruppen (Einrichtung, Wetter, Termine und Wege, Morgens und abends, Übersichten und Nacht, Anlässe und Katze, System) gegliedert; jeder Abschnitt ist eine zugeklappte Zeile mit Kurzstatus („3 von 5 an“). Die Seite ist zugeklappt etwa so lang wie zwei bis drei Bildschirme statt sechzehn. (Einstellungen)
+- Der Abschnitt Wetter ist in vier Unterbereiche geteilt: Regenradar und Luft, Pollen, Glätte, Fotowetter und Laufen, Klima und Schnee. (Einstellungen → Wetter)
+- Kurze Erklärungen stehen hinter einem kleinen „i“ und erscheinen erst auf Tipp. „Alle zuklappen“ und „Alle aufklappen“ stehen oben. (Einstellungen)
+- „Erweitert“ (Schlüsselname, SSL, Farben einrasten) steht jetzt im Abschnitt Nextcloud. Bei einem Fehler beim Speichern öffnet sich der betroffene Abschnitt von selbst. (Einstellungen)
+### UPGRADE
+- Keine neue Einstellung, `cfgVersion` bleibt 35, nichts neu speichern. Ordner `tagesdashboard/` ersetzen; ein Neustart des Dienstes ist nicht nötig, die Seite einfach neu laden.
+
 ## [1.89] – Etikett „Strecke frei“ und Hinweis „andere Strecke“
 ### ÄNDERUNG
 - Das Etikett einer geprüften, ruhigen Alternative heißt „Strecke frei“ (vorher „Lage ruhig“). Steigt eine Alternative an einem anderen Bahnhof ein als dein Zug, steht in ihrer Zeile zusätzlich „andere Strecke“; das ist nur ein Hinweis, die Strecke wird nicht geprüft. (Zug → „Plan B“)

@@ -9,478 +9,556 @@
 
 <div class="st">
 
-<section class="st-sec">
-    <h3 class="st-h">Wetter-Ort</h3>
-    <div class="st-row">
-        <input type="text" id="dbSearch" class="form-input" placeholder="Ort suchen, z. B. Bonn" />
-        <button type="button" id="dbSearchBtn" class="action-button compact">Suchen</button>
-    </div>
-    <div id="dbResults" class="st-results"></div>
-    <div class="st-row st-coords">
-        <label for="latitude">Breite</label>
-        <input type="text" id="latitude" name="latitude" class="form-input" placeholder="50.7374" inputmode="decimal" />
-        <label for="longitude">Länge</label>
-        <input type="text" id="longitude" name="longitude" class="form-input" placeholder="7.0982" inputmode="decimal" />
-        <button type="button" id="openMap" class="action-button compact">Karte</button>
-    </div>
-    <div class="st-field">
-        <label for="homeState">Bundesland</label>
-        <select id="homeState" name="homeState" class="form-input st-select"><option value="">automatisch (Bonn: NRW) / unbekannt</option><option value="BW">Baden-Württemberg</option><option value="BY">Bayern</option><option value="BE">Berlin</option><option value="BB">Brandenburg</option><option value="HB">Bremen</option><option value="HH">Hamburg</option><option value="HE">Hessen</option><option value="MV">Mecklenburg-Vorpommern</option><option value="NI">Niedersachsen</option><option value="NW">Nordrhein-Westfalen</option><option value="RP">Rheinland-Pfalz</option><option value="SL">Saarland</option><option value="SN">Sachsen</option><option value="ST">Sachsen-Anhalt</option><option value="SH">Schleswig-Holstein</option><option value="TH">Thüringen</option></select>
-    </div>
-    <div class="st-hint">Die Ortssuche trägt das Bundesland ein. Es bestimmt die Feiertage im Monatsbild; ohne Angabe zeigt das Dashboard nur die bundesweiten (in Bonn gilt NRW). Das Bonn-Paket (Silhouette im Nachtbild, Festtagsbilder) gibt es nur für Orte bei Bonn, anderswo steht das Nachtbild als Text.</div>
-    <div class="st-field">
-        <label for="customTitle">Ortsname im Kopf</label>
-        <input type="text" id="customTitle" name="customTitle" class="form-input" placeholder="leer = Ortsname vom DWD" />
-    </div>
-    <div class="st-hint">Der Wetter-Ort ist auch der Startort für die Anfahrt, sofern dort nichts anderes steht.</div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Nextcloud</h3>
-    <div class="st-field">
-        <label for="nextcloudUrl">Adresse</label>
-        <input type="text" id="nextcloudUrl" name="nextcloudUrl" class="form-input" placeholder="https://cloud.example.de" inputmode="url" />
-    </div>
-    <div class="st-field">
-        <label for="username">Benutzername</label>
-        <input type="text" id="username" name="username" class="form-input" autocomplete="off" />
-    </div>
-    <div class="st-hint">Das App-Passwort steht nicht hier, sondern unter <b>API Keys</b> als <code id="keyHint">NEXTCLOUD_APP_PASSWORD</code> (wie beim Kalender-Plugin).</div>
-    <div class="st-field">
-        <label for="calendars">Kalender</label>
-        <input type="text" id="calendars" name="calendars" class="form-input" placeholder="leer = alle, sonst z. B.: Persönlich, Arbeit" />
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Wetter</h3>
-    <div class="st-line">
-        <span>Wetter für morgen ab</span>
-        <select id="switchHour" name="switchHour" class="form-input st-select">
-            <option value="18">18 Uhr</option>
-            <option value="19">19 Uhr</option>
-            <option value="20">20 Uhr</option>
-            <option value="21">21 Uhr</option>
-            <option value="22">22 Uhr</option>
-            <option value="never">nie</option>
-        </select>
-    </div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="showAlerts" value="true" data-default="true"><span>Amtliche DWD-Warnungen</span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="showGraph" value="true" data-default="true"><span>Tageskurve 6–24 Uhr</span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="radarEnabled" value="true" data-default="true" data-since="10"><span>Regenradar: Hinweis, wenn es in den nächsten zwei Stunden regnet</span></label>
-    <div class="st-hint">Aus dem Radar des DWD: wann der Regen am Wetter-Ort beginnt und endet, in 5-Minuten-Schritten. Die Karte erscheint nur, wenn es nass wird, und nur in der normalen Ansicht.</div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="airEnabled" value="true" data-default="true" data-since="11"><span>Luftqualität: Hinweis, wenn die Luft draußen nicht gut ist</span></label>
-    <div class="st-sub" data-parent="airEnabled">
-        <div class="st-line">
-            <span>Zeigen ab</span>
-            <select id="airLevel" name="airLevel" class="form-input st-select">
-                <option value="3">mäßig</option>
-                <option value="4">schlecht</option>
-            </select>
+<h2 class="st-group">Einrichtung</h2>
+<details class="st-fold" data-fold="ort" data-stat="ort">
+    <summary><span class="st-ftt"><span class="st-ft">Wetter-Ort</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <div class="st-row">
+            <input type="text" id="dbSearch" class="form-input" placeholder="Ort suchen, z. B. Bonn" />
+            <button type="button" id="dbSearchBtn" class="action-button compact">Suchen</button>
         </div>
-        <div class="st-line"><span>Sensoren im Umkreis</span><input type="number" min="1" max="10" step="1" id="airRadius" name="airRadius" class="form-input st-num" /><span>km</span></div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="airGases" value="true" data-default="false" data-since="11"><span>Auch Ozon und Stickstoffdioxid der Messstation bewerten</span></label>
-        <div class="st-field">
-            <label for="airStation">Messstation (Code beim Umweltbundesamt)</label>
-            <input type="text" id="airStation" name="airStation" class="form-input" placeholder="Stationskennung des UBA, z. B. DENW062" autocapitalize="characters" />
-        </div>
-        <details class="st-why">
-            <summary>So wird entschieden</summary>
-            <div class="st-hint">Feinstaub kommt von den Bürgersensoren auf <b>sensor.community</b> im Umkreis: nur Außensensoren, der mittlere Wert (Median) aus mindestens drei, gemittelt über die letzte Stunde. Eingestuft wird nach dem Luftqualitätsindex des Umweltbundesamts (sehr gut, gut, mäßig, schlecht, sehr schlecht).</div>
-            <div class="st-hint">Ab 80 % Luftfeuchte zählen diese Sensoren Wassertröpfchen mit und zeigen zu viel. Dann – und wenn zu wenige Sensoren melden – gilt der Stundenwert der amtlichen <b>Messstation</b>. Ist auch die nicht erreichbar, zeigt die Karte den Sensorwert gestrichelt mit Hinweis.</div>
-            <div class="st-hint">Ozon und Stickstoffdioxid misst nur die Station. Mit dem Schalter oben zählen sie mit; im Sommer meldet sich die Karte dann auch bei hohem Ozon.</div>
-        </details>
-    </div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="pollenEnabled" value="true" data-default="true" data-since="15"><span>Pollenflug: Hinweis, wenn eine ausgewählte Pollenart erhöht ist</span></label>
-    <div class="st-sub" data-parent="pollenEnabled">
-        <div class="st-line">
-            <span>Zeigen ab</span>
-            <select id="pollenLevel" name="pollenLevel" class="form-input st-select">
-                <option value="1">gering</option>
-                <option value="2">mittel</option>
-                <option value="3">hoch</option>
-            </select>
-        </div>
-        <div class="st-grid">
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenHasel" value="true" data-default="true" data-since="15"><span>Hasel</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenErle" value="true" data-default="true" data-since="15"><span>Erle</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenEsche" value="true" data-default="true" data-since="15"><span>Esche</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenBirke" value="true" data-default="true" data-since="15"><span>Birke</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenGraeser" value="true" data-default="true" data-since="15"><span>Gräser</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenRoggen" value="true" data-default="true" data-since="15"><span>Roggen</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenBeifuss" value="true" data-default="true" data-since="15"><span>Beifuß</span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pollenAmbrosia" value="true" data-default="true" data-since="15"><span>Ambrosia</span></label>
+        <div id="dbResults" class="st-results"></div>
+        <div class="st-row st-coords">
+            <label for="latitude">Breite</label>
+            <input type="text" id="latitude" name="latitude" class="form-input" placeholder="50.7374" inputmode="decimal" />
+            <label for="longitude">Länge</label>
+            <input type="text" id="longitude" name="longitude" class="form-input" placeholder="7.0982" inputmode="decimal" />
+            <button type="button" id="openMap" class="action-button compact">Karte</button>
         </div>
         <div class="st-field">
-            <label for="pollenRegion">Teilregion beim DWD (in Bonn automatisch)</label>
-            <input type="text" id="pollenRegion" name="pollenRegion" class="form-input" placeholder="leer = Pollen aus (Bonn: 41)" inputmode="numeric" />
+            <label for="homeState">Bundesland</label>
+            <select id="homeState" name="homeState" class="form-input st-select"><option value="">automatisch (Bonn: NRW) / unbekannt</option><option value="BW">Baden-Württemberg</option><option value="BY">Bayern</option><option value="BE">Berlin</option><option value="BB">Brandenburg</option><option value="HB">Bremen</option><option value="HH">Hamburg</option><option value="HE">Hessen</option><option value="MV">Mecklenburg-Vorpommern</option><option value="NI">Niedersachsen</option><option value="NW">Nordrhein-Westfalen</option><option value="RP">Rheinland-Pfalz</option><option value="SL">Saarland</option><option value="SN">Sachsen</option><option value="ST">Sachsen-Anhalt</option><option value="SH">Schleswig-Holstein</option><option value="TH">Thüringen</option></select>
         </div>
-        <details class="st-why">
-            <summary>So wird entschieden</summary>
-            <div class="st-hint">Der DWD veröffentlicht einmal täglich (vormittags) eine Vorhersage je Pollenart und Region, auf einer Skala von „keine“ bis „hohe Belastung“. Außerhalb der jeweiligen Saison steht dort „keine“ – die Karte erscheint dann von selbst nicht.</div>
-            <div class="st-hint">Erscheint mehr als eine ausgewählte Art über der Schwelle, zeigt die Karte die stärkste zuerst und bis zu zwei weitere.</div>
-        </details>
-    </div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="showWear" value="true" data-default="true"><span>Kleidungsempfehlung</span></label>
-    <div class="st-sub" data-parent="showWear">
-        <div class="st-line">
-            <span>Kälteempfinden</span>
-            <select id="sensitivity" name="sensitivity" class="form-input st-select">
-                <option value="normal">normal</option>
-                <option value="empfindlich">kälteempfindlich (+3 °C)</option>
-                <option value="sehr">sehr kälteempfindlich (+5 °C)</option>
-            </select>
+        <div class="st-hint">Die Ortssuche trägt das Bundesland ein. Es bestimmt die Feiertage im Monatsbild; ohne Angabe zeigt das Dashboard nur die bundesweiten (in Bonn gilt NRW). Das Bonn-Paket (Silhouette im Nachtbild, Festtagsbilder) gibt es nur für Orte bei Bonn, anderswo steht das Nachtbild als Text.</div>
+        <div class="st-field">
+            <label for="customTitle">Ortsname im Kopf</label>
+            <input type="text" id="customTitle" name="customTitle" class="form-input" placeholder="leer = Ortsname vom DWD" />
         </div>
+        <div class="st-hint">Der Wetter-Ort ist auch der Startort für die Anfahrt, sofern dort nichts anderes steht.</div>
     </div>
-    <div class="st-field">
-        <label for="uvCity">Ort für den UV-Index</label>
-        <input type="text" id="uvCity" name="uvCity" class="form-input" placeholder="leer = Ortsname vom DWD" />
-    </div>
-    <div class="st-hint">Der DWD berechnet den UV-Index nur für ausgewählte Orte. Liegt dein Ort nicht dabei, trag den nächstgelegenen ein (z. B. Köln). Ohne Treffer zeigt die Kachel die Bewölkung.</div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="iceEnabled" value="true" data-default="true" data-since="24"><span>Glätte-Hinweis fürs Rad <span class="st-note">morgens (5–10 Uhr) eine Karte über den Terminen, wenn Reif, überfrierende Nässe oder Schnee drohen; entfällt, wenn der DWD selbst vor Glätte warnt</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="fotoEnabled" value="true" data-default="true" data-since="32"><span>Fotowetter <span class="st-note">eine Karte, wenn sich die Kamera lohnt: Neuschnee, Nebel, Raureif am Morgen oder mögliches Abendrot (die Vorhersage kennt hohe Wolken nicht, deshalb „möglich“)</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="runEnabled" value="true" data-default="true" data-since="24"><span>Lauf-Fenster <span class="st-note">eine Karte mit der besten Zeit für eine Runde draußen: hell, trocken, −3 bis 26 °C, nicht zu windig, nicht glatt und ohne Termin (30 min Puffer)</span></span></label>
-    <div class="st-sub" data-parent="runEnabled">
-        <div class="st-line">
-            <span>Mindestens</span>
-            <select id="runMinutes" name="runMinutes" class="form-input st-select">
-                <option value="30">30 min</option>
-                <option value="45">45 min</option>
-                <option value="60">60 min</option>
-                <option value="90">90 min</option>
-            </select>
-            <span class="st-note">am Stück</span>
+</details>
+
+<details class="st-fold" data-fold="nextcloud" data-stat="nc">
+    <summary><span class="st-ftt"><span class="st-ft">Nextcloud</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <div class="st-field">
+            <label for="nextcloudUrl">Adresse</label>
+            <input type="text" id="nextcloudUrl" name="nextcloudUrl" class="form-input" placeholder="https://cloud.example.de" inputmode="url" />
         </div>
-    </div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="climCurve" value="true" data-default="true" data-since="27"><span>Übliche Temperatur in der Tageskurve <span class="st-note">blau gestrichelt, wie warm es an diesem Datum meist ist; ohne Regen steht darüber „Tagsüber 4° wärmer als üblich“</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="climCard" value="true" data-default="true" data-since="27"><span>Karte bei ungewöhnlicher Wärme oder Kälte <span class="st-note">nur, wenn der Höchstwert so hoch oder niedrig ist wie an höchstens einem von 20 Tagen um dieses Datum und mindestens 3° vom Üblichen abweicht</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="mileEnabled" value="true" data-default="true" data-since="27"><span>Wetter-Meilensteine <span class="st-note">eine Zeile unter der Temperatur, z. B. „Erster Frost seit 12. März“, „Erstmals Sonne seit 9 Tagen“ oder „Längste Regenserie 2026: 8 Tage“; Frost und Tropennacht auch im Nachtbild</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="snowCard" value="true" data-default="true" data-since="28"><span>Schnee-Karte <span class="st-note">kommt in den nächsten 48 Stunden Schnee, eine Karte über den Terminen: wann, wie viel (als Spanne), ob er liegen bleibt, dazu ein Balken je Stunde. In der Tageskurve stehen bei Schnee immer Flocken statt Balken</span></span></label>
-    <details class="st-why">
-        <summary>Woher die Schneewerte kommen</summary>
-        <div class="st-hint">Ob und wann es schneit, kommt wie das übrige Wetter vom DWD (über Bright Sky). Menge, Schneefallgrenze und Schneehöhe kommen aus dem ICON-Modell des DWD über Open-Meteo (frei, ohne Schlüssel). Die Zentimeter sind aus dem Schmelzwasser umgerechnet; weil nasser Schnee um 0 °C dichter liegt, zeigt die Karte eine Spanne, z. B. „2–3 cm“. „Bleibt liegen“ ist ein Modellwert, keine Messung.</div>
+        <div class="st-field">
+            <label for="username">Benutzername</label>
+            <input type="text" id="username" name="username" class="form-input" autocomplete="off" />
+        </div>
+        <div class="st-hint">Das App-Passwort steht nicht hier, sondern unter <b>API Keys</b> als <code id="keyHint">NEXTCLOUD_APP_PASSWORD</code> (wie beim Kalender-Plugin).</div>
+        <div class="st-field">
+            <label for="calendars">Kalender</label>
+            <input type="text" id="calendars" name="calendars" class="form-input" placeholder="leer = alle, sonst z. B.: Persönlich, Arbeit" />
+        </div>
+    <details class="st-more" id="moreBox">
+        <summary>Erweitert</summary>
+        <div class="st-field">
+            <label for="passwordKey">Name des Schlüssels für das App-Passwort</label>
+            <input type="text" id="passwordKey" name="passwordKey" class="form-input" placeholder="NEXTCLOUD_APP_PASSWORD" />
+        </div>
+        <div class="st-hint">Muss mit NEXTCLOUD_ oder NC_ beginnen. Das Passwort geht nur an die Nextcloud, mit der es zuerst funktioniert hat.</div>
+        <label class="st-check"><input type="checkbox" class="db-check" name="verifySSL" value="true" data-default="true"><span>SSL-Zertifikat prüfen</span></label>
+        <div class="st-hint">Abschalten wirkt nur bei einer Nextcloud im Heimnetz (selbst signiertes Zertifikat). Im Internet wird immer geprüft.</div>
+        <label class="st-check"><input type="checkbox" class="db-check" name="einkSnap" value="true" data-default="true"><span>Schärfer auf Inky-Displays (Farben einrasten statt rastern)</span></label>
     </details>
-    <details class="st-why">
-        <summary>Woher die Klimawerte kommen</summary>
-        <div class="st-hint">Vom Deutschen Wetterdienst: Tageswerte der nächsten Klimastation mit Messungen seit spätestens 1991 (in Bonn Bonn-Roleber oder Köln/Bonn). „Üblich“ ist das Mittel 1991–2020 für dieses Datum (±7 Tage). Beim ersten Mal lädt das Dashboard etwa 1,5 MB und merkt sich das Ergebnis neben den InkyPi-Einstellungen; danach nur noch einmal am Tag die Werte der letzten Monate.</div>
-        <div class="st-hint">Meilensteine: Frost, Eistag (ganztägig unter 0°), Schnee, Sommertag (25°), 30° und Tropennacht (nicht unter 20°) zählen als „erste“, wenn es mindestens 90 Tage nicht so war. Sonne: mindestens 2 Stunden nach mindestens 7 grauen Tagen. Serien: ab 5 Regentagen (≥ 1 mm) bzw. 10 trockenen Tagen, wenn es die längste des Jahres ist.</div>
+    </div>
+</details>
+
+<h2 class="st-group">Wetter</h2>
+<details class="st-fold" data-fold="wetter">
+    <summary><span class="st-ftt"><span class="st-ft">Wetter</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <div class="st-line">
+            <span>Wetter für morgen ab</span>
+            <select id="switchHour" name="switchHour" class="form-input st-select">
+                <option value="18">18 Uhr</option>
+                <option value="19">19 Uhr</option>
+                <option value="20">20 Uhr</option>
+                <option value="21">21 Uhr</option>
+                <option value="22">22 Uhr</option>
+                <option value="never">nie</option>
+            </select>
+        </div>
+        <label class="st-check"><input type="checkbox" class="db-check" name="showAlerts" value="true" data-default="true"><span>Amtliche DWD-Warnungen</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="showGraph" value="true" data-default="true"><span>Tageskurve 6–24 Uhr</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="showWear" value="true" data-default="true"><span>Kleidungsempfehlung</span></label>
+        <div class="st-sub" data-parent="showWear">
+            <div class="st-line">
+                <span>Kälteempfinden</span>
+                <select id="sensitivity" name="sensitivity" class="form-input st-select">
+                    <option value="normal">normal</option>
+                    <option value="empfindlich">kälteempfindlich (+3 °C)</option>
+                    <option value="sehr">sehr kälteempfindlich (+5 °C)</option>
+                </select>
+            </div>
+        </div>
+        <div class="st-field">
+            <label for="uvCity">Ort für den UV-Index</label>
+            <input type="text" id="uvCity" name="uvCity" class="form-input" placeholder="leer = Ortsname vom DWD" />
+        </div>
+        <div class="st-hint">Der DWD berechnet den UV-Index nur für ausgewählte Orte. Liegt dein Ort nicht dabei, trag den nächstgelegenen ein (z. B. Köln). Ohne Treffer zeigt die Kachel die Bewölkung.</div>
+    <details class="st-fold st-fold2" data-fold="regen">
+        <summary><span class="st-ftt"><span class="st-ft">Regenradar und Luft</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+        <div class="st-body">
+            <label class="st-check"><input type="checkbox" class="db-check" name="radarEnabled" value="true" data-default="true" data-since="10"><span>Regenradar: Hinweis, wenn es in den nächsten zwei Stunden regnet</span></label>
+            <div class="st-hint">Aus dem Radar des DWD: wann der Regen am Wetter-Ort beginnt und endet, in 5-Minuten-Schritten. Die Karte erscheint nur, wenn es nass wird, und nur in der normalen Ansicht.</div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="airEnabled" value="true" data-default="true" data-since="11"><span>Luftqualität: Hinweis, wenn die Luft draußen nicht gut ist</span></label>
+            <div class="st-sub" data-parent="airEnabled">
+                <div class="st-line">
+                    <span>Zeigen ab</span>
+                    <select id="airLevel" name="airLevel" class="form-input st-select">
+                        <option value="3">mäßig</option>
+                        <option value="4">schlecht</option>
+                    </select>
+                </div>
+                <div class="st-line"><span>Sensoren im Umkreis</span><input type="number" min="1" max="10" step="1" id="airRadius" name="airRadius" class="form-input st-num" /><span>km</span></div>
+                <label class="st-check"><input type="checkbox" class="db-check" name="airGases" value="true" data-default="false" data-since="11"><span>Auch Ozon und Stickstoffdioxid der Messstation bewerten</span></label>
+                <div class="st-field">
+                    <label for="airStation">Messstation (Code beim Umweltbundesamt)</label>
+                    <input type="text" id="airStation" name="airStation" class="form-input" placeholder="Stationskennung des UBA, z. B. DENW062" autocapitalize="characters" />
+                </div>
+                <details class="st-why">
+                    <summary>So wird entschieden</summary>
+                    <div class="st-hint">Feinstaub kommt von den Bürgersensoren auf <b>sensor.community</b> im Umkreis: nur Außensensoren, der mittlere Wert (Median) aus mindestens drei, gemittelt über die letzte Stunde. Eingestuft wird nach dem Luftqualitätsindex des Umweltbundesamts (sehr gut, gut, mäßig, schlecht, sehr schlecht).</div>
+                    <div class="st-hint">Ab 80 % Luftfeuchte zählen diese Sensoren Wassertröpfchen mit und zeigen zu viel. Dann – und wenn zu wenige Sensoren melden – gilt der Stundenwert der amtlichen <b>Messstation</b>. Ist auch die nicht erreichbar, zeigt die Karte den Sensorwert gestrichelt mit Hinweis.</div>
+                    <div class="st-hint">Ozon und Stickstoffdioxid misst nur die Station. Mit dem Schalter oben zählen sie mit; im Sommer meldet sich die Karte dann auch bei hohem Ozon.</div>
+                </details>
+            </div>
+        </div>
     </details>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Warnungen (NINA)</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="ninaEnabled" value="true" data-default="true" data-since="25"><span>Warnungen des Bevölkerungsschutzes <span class="st-note">rotes Band unter dem Kopf, z. B. bei Bombenentschärfung, Großbrand oder verunreinigtem Trinkwasser – in jeder Ansicht, auch nachts</span></span></label>
-    <div class="st-sub" data-parent="ninaEnabled">
-        <div class="st-field">
-            <label for="ninaArs">Regionalschlüssel des Kreises</label>
-            <input type="text" id="ninaArs" name="ninaArs" class="form-input" placeholder="05314" inputmode="numeric" />
+    <details class="st-fold st-fold2" data-fold="pollen">
+        <summary><span class="st-ftt"><span class="st-ft">Pollen</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+        <div class="st-body">
+            <label class="st-check"><input type="checkbox" class="db-check" name="pollenEnabled" value="true" data-default="true" data-since="15"><span>Pollenflug: Hinweis, wenn eine ausgewählte Pollenart erhöht ist</span></label>
+            <div class="st-sub" data-parent="pollenEnabled">
+                <div class="st-line">
+                    <span>Zeigen ab</span>
+                    <select id="pollenLevel" name="pollenLevel" class="form-input st-select">
+                        <option value="1">gering</option>
+                        <option value="2">mittel</option>
+                        <option value="3">hoch</option>
+                    </select>
+                </div>
+                <div class="st-grid">
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenHasel" value="true" data-default="true" data-since="15"><span>Hasel</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenErle" value="true" data-default="true" data-since="15"><span>Erle</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenEsche" value="true" data-default="true" data-since="15"><span>Esche</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenBirke" value="true" data-default="true" data-since="15"><span>Birke</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenGraeser" value="true" data-default="true" data-since="15"><span>Gräser</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenRoggen" value="true" data-default="true" data-since="15"><span>Roggen</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenBeifuss" value="true" data-default="true" data-since="15"><span>Beifuß</span></label>
+                    <label class="st-check"><input type="checkbox" class="db-check" name="pollenAmbrosia" value="true" data-default="true" data-since="15"><span>Ambrosia</span></label>
+                </div>
+                <div class="st-field">
+                    <label for="pollenRegion">Teilregion beim DWD (in Bonn automatisch)</label>
+                    <input type="text" id="pollenRegion" name="pollenRegion" class="form-input" placeholder="leer = Pollen aus (Bonn: 41)" inputmode="numeric" />
+                </div>
+                <details class="st-why">
+                    <summary>So wird entschieden</summary>
+                    <div class="st-hint">Der DWD veröffentlicht einmal täglich (vormittags) eine Vorhersage je Pollenart und Region, auf einer Skala von „keine“ bis „hohe Belastung“. Außerhalb der jeweiligen Saison steht dort „keine“ – die Karte erscheint dann von selbst nicht.</div>
+                    <div class="st-hint">Erscheint mehr als eine ausgewählte Art über der Schwelle, zeigt die Karte die stärkste zuerst und bis zu zwei weitere.</div>
+                </details>
+            </div>
         </div>
-        <details class="st-why"><summary>Was wird gezeigt?</summary>
-            <div class="st-hint">Quelle ist die Warn-App NINA des Bundesamts für Bevölkerungsschutz (warnung.bund.de), abgefragt höchstens alle 10 Minuten. Gezeigt werden nur Warnungen, deren Gebiet den Wetter-Ort enthält; eine Bombenentschärfung in einem anderen Stadtteil bleibt weg. Unwetter des DWD stehen schon im Wetterbereich und erscheinen hier nicht. Bonn = 05314, Rhein-Sieg-Kreis = 05382, Köln = 05315 (die ersten fünf Stellen des Amtlichen Regionalschlüssels).</div>
-        </details>
+    </details>
+    <details class="st-fold st-fold2" data-fold="glaette">
+        <summary><span class="st-ftt"><span class="st-ft">Glätte, Fotowetter und Laufen</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+        <div class="st-body">
+            <label class="st-check"><input type="checkbox" class="db-check" name="iceEnabled" value="true" data-default="true" data-since="24"><span>Glätte-Hinweis fürs Rad <span class="st-note">morgens (5–10 Uhr) eine Karte über den Terminen, wenn Reif, überfrierende Nässe oder Schnee drohen; entfällt, wenn der DWD selbst vor Glätte warnt</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="fotoEnabled" value="true" data-default="true" data-since="32"><span>Fotowetter <span class="st-note">eine Karte, wenn sich die Kamera lohnt: Neuschnee, Nebel, Raureif am Morgen oder mögliches Abendrot (die Vorhersage kennt hohe Wolken nicht, deshalb „möglich“)</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="runEnabled" value="true" data-default="true" data-since="24"><span>Lauf-Fenster <span class="st-note">eine Karte mit der besten Zeit für eine Runde draußen: hell, trocken, −3 bis 26 °C, nicht zu windig, nicht glatt und ohne Termin (30 min Puffer)</span></span></label>
+            <div class="st-sub" data-parent="runEnabled">
+                <div class="st-line">
+                    <span>Mindestens</span>
+                    <select id="runMinutes" name="runMinutes" class="form-input st-select">
+                        <option value="30">30 min</option>
+                        <option value="45">45 min</option>
+                        <option value="60">60 min</option>
+                        <option value="90">90 min</option>
+                    </select>
+                    <span class="st-note">am Stück</span>
+                </div>
+            </div>
+        </div>
+    </details>
+    <details class="st-fold st-fold2" data-fold="klima">
+        <summary><span class="st-ftt"><span class="st-ft">Klima und Schnee</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+        <div class="st-body">
+            <label class="st-check"><input type="checkbox" class="db-check" name="climCurve" value="true" data-default="true" data-since="27"><span>Übliche Temperatur in der Tageskurve <span class="st-note">blau gestrichelt, wie warm es an diesem Datum meist ist; ohne Regen steht darüber „Tagsüber 4° wärmer als üblich“</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="climCard" value="true" data-default="true" data-since="27"><span>Karte bei ungewöhnlicher Wärme oder Kälte <span class="st-note">nur, wenn der Höchstwert so hoch oder niedrig ist wie an höchstens einem von 20 Tagen um dieses Datum und mindestens 3° vom Üblichen abweicht</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="mileEnabled" value="true" data-default="true" data-since="27"><span>Wetter-Meilensteine <span class="st-note">eine Zeile unter der Temperatur, z. B. „Erster Frost seit 12. März“, „Erstmals Sonne seit 9 Tagen“ oder „Längste Regenserie 2026: 8 Tage“; Frost und Tropennacht auch im Nachtbild</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="snowCard" value="true" data-default="true" data-since="28"><span>Schnee-Karte <span class="st-note">kommt in den nächsten 48 Stunden Schnee, eine Karte über den Terminen: wann, wie viel (als Spanne), ob er liegen bleibt, dazu ein Balken je Stunde. In der Tageskurve stehen bei Schnee immer Flocken statt Balken</span></span></label>
+            <details class="st-why">
+                <summary>Woher die Schneewerte kommen</summary>
+                <div class="st-hint">Ob und wann es schneit, kommt wie das übrige Wetter vom DWD (über Bright Sky). Menge, Schneefallgrenze und Schneehöhe kommen aus dem ICON-Modell des DWD über Open-Meteo (frei, ohne Schlüssel). Die Zentimeter sind aus dem Schmelzwasser umgerechnet; weil nasser Schnee um 0 °C dichter liegt, zeigt die Karte eine Spanne, z. B. „2–3 cm“. „Bleibt liegen“ ist ein Modellwert, keine Messung.</div>
+            </details>
+            <details class="st-why">
+                <summary>Woher die Klimawerte kommen</summary>
+                <div class="st-hint">Vom Deutschen Wetterdienst: Tageswerte der nächsten Klimastation mit Messungen seit spätestens 1991 (in Bonn Bonn-Roleber oder Köln/Bonn). „Üblich“ ist das Mittel 1991–2020 für dieses Datum (±7 Tage). Beim ersten Mal lädt das Dashboard etwa 1,5 MB und merkt sich das Ergebnis neben den InkyPi-Einstellungen; danach nur noch einmal am Tag die Werte der letzten Monate.</div>
+                <div class="st-hint">Meilensteine: Frost, Eistag (ganztägig unter 0°), Schnee, Sommertag (25°), 30° und Tropennacht (nicht unter 20°) zählen als „erste“, wenn es mindestens 90 Tage nicht so war. Sonne: mindestens 2 Stunden nach mindestens 7 grauen Tagen. Serien: ab 5 Regentagen (≥ 1 mm) bzw. 10 trockenen Tagen, wenn es die längste des Jahres ist.</div>
+            </details>
+        </div>
+    </details>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Termine</h3>
-    <div class="st-line">
-        <span>Bis zu</span>
-        <select id="calendarDays" name="calendarDays" class="form-input st-select">
-            <option value="3">3 Tage</option>
-            <option value="5">5 Tage</option>
-            <option value="7">7 Tage</option>
-            <option value="14">14 Tage</option>
-        </select>
-        <span class="st-note">was nicht passt, wird gekürzt</span>
-    </div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="rainOnEvents" value="true" data-default="true"><span>Regenrisiko an Terminen</span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="zielEnabled" value="true" data-default="true" data-since="23"><span>Wetter am Zielort <span class="st-note">bei Terminen ab 30 km Entfernung (heute und morgen) eine Zeile mit dem Wetter dort; Kurznamen wie „Landtag“ über „Eigene Orte“ bei der Anfahrt</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="showLocation" value="true" data-default="true"><span>Ort anzeigen</span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="useColors" value="true" data-default="true"><span>Kalenderfarben</span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="showPast" value="true" data-default="false"><span>Beendete Termine von heute zeigen</span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="fbEnabled" value="true" data-default="true" data-since="30"><span>Feierabend <span class="st-note">ist der letzte Termin des Tages vorbei, steht unter „Heute“ „Feierabend seit 17:30 · 3 Termine“ (bis zum Nachtbild); die Katze legt sich dann ab und zu in den Sessel</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="comicEnabled" value="true" data-default="true" data-since="26"><span>Sonntagscomic <span class="st-note">sonntags ohne weitere Termine steht statt der Liste der neueste xkcd (passt er nicht in die Spalte, der vorherige)</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="liveEnabled" value="true" data-default="true" data-since="20"><span>Livestream während Sitzungen <span class="st-note">oben in der Terminliste ein QR-Code zum Stream, solange der Termin läuft</span></span></label>
-    <div class="st-sub" data-parent="liveEnabled">
-        <div class="st-field">
-            <label for="liveWords">Stichwörter im Termintitel</label>
-            <input type="text" id="liveWords" name="liveWords" class="form-input" placeholder="Ratssitzung" />
-        </div>
-        <div class="st-field">
-            <label for="liveUrl">Adresse des Livestreams</label>
-            <input type="text" id="liveUrl" name="liveUrl" class="form-input" placeholder="https://www.bonn.de/livestream" />
-        </div>
-        <div class="st-hint">Die Stadt Bonn verlinkt auf www.bonn.de/livestream am Sitzungstag den Stream von Rat und Bezirksvertretungen. Mehrere Stichwörter mit Komma trennen, z. B. „Ratssitzung, Bezirksvertretung“. Kurze Adressen ergeben einen gröberen, leichter lesbaren Code.</div>
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Nachrichten am Morgen</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="newsEnabled" value="true" data-default="true" data-since="3"><span>Schlagzeilen für Ort, Land und Bund zeigen (dann nur die heutigen Termine)</span></label>
-    <div class="st-sub" data-parent="newsEnabled">
-        <div class="st-line"><span class="st-lbl">Mo–Fr</span><input type="time" id="newsFrom" name="newsFrom" class="form-input st-time" /><span>bis</span><input type="time" id="newsTo" name="newsTo" class="form-input st-time" /></div>
-        <div class="st-line"><span class="st-lbl">Sa/So</span><input type="time" id="newsWeekendFrom" name="newsWeekendFrom" class="form-input st-time" /><span>bis</span><input type="time" id="newsWeekendTo" name="newsWeekendTo" class="form-input st-time" /></div>
-        <div class="st-field"><label for="newsBonnUrl">Ort (Feed)</label><input type="text" id="newsBonnUrl" name="newsBonnUrl" class="form-input" inputmode="url" /></div>
-        <div class="st-line"><span>… nur Links mit</span><input type="text" id="newsBonnFilter" name="newsBonnFilter" class="form-input st-grow" placeholder="leer = alle Artikel" /></div>
-        <div class="st-field"><label for="newsNrwUrl">NRW (Feed)</label><input type="text" id="newsNrwUrl" name="newsNrwUrl" class="form-input" inputmode="url" /></div>
-        <div class="st-field"><label for="newsBundUrl">Bund (Feed)</label><input type="text" id="newsBundUrl" name="newsBundUrl" class="form-input" inputmode="url" /></div>
-        <div class="st-hint">Standard in Bonn: General-Anzeiger (nur Bonner Artikel), WDR, tagesschau. Anderswo gilt nur die tagesschau; eigene Feeds für Ort und Land lassen sich eintragen (der WDR-Standard gilt nur in NRW). Pro Ebene bis zu zwei Schlagzeilen der letzten 24 Stunden, ohne Liveblogs, Podcasts und doppelte Themen. Findet der GA zu wenig, ergänzt das Dashboard WDR-Meldungen, in denen der Ortsname vorkommt.</div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="newsFrEnabled" value="true" data-default="false" data-since="10"><span>Dazu eine Schlagzeile aus Frankreich, auf Französisch</span></label>
-        <div class="st-sub" data-parent="newsFrEnabled">
-            <div class="st-field"><label for="newsFrUrl">France (Feed)</label><input type="text" id="newsFrUrl" name="newsFrUrl" class="form-input" inputmode="url" /></div>
-            <div class="st-hint">Standard: franceinfo, „Les titres“. Quer eine Schlagzeile, hochkant bis zu zwei; ohne Liveticker („DIRECT“) und Videos. Andere Quelle z. B. Le Monde: <code>https://www.lemonde.fr/rss/une.xml</code></div>
+<details class="st-fold" data-fold="nina">
+    <summary><span class="st-ftt"><span class="st-ft">Warnungen (NINA)</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="ninaEnabled" value="true" data-default="true" data-since="25"><span>Warnungen des Bevölkerungsschutzes <span class="st-note">rotes Band unter dem Kopf, z. B. bei Bombenentschärfung, Großbrand oder verunreinigtem Trinkwasser – in jeder Ansicht, auch nachts</span></span></label>
+        <div class="st-sub" data-parent="ninaEnabled">
+            <div class="st-field">
+                <label for="ninaArs">Regionalschlüssel des Kreises</label>
+                <input type="text" id="ninaArs" name="ninaArs" class="form-input" placeholder="05314" inputmode="numeric" />
+            </div>
+            <details class="st-why"><summary>Was wird gezeigt?</summary>
+                <div class="st-hint">Quelle ist die Warn-App NINA des Bundesamts für Bevölkerungsschutz (warnung.bund.de), abgefragt höchstens alle 10 Minuten. Gezeigt werden nur Warnungen, deren Gebiet den Wetter-Ort enthält; eine Bombenentschärfung in einem anderen Stadtteil bleibt weg. Unwetter des DWD stehen schon im Wetterbereich und erscheinen hier nicht. Bonn = 05314, Rhein-Sieg-Kreis = 05382, Köln = 05315 (die ersten fünf Stellen des Amtlichen Regionalschlüssels).</div>
+            </details>
         </div>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Zug (Live-Daten der Bahn)</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="trainEnabled" value="true" data-default="false" data-since="2"><span>Zug im Zeitfenster über den Terminen einblenden</span></label>
-    <div class="st-sub" data-parent="trainEnabled">
-        <div class="st-pairs">
-            <label for="trainStation">Bahnhof</label><input type="text" id="trainStation" name="trainStation" class="form-input" placeholder="Bonn Hbf" />
-            <label for="trainLine">Linie</label><input type="text" id="trainLine" name="trainLine" class="form-input" placeholder="RE 5" />
-            <label for="trainTime">Abfahrt</label><input type="time" id="trainTime" name="trainTime" class="form-input st-time" />
-            <label for="trainTarget">Ausstieg</label><input type="text" id="trainTarget" name="trainTarget" class="form-input" placeholder="Düsseldorf Hbf" />
+<h2 class="st-group">Termine und Wege</h2>
+<details class="st-fold" data-fold="termine">
+    <summary><span class="st-ftt"><span class="st-ft">Termine</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <div class="st-line">
+            <span>Bis zu</span>
+            <select id="calendarDays" name="calendarDays" class="form-input st-select">
+                <option value="3">3 Tage</option>
+                <option value="5">5 Tage</option>
+                <option value="7">7 Tage</option>
+                <option value="14">14 Tage</option>
+            </select>
+            <span class="st-note">was nicht passt, wird gekürzt</span>
         </div>
-        <div class="st-days" role="group" aria-label="Wochentage">
-            <label><input type="checkbox" class="db-check" name="trainMo" value="true" data-default="false" data-since="2"><span>Mo</span></label>
-            <label><input type="checkbox" class="db-check" name="trainDi" value="true" data-default="true" data-since="2"><span>Di</span></label>
-            <label><input type="checkbox" class="db-check" name="trainMi" value="true" data-default="false" data-since="2"><span>Mi</span></label>
-            <label><input type="checkbox" class="db-check" name="trainDo" value="true" data-default="false" data-since="2"><span>Do</span></label>
-            <label><input type="checkbox" class="db-check" name="trainFr" value="true" data-default="false" data-since="2"><span>Fr</span></label>
-            <label><input type="checkbox" class="db-check" name="trainSa" value="true" data-default="false" data-since="2"><span>Sa</span></label>
-            <label><input type="checkbox" class="db-check" name="trainSo" value="true" data-default="false" data-since="2"><span>So</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="rainOnEvents" value="true" data-default="true"><span>Regenrisiko an Terminen</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="zielEnabled" value="true" data-default="true" data-since="23"><span>Wetter am Zielort <span class="st-note">bei Terminen ab 30 km Entfernung (heute und morgen) eine Zeile mit dem Wetter dort; Kurznamen wie „Landtag“ über „Eigene Orte“ bei der Anfahrt</span></span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="showLocation" value="true" data-default="true"><span>Ort anzeigen</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="useColors" value="true" data-default="true"><span>Kalenderfarben</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="showPast" value="true" data-default="false"><span>Beendete Termine von heute zeigen</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="fbEnabled" value="true" data-default="true" data-since="30"><span>Feierabend <span class="st-note">ist der letzte Termin des Tages vorbei, steht unter „Heute“ „Feierabend seit 17:30 · 3 Termine“ (bis zum Nachtbild); die Katze legt sich dann ab und zu in den Sessel</span></span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="comicEnabled" value="true" data-default="true" data-since="26"><span>Sonntagscomic <span class="st-note">sonntags ohne weitere Termine steht statt der Liste der neueste xkcd (passt er nicht in die Spalte, der vorherige)</span></span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="liveEnabled" value="true" data-default="true" data-since="20"><span>Livestream während Sitzungen <span class="st-note">oben in der Terminliste ein QR-Code zum Stream, solange der Termin läuft</span></span></label>
+        <div class="st-sub" data-parent="liveEnabled">
+            <div class="st-field">
+                <label for="liveWords">Stichwörter im Termintitel</label>
+                <input type="text" id="liveWords" name="liveWords" class="form-input" placeholder="Ratssitzung" />
+            </div>
+            <div class="st-field">
+                <label for="liveUrl">Adresse des Livestreams</label>
+                <input type="text" id="liveUrl" name="liveUrl" class="form-input" placeholder="https://www.bonn.de/livestream" />
+            </div>
+            <div class="st-hint">Die Stadt Bonn verlinkt auf www.bonn.de/livestream am Sitzungstag den Stream von Rat und Bezirksvertretungen. Mehrere Stichwörter mit Komma trennen, z. B. „Ratssitzung, Bezirksvertretung“. Kurze Adressen ergeben einen gröberen, leichter lesbaren Code.</div>
         </div>
-        <div class="st-line"><span>von</span><input type="time" id="trainFrom" name="trainFrom" class="form-input st-time" /><span>bis</span><input type="time" id="trainTo" name="trainTo" class="form-input st-time" /></div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="trainAlerts" value="true" data-default="true" data-since="7"><span>Störungsmeldungen zu diesem Zug unter der Abfahrt zeigen</span></label>
-        <div class="st-hint">Am Ausstieg zeigt das Dashboard die erwartete Ankunft. Mit „!“: Meldungen der Bahn, die an genau dieser Fahrt hängen – Störungen, Baustellen, Ersatzverkehr und bei Verspätung der Grund.</div>
-        <div class="st-sub" data-parent="trainAlerts">
-            <label class="st-check"><input type="checkbox" class="db-check" name="trainRoute" value="true" data-default="true" data-since="12"><span>Auch Störungen und Baustellen auf der Strecke bis zum Ausstieg, bevor sie den Zug erreichen</span></label>
+    </div>
+</details>
+
+<details class="st-fold" data-fold="zug">
+    <summary><span class="st-ftt"><span class="st-ft">Zug (Live-Daten der Bahn)</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="trainEnabled" value="true" data-default="false" data-since="2"><span>Zug im Zeitfenster über den Terminen einblenden</span></label>
+        <div class="st-sub" data-parent="trainEnabled">
+            <div class="st-pairs">
+                <label for="trainStation">Bahnhof</label><input type="text" id="trainStation" name="trainStation" class="form-input" placeholder="Bonn Hbf" />
+                <label for="trainLine">Linie</label><input type="text" id="trainLine" name="trainLine" class="form-input" placeholder="RE 5" />
+                <label for="trainTime">Abfahrt</label><input type="time" id="trainTime" name="trainTime" class="form-input st-time" />
+                <label for="trainTarget">Ausstieg</label><input type="text" id="trainTarget" name="trainTarget" class="form-input" placeholder="Düsseldorf Hbf" />
+            </div>
+            <div class="st-days" role="group" aria-label="Wochentage">
+                <label><input type="checkbox" class="db-check" name="trainMo" value="true" data-default="false" data-since="2"><span>Mo</span></label>
+                <label><input type="checkbox" class="db-check" name="trainDi" value="true" data-default="true" data-since="2"><span>Di</span></label>
+                <label><input type="checkbox" class="db-check" name="trainMi" value="true" data-default="false" data-since="2"><span>Mi</span></label>
+                <label><input type="checkbox" class="db-check" name="trainDo" value="true" data-default="false" data-since="2"><span>Do</span></label>
+                <label><input type="checkbox" class="db-check" name="trainFr" value="true" data-default="false" data-since="2"><span>Fr</span></label>
+                <label><input type="checkbox" class="db-check" name="trainSa" value="true" data-default="false" data-since="2"><span>Sa</span></label>
+                <label><input type="checkbox" class="db-check" name="trainSo" value="true" data-default="false" data-since="2"><span>So</span></label>
+            </div>
+            <div class="st-line"><span>von</span><input type="time" id="trainFrom" name="trainFrom" class="form-input st-time" /><span>bis</span><input type="time" id="trainTo" name="trainTo" class="form-input st-time" /></div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="trainAlerts" value="true" data-default="true" data-since="7"><span>Störungsmeldungen zu diesem Zug unter der Abfahrt zeigen</span></label>
+            <div class="st-hint">Am Ausstieg zeigt das Dashboard die erwartete Ankunft. Mit „!“: Meldungen der Bahn, die an genau dieser Fahrt hängen – Störungen, Baustellen, Ersatzverkehr und bei Verspätung der Grund.</div>
+            <div class="st-sub" data-parent="trainAlerts">
+                <label class="st-check"><input type="checkbox" class="db-check" name="trainRoute" value="true" data-default="true" data-since="12"><span>Auch Störungen und Baustellen auf der Strecke bis zum Ausstieg, bevor sie den Zug erreichen</span></label>
+                <details class="st-why">
+                    <summary>So wird entschieden</summary>
+                    <div class="st-hint">Quelle ist die Fahrplanauskunft des VRR (Open Service, ganz NRW). Gezeigt werden Meldungen zu deiner Linie, die einen Bahnhof oder eine Stadt auf dem Weg deines Zuges bis zum Ausstieg nennen – auch vor deinem Einstieg (z. B. Koblenz–Remagen). Abschnitte hinter dem Ausstieg und gleichnamige Linien anderswo bleiben draußen. Die Zeile mit dem Gleis-Symbol ist eine Vorwarnung und immer gelb; rot wird es erst, wenn die Bahn den Zug selbst als verspätet meldet. „Störung beendet“ steht eine Stunde lang da. Der Ausstieg muss eingetragen sein.</div>
+                </details>
+            </div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanB" value="true" data-default="true" data-since="34"><span>Plan B zeigen, wenn der Zug wackelt: Ausweichverbindung von zu Hause, ICE hervorgehoben</span></label>
+            <div class="st-sub" data-parent="trainPlanB">
+                <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanBQr" value="true" data-default="true" data-since="35"><span>QR-Code unter Plan B: öffnet die Verbindungssuche der Bahn (DB Navigator) mit Start, Ziel und Abfahrt der ersten Zeile</span></label>
+                <div class="st-hint">Der Code führt zur Suche der Bahn ab dem Bahnhof, an dem du in den ersten Zug steigst, bis zum Ausstieg – nicht zu genau dieser Verbindung (deren Kennung vergibt nur die Bahn). Mit installiertem DB Navigator öffnet ihn das Handy dort, sonst im Browser.</div>
+            </div>
+            <details class="st-why">
+                <summary>So wird entschieden (Plan B)</summary>
+                <div class="st-hint">Die Karte erscheint nur im Zugfenster und nur, wenn etwas auslöst: Der Zug fällt aus oder endet vorzeitig, fährt am Start oder kommt am Ausstieg mit mindestens 15 Minuten Verspätung, auf der Strecke ist vorab eine Störung gemeldet, oder die Lage auf der Strecke lässt für deinen Zug mindestens 15 Minuten Verspätung erwarten. Dafür wertet das Dashboard alle Züge in dieselbe Richtung von 90 Minuten davor bis 45 Minuten danach aus (OpenBoards, bei Lücken die öffentliche Abfahrtstafel) und unterscheidet: hängt nur ein einzelner Zug, ist es kein Anlass; trifft es mehrere Züge oder mehrere Linien, gilt die Strecke als gestört und deinem Zug wird der größte Teil der Verspätung zugerechnet; war der Zug davor auf deiner Linie spät, wird auch dessen Verspätung weitergegeben. Das ist eine Schätzung mit Faustwerten. Die Verbindungen kommen von zu Hause (Wetter-Ort) zum Ausstieg, also samt Weg zum Bahnhof („los 7:52“): die beste mit Fernverkehr (ICE, blau) und die schnellste insgesamt, wenn sie mindestens 3 Minuten früher ankommt. Der Abstand (gelb = später, grün = früher) gilt zur planmäßigen Ankunft des Zuges. „Garantie greift“ steht ab 20 Minuten erwarteter Verspätung oder bei Ausfall. Solange die Karte da ist, weichen die anderen Karten (Aufbruch, Regen, Luft, Wäsche …). Quelle ist Transitous, der Ausstieg muss eingetragen sein.</div>
+            </details>
+            <details class="st-why">
+                <summary>Aktualisierung und API-Schlüssel</summary>
+                <div class="st-hint">Damit die Zugdaten aktuell bleiben, unter <b>Einstellungen</b> das Wechselintervall (Plugin Cycle Interval) und bei diesem Dashboard das Aktualisierungsintervall auf <b>5 Minuten</b> stellen. Außerhalb des Zeitfensters zeichnet das Dashboard nur so oft neu, wie unter <b>Aktualisierung</b> (unten) eingestellt.</div>
+                <div class="st-hint">Optional unter <b>API Keys</b>: <code>DB_CLIENT_ID</code> und <code>DB_API_KEY</code> vom DB API Marketplace (kostenlos). In der Anwendung muss die API <b>OpenBoards</b> abonniert sein. Ohne Schlüssel oder bei einem Fehler nutzt das Dashboard die öffentliche Abfahrtstafel der Bahn.</div>
+            </details>
+        </div>
+        <label class="st-check"><input type="checkbox" class="db-check" name="reiseEnabled" value="true" data-default="true" data-since="33"><span>Zugfahrten aus dem Kalender zeigen (Export aus dem DB Navigator)</span></label>
+        <div class="st-sub" data-parent="reiseEnabled">
+            <div class="st-line"><span>Karte schon</span><input type="number" min="0" max="240" step="5" id="reiseLead" name="reiseLead" class="form-input st-num" /><span>min vor der Zeit zum Aufbrechen</span></div>
+            <div class="st-line"><span>Puffer am Bahnhof</span><input type="number" min="0" max="60" step="1" id="reiseBuffer" name="reiseBuffer" class="form-input st-num" /><span>min</span></div>
             <details class="st-why">
                 <summary>So wird entschieden</summary>
-                <div class="st-hint">Quelle ist die Fahrplanauskunft des VRR (Open Service, ganz NRW). Gezeigt werden Meldungen zu deiner Linie, die einen Bahnhof oder eine Stadt auf dem Weg deines Zuges bis zum Ausstieg nennen – auch vor deinem Einstieg (z. B. Koblenz–Remagen). Abschnitte hinter dem Ausstieg und gleichnamige Linien anderswo bleiben draußen. Die Zeile mit dem Gleis-Symbol ist eine Vorwarnung und immer gelb; rot wird es erst, wenn die Bahn den Zug selbst als verspätet meldet. „Störung beendet“ steht eine Stunde lang da. Der Ausstieg muss eingetragen sein.</div>
+                <div class="st-hint">Ein Termin gilt als Zugfahrt, wenn in der Beschreibung eine Zeile mit Zugnummer („ICE 316“) und darunter „Ab 9:43 Köln Hbf“ steht – so schreibt der DB Navigator seinen Kalenderexport. Die Karte erscheint ab: Abfahrt minus Weg zum Bahnhof (ÖPNV-Auskunft, ersatzweise geschätzt aus der Entfernung zum Wetter-Ort) minus Puffer minus „Karte schon … min vorher“. Je weiter der Abfahrtsbahnhof entfernt ist, desto früher kommt sie. Sie bleibt bis 15 Minuten nach der Abfahrt. Bei mehreren Abschnitten zählt der erste. Ist zugleich die feste Zugkarte oben aktiv, gewinnt die Kalenderfahrt. Das Wechselintervall (Einstellungen, Plugin Cycle Interval) sollte für aktuelle Live-Daten bei 5 Minuten stehen.</div>
             </details>
         </div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanB" value="true" data-default="true" data-since="34"><span>Plan B zeigen, wenn der Zug wackelt: Ausweichverbindung von zu Hause, ICE hervorgehoben</span></label>
-        <div class="st-sub" data-parent="trainPlanB">
-            <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanBQr" value="true" data-default="true" data-since="35"><span>QR-Code unter Plan B: öffnet die Verbindungssuche der Bahn (DB Navigator) mit Start, Ziel und Abfahrt der ersten Zeile</span></label>
-            <div class="st-hint">Der Code führt zur Suche der Bahn ab dem Bahnhof, an dem du in den ersten Zug steigst, bis zum Ausstieg – nicht zu genau dieser Verbindung (deren Kennung vergibt nur die Bahn). Mit installiertem DB Navigator öffnet ihn das Handy dort, sonst im Browser.</div>
+    </div>
+</details>
+
+<details class="st-fold" data-fold="anfahrt">
+    <summary><span class="st-ftt"><span class="st-ft">Anfahrt zu Terminen</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="tripEnabled" value="true" data-default="false" data-since="8"><span>Zeigen, wann ich los muss – mit dem Rad oder, wenn es nicht sicher trocken ist, mit Bus und Bahn</span></label>
+        <div class="st-sub" data-parent="tripEnabled">
+            <div class="st-field"><label for="tripStart">Startort</label><input type="text" id="tripStart" name="tripStart" class="form-input" placeholder="leer = Wetter-Ort; sonst Adresse oder 50.7374, 7.0982" /></div>
+            <div class="st-line"><span>Ankunft</span><input type="number" min="0" max="60" step="1" id="tripBuffer" name="tripBuffer" class="form-input st-num" /><span>min vor Beginn</span></div>
+            <div class="st-line"><span>Rad nur unter</span><input type="number" min="5" max="90" step="5" id="tripRainProb" name="tripRainProb" class="form-input st-num" /><span>% Regenrisiko</span></div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="tripHome" value="true" data-default="false" data-since="8"><span>Auch das Wetter auf dem Heimweg berücksichtigen</span></label>
+            <div class="st-line"><span>Pause unter</span><input type="number" min="0" max="600" step="15" id="tripMaxGap" name="tripMaxGap" class="form-input st-num" /><span>min = eine Kette</span></div>
+            <div class="st-hint">Termine mit kürzerer Pause gehören zusammen: kein Heimweg dazwischen, ein Verkehrsmittel für alle Wege.</div>
+            <div class="st-line"><span>Aufbruch-Karte</span><input type="number" min="15" max="600" step="15" id="tripLead" name="tripLead" class="form-input st-num" /><span>min vorher</span></div>
+            <div class="st-field"><label for="tripSkip">Ohne Anfahrt bei</label><input type="text" id="tripSkip" name="tripSkip" class="form-input" placeholder="Video, online, Zoom, Teams" /></div>
+            <div class="st-field"><label for="tripPlaces">Eigene Orte</label><textarea id="tripPlaces" name="tripPlaces" class="form-input" rows="3" placeholder="Stadthaus = Berliner Platz 2, 53111 Bonn&#10;Landtag = 51.2259, 6.7730"></textarea></div>
+            <div class="st-hint">„Eigene Orte“ hilft, wenn ein Terminort nicht gefunden wird: Steht der Name im Ort des Termins, wird die Adresse dahinter verwendet.</div>
+            <details class="st-why">
+                <summary>So wird entschieden</summary>
+                <div class="st-hint">Termine, zwischen denen die Pause kurz ist, bilden eine Kette. Mit dem <b>Rad</b> nur, wenn es auf allen Wegen der Kette – mit einer Stunde Abstand – trocken ist: kein Niederschlag, Regenrisiko unter der Schwelle, keine Böen ab 50 km/h, keine Glätte. Sonst <b>Bus und Bahn</b> für die ganze Kette. Termine ohne Ort werden übersprungen. Fahrzeiten und Verbindungen kommen von <a href="https://transitous.org" target="_blank">Transitous</a> (frei, ehrenamtlich betrieben).</div>
+            </details>
         </div>
-        <details class="st-why">
-            <summary>So wird entschieden (Plan B)</summary>
-            <div class="st-hint">Die Karte erscheint nur im Zugfenster und nur, wenn etwas auslöst: Der Zug fällt aus oder endet vorzeitig, fährt am Start oder kommt am Ausstieg mit mindestens 15 Minuten Verspätung, auf der Strecke ist vorab eine Störung gemeldet, oder die Lage auf der Strecke lässt für deinen Zug mindestens 15 Minuten Verspätung erwarten. Dafür wertet das Dashboard alle Züge in dieselbe Richtung von 90 Minuten davor bis 45 Minuten danach aus (OpenBoards, bei Lücken die öffentliche Abfahrtstafel) und unterscheidet: hängt nur ein einzelner Zug, ist es kein Anlass; trifft es mehrere Züge oder mehrere Linien, gilt die Strecke als gestört und deinem Zug wird der größte Teil der Verspätung zugerechnet; war der Zug davor auf deiner Linie spät, wird auch dessen Verspätung weitergegeben. Das ist eine Schätzung mit Faustwerten. Die Verbindungen kommen von zu Hause (Wetter-Ort) zum Ausstieg, also samt Weg zum Bahnhof („los 7:52“): die beste mit Fernverkehr (ICE, blau) und die schnellste insgesamt, wenn sie mindestens 3 Minuten früher ankommt. Der Abstand (gelb = später, grün = früher) gilt zur planmäßigen Ankunft des Zuges. „Garantie greift“ steht ab 20 Minuten erwarteter Verspätung oder bei Ausfall. Solange die Karte da ist, weichen die anderen Karten (Aufbruch, Regen, Luft, Wäsche …). Quelle ist Transitous, der Ausstieg muss eingetragen sein.</div>
-        </details>
-        <details class="st-why">
-            <summary>Aktualisierung und API-Schlüssel</summary>
-            <div class="st-hint">Damit die Zugdaten aktuell bleiben, unter <b>Einstellungen</b> das Wechselintervall (Plugin Cycle Interval) und bei diesem Dashboard das Aktualisierungsintervall auf <b>5 Minuten</b> stellen. Außerhalb des Zeitfensters zeichnet das Dashboard nur so oft neu, wie unter <b>Aktualisierung</b> (unten) eingestellt.</div>
-            <div class="st-hint">Optional unter <b>API Keys</b>: <code>DB_CLIENT_ID</code> und <code>DB_API_KEY</code> vom DB API Marketplace (kostenlos). In der Anwendung muss die API <b>OpenBoards</b> abonniert sein. Ohne Schlüssel oder bei einem Fehler nutzt das Dashboard die öffentliche Abfahrtstafel der Bahn.</div>
-        </details>
     </div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="reiseEnabled" value="true" data-default="true" data-since="33"><span>Zugfahrten aus dem Kalender zeigen (Export aus dem DB Navigator)</span></label>
-    <div class="st-sub" data-parent="reiseEnabled">
-        <div class="st-line"><span>Karte schon</span><input type="number" min="0" max="240" step="5" id="reiseLead" name="reiseLead" class="form-input st-num" /><span>min vor der Zeit zum Aufbrechen</span></div>
-        <div class="st-line"><span>Puffer am Bahnhof</span><input type="number" min="0" max="60" step="1" id="reiseBuffer" name="reiseBuffer" class="form-input st-num" /><span>min</span></div>
-        <details class="st-why">
-            <summary>So wird entschieden</summary>
-            <div class="st-hint">Ein Termin gilt als Zugfahrt, wenn in der Beschreibung eine Zeile mit Zugnummer („ICE 316“) und darunter „Ab 9:43 Köln Hbf“ steht – so schreibt der DB Navigator seinen Kalenderexport. Die Karte erscheint ab: Abfahrt minus Weg zum Bahnhof (ÖPNV-Auskunft, ersatzweise geschätzt aus der Entfernung zum Wetter-Ort) minus Puffer minus „Karte schon … min vorher“. Je weiter der Abfahrtsbahnhof entfernt ist, desto früher kommt sie. Sie bleibt bis 15 Minuten nach der Abfahrt. Bei mehreren Abschnitten zählt der erste. Ist zugleich die feste Zugkarte oben aktiv, gewinnt die Kalenderfahrt. Das Wechselintervall (Einstellungen, Plugin Cycle Interval) sollte für aktuelle Live-Daten bei 5 Minuten stehen.</div>
-        </details>
+</details>
+
+<details class="st-fold" data-fold="abfahrt" data-stat="abf">
+    <summary><span class="st-ftt"><span class="st-ft">Seite „Abfahrt“ (Taste C)</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <div class="st-field"><label for="weiterStops">Ziele</label><input type="text" id="weiterStops" name="weiterStops" class="form-input" placeholder="Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz" /></div>
+        <div class="st-hint">Die Taste C zeigt Verbindungen <b>von zu Hause (Wetter-Ort) zu</b> diesen Haltestellen, ab jetzt – höchstens drei, getrennt durch Komma. Darunter steht, wann man zu den nächsten Terminen los muss (braucht die Anfahrt oben).</div>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Anfahrt zu Terminen</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="tripEnabled" value="true" data-default="false" data-since="8"><span>Zeigen, wann ich los muss – mit dem Rad oder, wenn es nicht sicher trocken ist, mit Bus und Bahn</span></label>
-    <div class="st-sub" data-parent="tripEnabled">
-        <div class="st-field"><label for="tripStart">Startort</label><input type="text" id="tripStart" name="tripStart" class="form-input" placeholder="leer = Wetter-Ort; sonst Adresse oder 50.7374, 7.0982" /></div>
-        <div class="st-line"><span>Ankunft</span><input type="number" min="0" max="60" step="1" id="tripBuffer" name="tripBuffer" class="form-input st-num" /><span>min vor Beginn</span></div>
-        <div class="st-line"><span>Rad nur unter</span><input type="number" min="5" max="90" step="5" id="tripRainProb" name="tripRainProb" class="form-input st-num" /><span>% Regenrisiko</span></div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="tripHome" value="true" data-default="false" data-since="8"><span>Auch das Wetter auf dem Heimweg berücksichtigen</span></label>
-        <div class="st-line"><span>Pause unter</span><input type="number" min="0" max="600" step="15" id="tripMaxGap" name="tripMaxGap" class="form-input st-num" /><span>min = eine Kette</span></div>
-        <div class="st-hint">Termine mit kürzerer Pause gehören zusammen: kein Heimweg dazwischen, ein Verkehrsmittel für alle Wege.</div>
-        <div class="st-line"><span>Aufbruch-Karte</span><input type="number" min="15" max="600" step="15" id="tripLead" name="tripLead" class="form-input st-num" /><span>min vorher</span></div>
-        <div class="st-field"><label for="tripSkip">Ohne Anfahrt bei</label><input type="text" id="tripSkip" name="tripSkip" class="form-input" placeholder="Video, online, Zoom, Teams" /></div>
-        <div class="st-field"><label for="tripPlaces">Eigene Orte</label><textarea id="tripPlaces" name="tripPlaces" class="form-input" rows="3" placeholder="Stadthaus = Berliner Platz 2, 53111 Bonn&#10;Landtag = 51.2259, 6.7730"></textarea></div>
-        <div class="st-hint">„Eigene Orte“ hilft, wenn ein Terminort nicht gefunden wird: Steht der Name im Ort des Termins, wird die Adresse dahinter verwendet.</div>
-        <details class="st-why">
-            <summary>So wird entschieden</summary>
-            <div class="st-hint">Termine, zwischen denen die Pause kurz ist, bilden eine Kette. Mit dem <b>Rad</b> nur, wenn es auf allen Wegen der Kette – mit einer Stunde Abstand – trocken ist: kein Niederschlag, Regenrisiko unter der Schwelle, keine Böen ab 50 km/h, keine Glätte. Sonst <b>Bus und Bahn</b> für die ganze Kette. Termine ohne Ort werden übersprungen. Fahrzeiten und Verbindungen kommen von <a href="https://transitous.org" target="_blank">Transitous</a> (frei, ehrenamtlich betrieben).</div>
-        </details>
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Seite „Abfahrt“ (Taste C)</h3>
-    <div class="st-field"><label for="weiterStops">Ziele</label><input type="text" id="weiterStops" name="weiterStops" class="form-input" placeholder="Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz" /></div>
-    <div class="st-hint">Die Taste C zeigt Verbindungen <b>von zu Hause (Wetter-Ort) zu</b> diesen Haltestellen, ab jetzt – höchstens drei, getrennt durch Komma. Darunter steht, wann man zu den nächsten Terminen los muss (braucht die Anfahrt oben).</div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Wäsche auf dem Balkon</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="laundryEnabled" value="true" data-default="true" data-since="4"><span>Abends anzeigen, ob die Wäsche rein sollte</span></label>
-    <div class="st-sub" data-parent="laundryEnabled">
-        <div class="st-line"><span>von</span><input type="time" id="laundryFrom" name="laundryFrom" class="form-input st-time" /><span>bis</span><input type="time" id="laundryTo" name="laundryTo" class="form-input st-time" /></div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="laundryCovered" value="true" data-default="false" data-since="4"><span>Balkon ist überdacht (Regen zählt nur bei Wind)</span></label>
-        <details class="st-why">
-            <summary>So wird entschieden</summary>
-            <div class="st-hint">Geprüft wird die Vorhersage bis morgen 10 Uhr. <b>Reinholen</b> bei Regen oder Schnee (ab 0,1 mm oder 60 %) und Sturmböen ab 50 km/h; <b>besser rein</b> bei möglichem Regen (ab 30 %), Nebel, Tau oder Frost; sonst <b>kann bleiben</b>.</div>
-        </details>
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Wochenvorschau</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="weekEnabled" value="true" data-default="true" data-since="5"><span>Sonntags die kommende Woche zeigen</span></label>
-    <div class="st-sub" data-parent="weekEnabled">
-        <div class="st-line"><span>von</span><input type="time" id="weekFrom" name="weekFrom" class="form-input st-time" /><span>bis</span><input type="time" id="weekTo" name="weekTo" class="form-input st-time" /></div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="freeEnabled" value="true" data-default="true" data-since="22"><span>Freie Abende <span class="st-note">im Kopf statt der Terminzahl, z. B. „Freie Abende: Di, Sa“. Frei: kein Termin im Abendfenster, keine mehrtägige Reise; eintägige ganztägige Termine zählen nicht</span></span></label>
-        <div class="st-sub" data-parent="freeEnabled">
-            <div class="st-line"><span>Abend von</span><input type="time" id="freeFrom" name="freeFrom" class="form-input st-time" /><span>bis</span><input type="time" id="freeTo" name="freeTo" class="form-input st-time" /></div>
-        </div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="loadEnabled" value="true" data-default="true" data-since="25"><span>Wie voll ist die Woche? <span class="st-note">eine Zeile unten: Stunden mit Terminen (7–23 Uhr, ohne ganztägige) im Vergleich zum Schnitt der letzten acht Wochen, dazu der vollste Tag</span></span></label>
-        <label class="st-check"><input type="checkbox" class="db-check" name="runLogEnabled" value="true" data-default="true" data-since="25"><span>Laufen der Woche <span class="st-note">eine Zeile unten: Kilometer und Läufe dieser Woche aus einem Laufbuch in der Nextcloud</span></span></label>
-        <div class="st-sub" data-parent="runLogEnabled">
-            <div class="st-field">
-                <label for="runFile">Laufbuch in der Nextcloud</label>
-                <input type="text" id="runFile" name="runFile" class="form-input" placeholder="InkyPi/laufen.txt" />
+<h2 class="st-group">Morgens und abends</h2>
+<details class="st-fold" data-fold="news">
+    <summary><span class="st-ftt"><span class="st-ft">Nachrichten am Morgen</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="newsEnabled" value="true" data-default="true" data-since="3"><span>Schlagzeilen für Ort, Land und Bund zeigen (dann nur die heutigen Termine)</span></label>
+        <div class="st-sub" data-parent="newsEnabled">
+            <div class="st-line"><span class="st-lbl">Mo–Fr</span><input type="time" id="newsFrom" name="newsFrom" class="form-input st-time" /><span>bis</span><input type="time" id="newsTo" name="newsTo" class="form-input st-time" /></div>
+            <div class="st-line"><span class="st-lbl">Sa/So</span><input type="time" id="newsWeekendFrom" name="newsWeekendFrom" class="form-input st-time" /><span>bis</span><input type="time" id="newsWeekendTo" name="newsWeekendTo" class="form-input st-time" /></div>
+            <div class="st-field"><label for="newsBonnUrl">Ort (Feed)</label><input type="text" id="newsBonnUrl" name="newsBonnUrl" class="form-input" inputmode="url" /></div>
+            <div class="st-line"><span>… nur Links mit</span><input type="text" id="newsBonnFilter" name="newsBonnFilter" class="form-input st-grow" placeholder="leer = alle Artikel" /></div>
+            <div class="st-field"><label for="newsNrwUrl">NRW (Feed)</label><input type="text" id="newsNrwUrl" name="newsNrwUrl" class="form-input" inputmode="url" /></div>
+            <div class="st-field"><label for="newsBundUrl">Bund (Feed)</label><input type="text" id="newsBundUrl" name="newsBundUrl" class="form-input" inputmode="url" /></div>
+            <div class="st-hint">Standard in Bonn: General-Anzeiger (nur Bonner Artikel), WDR, tagesschau. Anderswo gilt nur die tagesschau; eigene Feeds für Ort und Land lassen sich eintragen (der WDR-Standard gilt nur in NRW). Pro Ebene bis zu zwei Schlagzeilen der letzten 24 Stunden, ohne Liveblogs, Podcasts und doppelte Themen. Findet der GA zu wenig, ergänzt das Dashboard WDR-Meldungen, in denen der Ortsname vorkommt.</div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="newsFrEnabled" value="true" data-default="false" data-since="10"><span>Dazu eine Schlagzeile aus Frankreich, auf Französisch</span></label>
+            <div class="st-sub" data-parent="newsFrEnabled">
+                <div class="st-field"><label for="newsFrUrl">France (Feed)</label><input type="text" id="newsFrUrl" name="newsFrUrl" class="form-input" inputmode="url" /></div>
+                <div class="st-hint">Standard: franceinfo, „Les titres“. Quer eine Schlagzeile, hochkant bis zu zwei; ohne Liveticker („DIRECT“) und Videos. Andere Quelle z. B. Le Monde: <code>https://www.lemonde.fr/rss/une.xml</code></div>
             </div>
-            <details class="st-why"><summary>Wie kommen die Läufe in die Datei?</summary>
-                <div class="st-hint">Eine Zeile je Lauf: <code>2026-11-22;5,2;31</code> (Datum, Kilometer, Minuten – die Minuten dürfen fehlen). Am einfachsten mit einem iPhone-Kurzbefehl, der nach dem Lauf die Kilometer abfragt und die Zeile an die Datei anhängt (Anleitung in der README). Gelesen wird mit demselben Zugang wie der Kalender. Fehlt die Datei, fehlt nur die Zeile.</div>
+        </div>
+    </div>
+</details>
+
+<details class="st-fold" data-fold="waesche">
+    <summary><span class="st-ftt"><span class="st-ft">Wäsche auf dem Balkon</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="laundryEnabled" value="true" data-default="true" data-since="4"><span>Abends anzeigen, ob die Wäsche rein sollte</span></label>
+        <div class="st-sub" data-parent="laundryEnabled">
+            <div class="st-line"><span>von</span><input type="time" id="laundryFrom" name="laundryFrom" class="form-input st-time" /><span>bis</span><input type="time" id="laundryTo" name="laundryTo" class="form-input st-time" /></div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="laundryCovered" value="true" data-default="false" data-since="4"><span>Balkon ist überdacht (Regen zählt nur bei Wind)</span></label>
+            <details class="st-why">
+                <summary>So wird entschieden</summary>
+                <div class="st-hint">Geprüft wird die Vorhersage bis morgen 10 Uhr. <b>Reinholen</b> bei Regen oder Schnee (ab 0,1 mm oder 60 %) und Sturmböen ab 50 km/h; <b>besser rein</b> bei möglichem Regen (ab 30 %), Nebel, Tau oder Frost; sonst <b>kann bleiben</b>.</div>
             </details>
         </div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="snowWeek" value="true" data-default="true" data-since="28"><span>Schnee in der Woche <span class="st-note">im Kopf „Schnee Do, Fr“; dazu eine Zeile, wo Schnee liegt (Winterberg, Hohe Acht, Ölberg, Bonn; in Klammern der erwartete Neuschnee) und vom 15. bis 24.12., ob weiße Weihnachten in Bonn möglich sind</span></span></label>
-        <label class="st-check"><input type="checkbox" class="db-check" name="piEnabled" value="true" data-default="true" data-since="21"><span>Zustand des Pi <span class="st-note">eine Zeile unten: Ausfälle der Woche, Neustarts, Unterspannung, wie lange online, höchste Temperatur, freier Speicher</span></span></label>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Monatsbild</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="monthEnabled" value="true" data-default="true" data-since="25"><span>Am Monatsersten den ganzen Monat zeigen <span class="st-note">Raster mit einem Punkt je Termin, daneben Feiertage, Reisen und Geburtstage</span></span></label>
-    <div class="st-sub" data-parent="monthEnabled">
-        <div class="st-line"><span>von</span><input type="time" id="monthFrom" name="monthFrom" class="form-input st-time" /><span>bis</span><input type="time" id="monthTo" name="monthTo" class="form-input st-time" /></div>
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Nachtbild</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="nightEnabled" value="true" data-default="true" data-since="5"><span>Nachts ein ruhiges Bild für den kommenden Tag zeigen</span></label>
-    <div class="st-sub" data-parent="nightEnabled">
-        <div class="st-line"><span>von</span><input type="time" id="nightFrom" name="nightFrom" class="form-input st-time" /><span>bis</span><input type="time" id="nightTo" name="nightTo" class="form-input st-time" /></div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="nightArt" value="true" data-default="true" data-since="6"><span>Bonner Silhouette mit dem Himmel der Nacht <span class="st-note">darüber eine Zeile mit dem Wichtigsten am Himmel</span></span></label>
-        <div class="st-sub" data-parent="nightArt">
-            <label class="st-check"><input type="checkbox" class="db-check" name="meteorEnabled" value="true" data-default="true" data-since="16"><span>Sternschnuppenströme <span class="st-note">als Text, wenn ein Strom aktiv ist; bei Quadrantiden, Perseiden und Geminiden zusätzlich als Strichlein am Himmel, nur im Maximum bei klarem Himmel</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="eclipseEnabled" value="true" data-default="true" data-since="17"><span>Mondfinsternisse <span class="st-note">als Text, wenn eine Finsternis höchstens 45 Tage entfernt ist; bei einer totalen Mondfinsternis färbt sich der Mond in der Nacht selbst rötlich (Blutmond)</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="planetEnabled" value="true" data-default="true" data-since="18"><span>Helle Planeten <span class="st-note">als Text, wenn Venus, Jupiter, Mars oder Saturn ihren Höhepunkt erreichen (Opposition bzw. größte Helligkeit); zusätzlich als heller Punkt am Himmel, nur am Höhepunkt bei klarem Himmel</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="pegelEnabled" value="true" data-default="true" data-since="21"><span>Rhein auf echtem Pegel <span class="st-note">das Wasser steht so hoch wie am Pegel Bonn, mit Pegellatte und Wert (PEGELONLINE); ohne Daten bleibt der Rhein wie bisher</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="liveCity" value="true" data-default="true" data-since="29"><span>Lebende Stadt <span class="st-note">Fenster gehen im Lauf der Nacht aus und ab 5 Uhr wieder an, eine Stadtbahn fährt über die Kennedybrücke, im Sommer dämmert es vor Sonnenaufgang; ist der Mond verdeckt, sitzt die Katze auf einem Dach. Ändert sich höchstens einmal pro Stunde</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="polarEnabled" value="true" data-default="true" data-since="24"><span>Polarlicht <span class="st-note">bei einem starken Sturm (Kp ab 7, Vorhersage der NOAA) ein grüner Vorhang hinter der Stadt, ab Kp 8 mit roten Spitzen; bei Wolken nur als Text</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="snowNight" value="true" data-default="true" data-since="28"><span>Schnee auf Dächern und Gipfeln <span class="st-note">liegt in Bonn Schnee (Modellwert, mindestens 1 cm), bekommen Dächer und Siebengebirge weiße Kappen; liegt er nur oben auf dem Ölberg, werden die Gipfel von Drachenfels und Ölberg weiß</span></span></label>
-            <label class="st-check"><input type="checkbox" class="db-check" name="issEnabled" value="true" data-default="true" data-since="19"><span>ISS-Überflüge <span class="st-note">als Textzeile, wenn die Raumstation hell und hoch über Bonn fliegt (Dämmerung, mindestens 25° hoch); bei klarem Himmel zusätzlich ihre Bahn als gestrichelte Linie. Bahndaten von Celestrak, höchstens alle 2 Stunden</span></span></label>
+<h2 class="st-group">Übersichten und Nacht</h2>
+<details class="st-fold" data-fold="woche">
+    <summary><span class="st-ftt"><span class="st-ft">Wochenvorschau</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="weekEnabled" value="true" data-default="true" data-since="5"><span>Sonntags die kommende Woche zeigen</span></label>
+        <div class="st-sub" data-parent="weekEnabled">
+            <div class="st-line"><span>von</span><input type="time" id="weekFrom" name="weekFrom" class="form-input st-time" /><span>bis</span><input type="time" id="weekTo" name="weekTo" class="form-input st-time" /></div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="freeEnabled" value="true" data-default="true" data-since="22"><span>Freie Abende <span class="st-note">im Kopf statt der Terminzahl, z. B. „Freie Abende: Di, Sa“. Frei: kein Termin im Abendfenster, keine mehrtägige Reise; eintägige ganztägige Termine zählen nicht</span></span></label>
+            <div class="st-sub" data-parent="freeEnabled">
+                <div class="st-line"><span>Abend von</span><input type="time" id="freeFrom" name="freeFrom" class="form-input st-time" /><span>bis</span><input type="time" id="freeTo" name="freeTo" class="form-input st-time" /></div>
+            </div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="loadEnabled" value="true" data-default="true" data-since="25"><span>Wie voll ist die Woche? <span class="st-note">eine Zeile unten: Stunden mit Terminen (7–23 Uhr, ohne ganztägige) im Vergleich zum Schnitt der letzten acht Wochen, dazu der vollste Tag</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="runLogEnabled" value="true" data-default="true" data-since="25"><span>Laufen der Woche <span class="st-note">eine Zeile unten: Kilometer und Läufe dieser Woche aus einem Laufbuch in der Nextcloud</span></span></label>
+            <div class="st-sub" data-parent="runLogEnabled">
+                <div class="st-field">
+                    <label for="runFile">Laufbuch in der Nextcloud</label>
+                    <input type="text" id="runFile" name="runFile" class="form-input" placeholder="InkyPi/laufen.txt" />
+                </div>
+                <details class="st-why"><summary>Wie kommen die Läufe in die Datei?</summary>
+                    <div class="st-hint">Eine Zeile je Lauf: <code>2026-11-22;5,2;31</code> (Datum, Kilometer, Minuten – die Minuten dürfen fehlen). Am einfachsten mit einem iPhone-Kurzbefehl, der nach dem Lauf die Kilometer abfragt und die Zeile an die Datei anhängt (Anleitung in der README). Gelesen wird mit demselben Zugang wie der Kalender. Fehlt die Datei, fehlt nur die Zeile.</div>
+                </details>
+            </div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="snowWeek" value="true" data-default="true" data-since="28"><span>Schnee in der Woche <span class="st-note">im Kopf „Schnee Do, Fr“; dazu eine Zeile, wo Schnee liegt (Winterberg, Hohe Acht, Ölberg, Bonn; in Klammern der erwartete Neuschnee) und vom 15. bis 24.12., ob weiße Weihnachten in Bonn möglich sind</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="piEnabled" value="true" data-default="true" data-since="21"><span>Zustand des Pi <span class="st-note">eine Zeile unten: Ausfälle der Woche, Neustarts, Unterspannung, wie lange online, höchste Temperatur, freier Speicher</span></span></label>
         </div>
-        <label class="st-check"><input type="checkbox" class="db-check" name="nightFreeze" value="true" data-default="true" data-since="5"><span>Nachts ruhig halten <span class="st-note">Wetter und Termine werden einmal pro Nacht geladen. Ohne „Lebende Stadt“ bleibt das Bild bis zum Morgen stehen, mit ihr zeichnet das Display höchstens einmal pro Stunde neu – und nur, wenn sich in der Stadt etwas verändert hat</span></span></label>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Festtage und Geburtstage</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="festXmas" value="true" data-default="true" data-since="9"><span>Heiligabend und Weihnachten <span class="st-note">Gruß 24.–26.12., Festbild an Heiligabend 17–23 Uhr</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="adventEnabled" value="true" data-default="true" data-since="22"><span>Adventskranz <span class="st-note">vom 1. Advent bis Heiligabend im Kopf, jede Adventswoche brennt eine Kerze mehr</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="festNye" value="true" data-default="true" data-since="9"><span>Silvester und Neujahr <span class="st-note">Gruß 31.12. und 1.1., Festbild 22–2 Uhr</span></span></label>
-    <label class="st-check"><input type="checkbox" class="db-check" name="festBday" value="true" data-default="true" data-since="9"><span>Geburtstage im Haushalt <span class="st-note">Gruß im Kopf, Festbild mit Folienballons 6–10 Uhr</span></span></label>
-    <div class="st-sub" data-parent="festBday">
-        <input type="hidden" id="birthdays" name="birthdays" value="" />
-        <table class="bd-table"><thead><tr><th>Name</th><th>Tag</th><th>Monat</th><th>Jahr (freiwillig)</th><th></th></tr></thead>
-            <tbody id="bdRows"></tbody></table>
-        <button type="button" class="bd-add" id="bdAdd">+ Geburtstag hinzufügen</button>
-        <div class="st-hint">Mit Jahr kennt das Dashboard das Alter. Wer am 29. Februar Geburtstag hat, wird in anderen Jahren am 28. Februar gefeiert. Fehlende Namen, Jahre in der Zukunft und doppelte Einträge werden beim Speichern markiert.</div>
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Grußkarten</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="grussEnabled" value="true" data-default="true" data-since="31"><span>Karte mit persönlicher Nachricht <span class="st-note">oben in der Terminliste, an einem gewählten Tag: eine Katze zum Anlass und deine Nachricht, die nie abgeschnitten wird</span></span></label>
-    <div class="st-sub" data-parent="grussEnabled">
-        <input type="hidden" id="grussCards" name="grussCards" value="" />
-        <table class="bd-table gr-table"><tbody id="grRows"></tbody></table>
-        <button type="button" class="bd-add" id="grAdd">+ Karte hinzufügen</button>
-        <div class="st-hint">Mit „jedes Jahr“ erscheint die Karte an jedem Jahrestag, sonst nur an dem einen Datum (dann ist das Jahr nötig). Die Schrift wird bei langen Nachrichten kleiner, bis höchstens 160 Zeichen passen. Gibt es am selben Tag mehrere Karten, zeigt das Dashboard die erste der Liste.</div>
-    </div>
-</section>
-
-<section class="st-sec">
-    <h3 class="st-h">Urlaubsbild</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="urlaubEnabled" value="true" data-default="true" data-since="19"><span>Im Urlaub eine Abfahrtstafel zeigen <span class="st-note">statt des Dashboards: Reiseziel, Rückkehr, Resttage und das Wetter am Ziel und zu Hause</span></span></label>
-    <div class="st-sub" data-parent="urlaubEnabled">
-        <div class="st-field">
-            <label for="urlaubWords">Stichwörter im Terminnamen</label>
-            <input type="text" id="urlaubWords" name="urlaubWords" class="form-input" placeholder="Urlaub, Ferien, Reise" />
+<details class="st-fold" data-fold="monat">
+    <summary><span class="st-ftt"><span class="st-ft">Monatsbild</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="monthEnabled" value="true" data-default="true" data-since="25"><span>Am Monatsersten den ganzen Monat zeigen <span class="st-note">Raster mit einem Punkt je Termin, daneben Feiertage, Reisen und Geburtstage</span></span></label>
+        <div class="st-sub" data-parent="monthEnabled">
+            <div class="st-line"><span>von</span><input type="time" id="monthFrom" name="monthFrom" class="form-input st-time" /><span>bis</span><input type="time" id="monthTo" name="monthTo" class="form-input st-time" /></div>
         </div>
-        <div class="st-line"><span>Ab</span><input type="number" min="1" max="60" step="1" id="urlaubMinDays" name="urlaubMinDays" class="form-input st-num" /><span>Tagen Dauer</span></div>
-        <div class="st-hint">Gilt für ganztägige Termine, die heute laufen. Das Reiseziel steht im Ort des Termins oder im Titel („Urlaub in Lyon“). Das Wetter am Ziel braucht eine Internetabfrage; findet sie den Ort nicht, zeigt die Tafel nur das Wetter zu Hause.</div>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Wahlkampf</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="wahlEnabled" value="true" data-default="true" data-since="19"><span>Karte an Wahlkampftagen <span class="st-note">oben in der Terminliste: Zeit, Wetter, Dämmerung und der Countdown bis zur Wahl; am Wahltag und am Tag davor immer</span></span></label>
-    <div class="st-sub" data-parent="wahlEnabled">
-        <div class="st-line">
-            <span>Wahl</span>
-            <select id="wahlArt" name="wahlArt" class="form-input st-select">
-                <option value="landtag">Landtagswahl</option>
-                <option value="bundestag">Bundestagswahl</option>
-                <option value="europa">Europawahl</option>
-                <option value="kommunal">Kommunalwahl</option>
-            </select>
+<details class="st-fold" data-fold="nacht">
+    <summary><span class="st-ftt"><span class="st-ft">Nachtbild</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="nightEnabled" value="true" data-default="true" data-since="5"><span>Nachts ein ruhiges Bild für den kommenden Tag zeigen</span></label>
+        <div class="st-sub" data-parent="nightEnabled">
+            <div class="st-line"><span>von</span><input type="time" id="nightFrom" name="nightFrom" class="form-input st-time" /><span>bis</span><input type="time" id="nightTo" name="nightTo" class="form-input st-time" /></div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="nightArt" value="true" data-default="true" data-since="6"><span>Bonner Silhouette mit dem Himmel der Nacht <span class="st-note">darüber eine Zeile mit dem Wichtigsten am Himmel</span></span></label>
+            <div class="st-sub" data-parent="nightArt">
+                <label class="st-check"><input type="checkbox" class="db-check" name="meteorEnabled" value="true" data-default="true" data-since="16"><span>Sternschnuppenströme <span class="st-note">als Text, wenn ein Strom aktiv ist; bei Quadrantiden, Perseiden und Geminiden zusätzlich als Strichlein am Himmel, nur im Maximum bei klarem Himmel</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="eclipseEnabled" value="true" data-default="true" data-since="17"><span>Mondfinsternisse <span class="st-note">als Text, wenn eine Finsternis höchstens 45 Tage entfernt ist; bei einer totalen Mondfinsternis färbt sich der Mond in der Nacht selbst rötlich (Blutmond)</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="planetEnabled" value="true" data-default="true" data-since="18"><span>Helle Planeten <span class="st-note">als Text, wenn Venus, Jupiter, Mars oder Saturn ihren Höhepunkt erreichen (Opposition bzw. größte Helligkeit); zusätzlich als heller Punkt am Himmel, nur am Höhepunkt bei klarem Himmel</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="pegelEnabled" value="true" data-default="true" data-since="21"><span>Rhein auf echtem Pegel <span class="st-note">das Wasser steht so hoch wie am Pegel Bonn, mit Pegellatte und Wert (PEGELONLINE); ohne Daten bleibt der Rhein wie bisher</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="liveCity" value="true" data-default="true" data-since="29"><span>Lebende Stadt <span class="st-note">Fenster gehen im Lauf der Nacht aus und ab 5 Uhr wieder an, eine Stadtbahn fährt über die Kennedybrücke, im Sommer dämmert es vor Sonnenaufgang; ist der Mond verdeckt, sitzt die Katze auf einem Dach. Ändert sich höchstens einmal pro Stunde</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="polarEnabled" value="true" data-default="true" data-since="24"><span>Polarlicht <span class="st-note">bei einem starken Sturm (Kp ab 7, Vorhersage der NOAA) ein grüner Vorhang hinter der Stadt, ab Kp 8 mit roten Spitzen; bei Wolken nur als Text</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="snowNight" value="true" data-default="true" data-since="28"><span>Schnee auf Dächern und Gipfeln <span class="st-note">liegt in Bonn Schnee (Modellwert, mindestens 1 cm), bekommen Dächer und Siebengebirge weiße Kappen; liegt er nur oben auf dem Ölberg, werden die Gipfel von Drachenfels und Ölberg weiß</span></span></label>
+                <label class="st-check"><input type="checkbox" class="db-check" name="issEnabled" value="true" data-default="true" data-since="19"><span>ISS-Überflüge <span class="st-note">als Textzeile, wenn die Raumstation hell und hoch über Bonn fliegt (Dämmerung, mindestens 25° hoch); bei klarem Himmel zusätzlich ihre Bahn als gestrichelte Linie. Bahndaten von Celestrak, höchstens alle 2 Stunden</span></span></label>
+            </div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="nightFreeze" value="true" data-default="true" data-since="5"><span>Nachts ruhig halten <span class="st-note">Wetter und Termine werden einmal pro Nacht geladen. Ohne „Lebende Stadt“ bleibt das Bild bis zum Morgen stehen, mit ihr zeichnet das Display höchstens einmal pro Stunde neu – und nur, wenn sich in der Stadt etwas verändert hat</span></span></label>
         </div>
-        <div class="st-line"><span>Wahltag</span><input type="date" id="wahlTag" name="wahlTag" class="form-input st-time" /></div>
-        <div class="st-field">
-            <label for="wahlWords">Stichwörter für Wahlkampftermine</label>
-            <input type="text" id="wahlWords" name="wahlWords" class="form-input" placeholder="Haustür, Infostand, Wahlkampf, Plakat, Verteilaktion" />
+    </div>
+</details>
+
+<h2 class="st-group">Anlässe und Katze</h2>
+<details class="st-fold" data-fold="fest">
+    <summary><span class="st-ftt"><span class="st-ft">Festtage und Geburtstage</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="festXmas" value="true" data-default="true" data-since="9"><span>Heiligabend und Weihnachten <span class="st-note">Gruß 24.–26.12., Festbild an Heiligabend 17–23 Uhr</span></span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="adventEnabled" value="true" data-default="true" data-since="22"><span>Adventskranz <span class="st-note">vom 1. Advent bis Heiligabend im Kopf, jede Adventswoche brennt eine Kerze mehr</span></span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="festNye" value="true" data-default="true" data-since="9"><span>Silvester und Neujahr <span class="st-note">Gruß 31.12. und 1.1., Festbild 22–2 Uhr</span></span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="festBday" value="true" data-default="true" data-since="9"><span>Geburtstage im Haushalt <span class="st-note">Gruß im Kopf, Festbild mit Folienballons 6–10 Uhr</span></span></label>
+        <div class="st-sub" data-parent="festBday">
+            <input type="hidden" id="birthdays" name="birthdays" value="" />
+            <table class="bd-table"><thead><tr><th>Name</th><th>Tag</th><th>Monat</th><th>Jahr (freiwillig)</th><th></th></tr></thead>
+                <tbody id="bdRows"></tbody></table>
+            <button type="button" class="bd-add" id="bdAdd">+ Geburtstag hinzufügen</button>
+            <div class="st-hint">Mit Jahr kennt das Dashboard das Alter. Wer am 29. Februar Geburtstag hat, wird in anderen Jahren am 28. Februar gefeiert. Fehlende Namen, Jahre in der Zukunft und doppelte Einträge werden beim Speichern markiert.</div>
         </div>
-        <div class="st-hint">Ohne Wahltag gilt bei der Landtagswahl der 25.04.2027 (NRW). Für alle anderen Wahlen bitte das Datum eintragen, sonst bleibt die Karte aus. Nach dem Wahltag verschwindet sie von selbst.</div>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Katze</h3>
-    <label class="st-check"><input type="checkbox" class="db-check" name="catEnabled" value="true" data-default="true" data-since="13"><span>Eine kleine Katze versteckt sich im Bild <span class="st-note">jedes Mal an einem anderen freien Platz, mit wechselnder Pose</span></span></label>
-    <div class="st-sub" data-parent="catEnabled">
-        <label class="st-check"><input type="checkbox" class="db-check" name="catWeather" value="true" data-default="true" data-since="13"><span>Sie passt sich dem Wetter an <span class="st-note">Schirm bei Regen, Schal bei Frost oder Schnee, Sonnenbad, festhalten bei Sturm</span></span></label>
-        <label class="st-check"><input type="checkbox" class="db-check" name="catNight" value="true" data-default="true" data-since="14"><span>Auch im Nachtbild <span class="st-note">schläft auf dem Mond über Bonn (mit Bonner Silhouette)</span></span></label>
+<details class="st-fold" data-fold="gruss">
+    <summary><span class="st-ftt"><span class="st-ft">Grußkarten</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="grussEnabled" value="true" data-default="true" data-since="31"><span>Karte mit persönlicher Nachricht <span class="st-note">oben in der Terminliste, an einem gewählten Tag: eine Katze zum Anlass und deine Nachricht, die nie abgeschnitten wird</span></span></label>
+        <div class="st-sub" data-parent="grussEnabled">
+            <input type="hidden" id="grussCards" name="grussCards" value="" />
+            <table class="bd-table gr-table"><tbody id="grRows"></tbody></table>
+            <button type="button" class="bd-add" id="grAdd">+ Karte hinzufügen</button>
+            <div class="st-hint">Mit „jedes Jahr“ erscheint die Karte an jedem Jahrestag, sonst nur an dem einen Datum (dann ist das Jahr nötig). Die Schrift wird bei langen Nachrichten kleiner, bis höchstens 160 Zeichen passen. Gibt es am selben Tag mehrere Karten, zeigt das Dashboard die erste der Liste.</div>
+        </div>
     </div>
-</section>
+</details>
 
-<section class="st-sec">
-    <h3 class="st-h">Aktualisierung</h3>
-    <div class="st-line"><span>Alle</span><input type="number" min="5" max="180" step="5" id="quietMinutes" name="quietMinutes" class="form-input st-num" /><span>min neu zeichnen</span></div>
-    <div class="st-hint">Gilt immer – nur im Zeitfenster des Zugs zeichnet das Dashboard bei jedem Wechsel von InkyPi neu. Nachrichten, Wäsche, Nachtbild und Co. erscheinen trotzdem pünktlich. Ist das Wechselintervall von InkyPi (<b>Einstellungen</b> → Plugin Cycle Interval) länger, gilt dieses.</div>
-</section>
+<details class="st-fold" data-fold="urlaub">
+    <summary><span class="st-ftt"><span class="st-ft">Urlaubsbild</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="urlaubEnabled" value="true" data-default="true" data-since="19"><span>Im Urlaub eine Abfahrtstafel zeigen <span class="st-note">statt des Dashboards: Reiseziel, Rückkehr, Resttage und das Wetter am Ziel und zu Hause</span></span></label>
+        <div class="st-sub" data-parent="urlaubEnabled">
+            <div class="st-field">
+                <label for="urlaubWords">Stichwörter im Terminnamen</label>
+                <input type="text" id="urlaubWords" name="urlaubWords" class="form-input" placeholder="Urlaub, Ferien, Reise" />
+            </div>
+            <div class="st-line"><span>Ab</span><input type="number" min="1" max="60" step="1" id="urlaubMinDays" name="urlaubMinDays" class="form-input st-num" /><span>Tagen Dauer</span></div>
+            <div class="st-hint">Gilt für ganztägige Termine, die heute laufen. Das Reiseziel steht im Ort des Termins oder im Titel („Urlaub in Lyon“). Das Wetter am Ziel braucht eine Internetabfrage; findet sie den Ort nicht, zeigt die Tafel nur das Wetter zu Hause.</div>
+        </div>
+    </div>
+</details>
+
+<details class="st-fold" data-fold="wahl">
+    <summary><span class="st-ftt"><span class="st-ft">Wahlkampf</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="wahlEnabled" value="true" data-default="true" data-since="19"><span>Karte an Wahlkampftagen <span class="st-note">oben in der Terminliste: Zeit, Wetter, Dämmerung und der Countdown bis zur Wahl; am Wahltag und am Tag davor immer</span></span></label>
+        <div class="st-sub" data-parent="wahlEnabled">
+            <div class="st-line">
+                <span>Wahl</span>
+                <select id="wahlArt" name="wahlArt" class="form-input st-select">
+                    <option value="landtag">Landtagswahl</option>
+                    <option value="bundestag">Bundestagswahl</option>
+                    <option value="europa">Europawahl</option>
+                    <option value="kommunal">Kommunalwahl</option>
+                </select>
+            </div>
+            <div class="st-line"><span>Wahltag</span><input type="date" id="wahlTag" name="wahlTag" class="form-input st-time" /></div>
+            <div class="st-field">
+                <label for="wahlWords">Stichwörter für Wahlkampftermine</label>
+                <input type="text" id="wahlWords" name="wahlWords" class="form-input" placeholder="Haustür, Infostand, Wahlkampf, Plakat, Verteilaktion" />
+            </div>
+            <div class="st-hint">Ohne Wahltag gilt bei der Landtagswahl der 25.04.2027 (NRW). Für alle anderen Wahlen bitte das Datum eintragen, sonst bleibt die Karte aus. Nach dem Wahltag verschwindet sie von selbst.</div>
+        </div>
+    </div>
+</details>
+
+<details class="st-fold" data-fold="katze">
+    <summary><span class="st-ftt"><span class="st-ft">Katze</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="catEnabled" value="true" data-default="true" data-since="13"><span>Eine kleine Katze versteckt sich im Bild <span class="st-note">jedes Mal an einem anderen freien Platz, mit wechselnder Pose</span></span></label>
+        <div class="st-sub" data-parent="catEnabled">
+            <label class="st-check"><input type="checkbox" class="db-check" name="catWeather" value="true" data-default="true" data-since="13"><span>Sie passt sich dem Wetter an <span class="st-note">Schirm bei Regen, Schal bei Frost oder Schnee, Sonnenbad, festhalten bei Sturm</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="catNight" value="true" data-default="true" data-since="14"><span>Auch im Nachtbild <span class="st-note">schläft auf dem Mond über Bonn (mit Bonner Silhouette)</span></span></label>
+        </div>
+    </div>
+</details>
+
+<h2 class="st-group">System</h2>
+<details class="st-fold" data-fold="aktual" data-stat="takt">
+    <summary><span class="st-ftt"><span class="st-ft">Aktualisierung</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <div class="st-line"><span>Alle</span><input type="number" min="5" max="180" step="5" id="quietMinutes" name="quietMinutes" class="form-input st-num" /><span>min neu zeichnen</span></div>
+        <div class="st-hint">Gilt immer – nur im Zeitfenster des Zugs zeichnet das Dashboard bei jedem Wechsel von InkyPi neu. Nachrichten, Wäsche, Nachtbild und Co. erscheinen trotzdem pünktlich. Ist das Wechselintervall von InkyPi (<b>Einstellungen</b> → Plugin Cycle Interval) länger, gilt dieses.</div>
+    </div>
+</details>
 
 {% if updates %}
-<section class="st-sec" id="updSec">
-    <h3 class="st-h">Updates</h3>
-    {% if updates.installiert %}
-    <div>Installiert: <b>{{ updates.installiert.version }}</b> · signiert von {{ updates.installiert.von }}{% if updates.installiert.wann %} · {{ updates.installiert.wann }}{% endif %}</div>
-    {% else %}
-    <div>Dieses Plugin: <b>{{ updates.plugin }}</b> (nicht über signierte Updates installiert)</div>
-    {% endif %}
-    {% if updates.fremd %}
-    <div class="st-hint upd-warn">Hier läuft {{ updates.plugin }}, signiert installiert war {{ updates.installiert.version }} – das Dashboard kam auf anderem Weg auf den Pi (z. B. Plugin Manager). Am besten jetzt neu installieren lassen.</div>
-    {% endif %}
-    {% if updates.bereit %}
-    <div><b>Freigabe {{ updates.bereit }} liegt bereit.</b></div>
-    {% endif %}
-    {% if updates.lauf %}
-    <div class="st-hint">Letzter Lauf {{ updates.lauf.wann }} ({{ updates.lauf.art }}): {{ updates.lauf.text }}</div>
-    {% endif %}
-    {% if updates.eingerichtet %}
-    <div class="st-line"><button type="button" id="updStart" class="action-button">Jetzt prüfen und installieren</button></div>
-    <div class="st-hint" id="updMsg" aria-live="polite">Installiert nur Versionen, die mit deinem Schlüssel freigegeben sind – sonst passiert nichts. Nachts sieht der Pi ohnehin von selbst nach.</div>
-    {% else %}
-    <div class="st-hint">Signierte Updates sind auf diesem Pi nicht eingerichtet (README: „Installieren und aktualisieren“).</div>
-    {% endif %}
-</section>
+<details class="st-fold" data-fold="updates" data-stat="upd" id="updSec">
+    <summary><span class="st-ftt"><span class="st-ft">Updates</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        {% if updates.installiert %}
+        <div>Installiert: <b>{{ updates.installiert.version }}</b> · signiert von {{ updates.installiert.von }}{% if updates.installiert.wann %} · {{ updates.installiert.wann }}{% endif %}</div>
+        {% else %}
+        <div>Dieses Plugin: <b>{{ updates.plugin }}</b> (nicht über signierte Updates installiert)</div>
+        {% endif %}
+        {% if updates.fremd %}
+        <div class="st-hint upd-warn">Hier läuft {{ updates.plugin }}, signiert installiert war {{ updates.installiert.version }} – das Dashboard kam auf anderem Weg auf den Pi (z. B. Plugin Manager). Am besten jetzt neu installieren lassen.</div>
+        {% endif %}
+        {% if updates.bereit %}
+        <div><b>Freigabe {{ updates.bereit }} liegt bereit.</b></div>
+        {% endif %}
+        {% if updates.lauf %}
+        <div class="st-hint">Letzter Lauf {{ updates.lauf.wann }} ({{ updates.lauf.art }}): {{ updates.lauf.text }}</div>
+        {% endif %}
+        {% if updates.eingerichtet %}
+        <div class="st-line"><button type="button" id="updStart" class="action-button">Jetzt prüfen und installieren</button></div>
+        <div class="st-hint" id="updMsg" aria-live="polite">Installiert nur Versionen, die mit deinem Schlüssel freigegeben sind – sonst passiert nichts. Nachts sieht der Pi ohnehin von selbst nach.</div>
+        {% else %}
+        <div class="st-hint">Signierte Updates sind auf diesem Pi nicht eingerichtet (README: „Installieren und aktualisieren“).</div>
+        {% endif %}
+    </div>
+</details>
 <script>
 (function () {
     const btn = document.getElementById('updStart');
@@ -506,17 +584,6 @@
 </script>
 {% endif %}
 
-<details class="st-more" id="moreBox">
-    <summary>Erweitert</summary>
-    <div class="st-field">
-        <label for="passwordKey">Name des Schlüssels für das App-Passwort</label>
-        <input type="text" id="passwordKey" name="passwordKey" class="form-input" placeholder="NEXTCLOUD_APP_PASSWORD" />
-    </div>
-    <div class="st-hint">Muss mit NEXTCLOUD_ oder NC_ beginnen. Das Passwort geht nur an die Nextcloud, mit der es zuerst funktioniert hat.</div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="verifySSL" value="true" data-default="true"><span>SSL-Zertifikat prüfen</span></label>
-    <div class="st-hint">Abschalten wirkt nur bei einer Nextcloud im Heimnetz (selbst signiertes Zertifikat). Im Internet wird immer geprüft.</div>
-    <label class="st-check"><input type="checkbox" class="db-check" name="einkSnap" value="true" data-default="true"><span>Schärfer auf Inky-Displays (Farben einrasten statt rastern)</span></label>
-</details>
 
 </div>
 
@@ -623,6 +690,36 @@
         .bd-table tr:not(.bd-row) { display: block; border-bottom: 1px solid var(--border-color); }
         .bd-table tr:not(.bd-row) td { display: block; padding: 4px 0 8px; }
     }
+    /* Einklappbare Abschnitte (seit 1.90): Gruppenüberschrift, Zeile mit Kurzstatus, darunter der Inhalt */
+    .st-group { margin: 18px 0 6px; font-size: 0.76rem; letter-spacing: 0.07em; text-transform: uppercase;
+        color: var(--text-secondary); font-weight: 700; }
+    .st > .st-group:first-child { margin-top: 2px; }
+    .st-fold { border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-secondary); margin-bottom: 8px; overflow: hidden; }
+    .st-fold > summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; list-style: none; min-height: 50px; }
+    .st-fold > summary::-webkit-details-marker { display: none; }
+    .st-fold > summary:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+    .st-ftt { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+    .st-ft { font-weight: 600; }
+    .st-fs { color: var(--text-secondary); font-size: 0.82em; margin-top: 1px; }
+    .st-fs:empty { display: none; }
+    .st-fs.on { color: var(--accent-hover); }
+    .st-chev { flex: 0 0 auto; opacity: 0.55; transition: transform 0.15s; font-size: 1.2em; line-height: 1; }
+    .st-fold[open] > summary > .st-chev { transform: rotate(90deg); }
+    .st-fold[open] > summary { border-bottom: 1px solid var(--border-color); }
+    .st-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 14px; }
+    /* Unterbereiche (Wetter): flacher, ohne eigenen Rahmen-Schatten */
+    .st-fold2 { border-radius: 8px; margin: 4px 0 0; background: transparent; }
+    .st-fold2 > summary { min-height: 44px; padding: 8px 12px; }
+    .st-fold2 > .st-body { padding: 8px 12px 12px; }
+    /* Erklärungen hinter dem kleinen i */
+    .st-i { flex: 0 0 auto; width: 22px; height: 22px; margin-left: 8px; padding: 0; border-radius: 50%;
+        border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary);
+        font: italic 700 0.8rem/1 Georgia, serif; cursor: pointer; }
+    .st-i[aria-expanded="true"] { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
+    .st-field > label { display: flex; align-items: center; }
+    .st-tools { display: flex; gap: 14px; margin: 0 0 8px; font-size: 0.9rem; }
+    .st-tools button { border: 0; background: transparent; color: var(--accent-primary); font: inherit; cursor: pointer; padding: 4px 0; }
+    @media (max-width: 480px) { .st-body { padding: 8px 10px 12px; } .st-fold2 > .st-body { padding: 6px 8px 10px; } }
 </style>
 
 <script>
@@ -661,10 +758,17 @@
     const isNum = v => typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v.replace(',', '.')));
 
     // Gleiche Regel wie nextcloud_kalender.KEY_RE (seit 1.33): nur Schlüssel, die nach Nextcloud heißen
+    // Klappt alle Abschnitte um ein Element auf (damit Fehler beim Speichern sichtbar sind) und rollt hin
+    function openFold(el) {
+        if (!el) return;
+        for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+        el.scrollIntoView({ block: 'center' });
+    }
+
     function keyOk() {
         const key = document.getElementById('passwordKey').value.trim();
         if (key && !/^(NEXTCLOUD|NC)_[A-Z0-9_]{1,40}$/.test(key)) {
-            document.getElementById('moreBox').open = true;
+            openFold(document.getElementById('passwordKey'));
             showResponseModal('failure', 'Der Name des Schlüssels muss mit NEXTCLOUD_ oder NC_ beginnen (Großbuchstaben).');
             return false;
         }
@@ -675,6 +779,7 @@
         const lat = document.getElementById('latitude').value.trim().replace(',', '.');
         const lon = document.getElementById('longitude').value.trim().replace(',', '.');
         if (!isNum(lat) || !isNum(lon)) {
+            openFold(document.getElementById('latitude'));
             showResponseModal('failure', 'Bitte einen Wetter-Ort wählen.');
             return false;
         }
@@ -682,10 +787,12 @@
         document.getElementById('longitude').value = lon;
         if (!keyOk()) return false;
         if (!collectGruss()) {
+            openFold(document.querySelector('#grRows .bd-err') || document.getElementById('grussCards'));
             showResponseModal('failure', 'Bitte die markierten Grußkarten korrigieren.');
             return false;
         }
         if (!collectBirthdays()) {
+            openFold(document.querySelector('#bdRows .bd-err') || document.getElementById('birthdays'));
             showResponseModal('failure', 'Bitte die markierten Geburtstage korrigieren.');
             return false;
         }
@@ -963,5 +1070,83 @@
         }
         syncSubs();
     });
+})();
+</script>
+
+<script>
+// Aufgeräumte Seite (1.90): Kurzstatus je Abschnitt, Erklärungen hinter dem kleinen i, "Alle zu-/aufklappen".
+// Fasst nur die Darstellung an: alle Felder bleiben im Formular, zugeklappte Abschnitte werden mitgespeichert.
+(function () {
+    const $ = (s, r) => (r || document).querySelector(s);
+    const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+    const st = $('.st');
+    if (!st) return;
+
+    // Erklärungen: der Text bleibt im HTML, wird aber erst per Tipp auf das i sichtbar. Hinweise in Warnfarbe bleiben offen.
+    function foldHints() {
+        $$('.st-hint', st).forEach(h => {
+            if (h.dataset.i || h.classList.contains('upd-warn')) return;
+            const prev = h.previousElementSibling;
+            if (!prev || prev.classList.contains('st-hint')) return;
+            const host = prev.matches('.st-check, .st-line') ? prev : (prev.matches('.st-field') ? $('label', prev) : null);
+            if (!host) return;
+            const run = [h];
+            for (let n = h.nextElementSibling; n && n.classList.contains('st-hint'); n = n.nextElementSibling) run.push(n);
+            run.forEach(x => { x.hidden = true; x.dataset.i = '1'; });
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'st-i'; b.textContent = 'i'; b.title = 'Erklärung';
+            b.setAttribute('aria-label', 'Erklärung ein- oder ausblenden'); b.setAttribute('aria-expanded', 'false');
+            b.addEventListener('click', e => {
+                e.preventDefault(); e.stopPropagation();
+                const open = b.getAttribute('aria-expanded') !== 'true';
+                b.setAttribute('aria-expanded', open); run.forEach(x => { x.hidden = !open; });
+            });
+            host.append(b);
+        });
+    }
+
+    // Kurzstatus: "3 von 5 an" zählt nur die Hauptschalter (nicht die Unteroptionen, Auswahlfelder und Wochentage)
+    const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+    function statusOf(d) {
+        const k = d.dataset.stat;
+        if (k === 'ort') { const t = val('customTitle'); return { t: t || (val('latitude') ? val('latitude') + ', ' + val('longitude') : 'noch kein Ort gewählt') }; }
+        if (k === 'nc') { const u = val('nextcloudUrl'); return { t: u ? u.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : 'noch nicht eingerichtet' }; }
+        if (k === 'takt') { const q = val('quietMinutes'); return { t: q ? 'alle ' + q + ' min neu zeichnen' : '' }; }
+        if (k === 'abf') return { t: 'Taste C am Display' };
+        if (k === 'upd') return { t: 'Version prüfen und installieren' };
+        const cbs = $$('input.db-check', d).filter(c => !c.closest('.st-sub, .st-grid, .st-days, details.st-more'));
+        if (!cbs.length) return { t: '' };
+        const on = cbs.filter(c => c.checked).length;
+        return { t: on === 0 ? 'alles aus' : (on === cbs.length ? 'alles an' : on + ' von ' + cbs.length + ' an'), on: on > 0 };
+    }
+    function refreshStatus() {
+        $$('details.st-fold', st).forEach(d => {
+            const el = $('.st-fs', d), r = statusOf(d);
+            el.textContent = r.t; el.classList.toggle('on', !!r.on);
+        });
+    }
+
+    function addTools() {
+        const bar = document.createElement('div');
+        bar.className = 'st-tools';
+        const mk = (txt, open) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.textContent = txt;
+            b.addEventListener('click', () => $$('details.st-fold', st).forEach(d => { d.open = open; }));
+            bar.append(b);
+        };
+        mk('Alle zuklappen', false); mk('Alle aufklappen', true);
+        st.prepend(bar);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        foldHints();
+        addTools();
+        // Erste Einrichtung: ohne Wetter-Ort gleich den passenden Abschnitt öffnen
+        if (!val('latitude')) { const d = $('details[data-fold="ort"]'); if (d) d.open = true; }
+        refreshStatus();
+    });
+    st.addEventListener('change', refreshStatus);
+    st.addEventListener('input', refreshStatus);
 })();
 </script>

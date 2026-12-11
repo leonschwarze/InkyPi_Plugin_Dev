@@ -829,8 +829,12 @@ class Tagesdashboard(BasePlugin):
                                          params["train"],
                                          client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                          api_key=device_config.load_env_key("DB_API_KEY"))
+                streckenlage.log_record(streckenlage.log_path(device_config), plan_cfg,
+                                        bahn.planned_time(plan_cfg, now, tz), now, tz, lage, params["train"])
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
-                                              lage=lage, qr=planb.read_qr(flag))
+                                              lage=lage, qr=planb.read_qr(flag),
+                                              client_id=device_config.load_env_key("DB_CLIENT_ID"),
+                                              api_key=device_config.load_env_key("DB_API_KEY"))
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None

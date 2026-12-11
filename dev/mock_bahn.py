@@ -222,9 +222,14 @@ def install(now, scenario):
             if "/station/" in url and "Bruxelles" in url:
                 return _Resp("<stations/>")  # Ausland: unbekannt
             dus = "/8000085" in url
+            # Siegburg/Bonn (Plan B, seit 1.88): eigene Lage, Standard ruhig; DEV_ALT=strecke: wie Bonn Hbf
+            ksi = "/8005556" in url
+            alt = os.environ.get("DEV_ALT", "ruhig") if ksi else None
             if "/plan/" in url:
                 return _Resp(_plan_dus(now.date(), url.rstrip("/").rsplit("/", 1)[1]) if dus else _plan(now.date()))
             if "/fchg/" in url:
+                if ksi:
+                    return _Resp(_changes(now.date(), scenario if alt == "strecke" else "ok"))
                 return _Resp(_changes_dus(now.date(), scenario) if dus else _changes(now.date(), scenario))
             if "/station/" in url:
                 # gesuchten Bahnhof zurückgeben (Siegburg/Bonn mit Schrägstrich seit 1.86 für den Plan-B-QR-Code)

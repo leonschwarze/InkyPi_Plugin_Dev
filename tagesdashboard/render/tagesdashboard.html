@@ -643,14 +643,17 @@
       {% endif %}
       <div class="pb-row pb-{{ r.kind }}">
         <span class="pb-line">{{ r.line }}</span>
+        {% if r.risk %}<span class="pb-chip pb-chip-risk">Risiko</span>{% elif r.calm %}<span class="pb-chip pb-chip-calm">Strecke frei</span>{% endif %}
         <div class="tr-main">
           {% if loop.first %}
           <div class="tr-top pb-top">{{ r.dep }} &rarr; <span class="pb-an">an </span><b>{{ r.arr }}</b></div>
-          <div class="tr-sub">ab {{ r.board }}</div>
+          <div class="tr-sub">ab {{ r.board }}{% if r.other %} · andere Strecke{% endif %}</div>
           {% else %}
           <div class="tr-top pb-top">los <b>{{ r.go }}</b> &rarr; <span class="pb-an">an </span><b>{{ r.arr }}</b></div>
-          <div class="tr-sub">{{ r.board }} {{ r.dep }}{% if r.how %} · {{ r.how }}{% endif %}</div>
+          <div class="tr-sub">{{ r.board }} {{ r.dep }}{% if r.how %} · {{ r.how }}{% endif %}{% if r.other %} · andere Strecke{% endif %}</div>
           {% endif %}
+          {% if r.risk %}<div class="pb-riskline">Risiko +{{ r.risk }} &rarr; {{ r.risk_arr }}</div>{% endif %}
+          {% if r.bar %}<div class="pb-span" aria-hidden="true"><i class="pb-sb" style="width: {{ r.bar.b }}%"></i>{% if r.bar.r %}<i class="pb-sr" style="left: {{ r.bar.b }}%; width: {{ r.bar.r }}%"></i>{% endif %}{% if r.bar.p is not none %}<i class="pb-sp" style="left: {{ r.bar.p }}%"></i>{% endif %}</div>{% endif %}
         </div>
         {% if r.diff_text %}<span class="tr-badge pb-diff {{ 'pb-late' if r.diff > 0 else 'pb-ok' }}">{{ r.diff_text }}</span>{% endif %}
       </div>

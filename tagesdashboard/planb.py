@@ -37,12 +37,13 @@ from datetime import timedelta
 from urllib.parse import quote
 
 try:
-    from . import anfahrt, bahn, livestream, status
+    from . import anfahrt, bahn, livestream, status, streckenlage
 except ImportError:  # Tests importieren die Module ohne Paket
     import anfahrt
     import bahn
     import livestream
     import status
+    import streckenlage
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,9 @@ LONG_CATS = {"ICE", "IC", "EC", "ECE", "TGV", "RJ", "RJX", "NJ"}
 MAX_WAIT_H = 3             # Verbindungen, die später als so viele Stunden ab jetzt starten, zählen nicht
 BAHN_SUCHE = "https://www.bahn.de/buchung/fahrplan/suche"   # Verbindungssuche; Start, Ziel und Zeit stehen im Fragment
 QR_PRE_MIN = 1             # Suche beginnt so viele Minuten vor der planmäßigen Abfahrt, damit der Zug sicher dabei ist
+RISK_MIN = 5               # ab so vielen Minuten Risikozuschlag zeigt die Zeile ein Risiko (seit 1.88)
+RATE_STATIONS = 2          # so viele weitere Einstiegsbahnhöfe wertet Plan B zusätzlich aus (je ein Streckenlage-Lauf)
+RATE_OPTIONS = 6           # nur die ersten Verbindungen nach Ankunft bekommen eine Lage für ihren Einstieg
 
 
 def read_config(flag):
@@ -204,7 +208,8 @@ def parse_itineraries(data, tz, now, own_line, own_planned):
         except (KeyError, ValueError):
             continue
         feeder = first if first is not board else None
-        out.append({"go": go, "arr": arr, "long": long_leg is not None,
+        out.append({"go": go, "arr": arr, "eff": arr, "risk": 0, "lage": None,
+                    "board_rail": board.get("mode") in RAIL_MODES, "long": long_leg is not None,
                     "line": anfahrt.line_name(board), "board_dep": board_dep,
                     "board": (board.get("from") or {}).get("name") or "",
                     "feeder": anfahrt.line_name(feeder) if feeder else "",
@@ -219,16 +224,32 @@ def parse_itineraries(data, tz, now, own_line, own_planned):
 
 def choose(options):
     """Bis zu zwei Verbindungen: die beste mit Fernverkehr (hervorgehoben) und die schnellste insgesamt, wenn sie
-    ≥ 3 min früher ankommt als jene (sonst reicht die eine). Ohne Fernverkehr: nur die schnellste."""
+    ≥ 3 min früher ankommt als jene (sonst reicht die eine). Ohne Fernverkehr: nur die schnellste.
+
+    Seit 1.88: Hat mindestens eine Verbindung ein Risiko (`risk` ≥ RISK_MIN, siehe rate_options), zählt die
+    Ankunft mit Risikozuschlag (`eff`) und die frühere von beiden steht oben; sonst bleibt der ICE oben."""
     if not options:
         return []
+    risky = any(o.get("risk", 0) >= RISK_MIN for o in options)
+    if risky:
+        options = sorted(options, key=lambda o: (o.get("eff", o["arr"]), o["go"]))
+    eff = (lambda o: o.get("eff", o["arr"])) if risky else (lambda o: o["arr"])
+    nominal = min(options, key=lambda o: (o["arr"], o["go"]))   # die nach Echtzeit früheste, vor dem Zuschlag
     fastest = options[0]
     ice = next((o for o in options if o["long"]), None)
     if ice is None:
-        return [dict(fastest, kind="fast")]
-    rows = [dict(ice, kind="ice")]
-    if (ice["arr"] - fastest["arr"]) >= timedelta(minutes=3) and not fastest["long"]:
-        rows.append(dict(fastest, kind="fast"))
+        rows = [dict(fastest, kind="fast")]
+    else:
+        ice_row = dict(ice, kind="ice")
+        if (eff(ice) - eff(fastest)) >= timedelta(minutes=3) and not fastest["long"]:
+            fast_row = dict(fastest, kind="fast")
+            rows = [fast_row, ice_row] if risky else [ice_row, fast_row]
+        else:
+            rows = [ice_row]
+    # Damit man sieht, warum die nominell schnellste Verbindung nicht oben steht: sie bleibt mit ihrem Risiko sichtbar
+    if risky and len(rows) == 1 and nominal is not rows[0] and nominal.get("risk", 0) >= RISK_MIN \
+            and (nominal["line"], nominal["go"]) != (rows[0]["line"], rows[0]["go"]):
+        rows.append(dict(nominal, kind="fast"))
     return rows
 
 
@@ -237,21 +258,78 @@ def _short(name):
     return re.sub(r"\s+\(.*?\)$", "", str(name or "")).strip()
 
 
-def rows_view(chosen, planned_arr, now):
-    """Verbindungen -> Anzeigezeilen. `planned_arr`: planmäßige Ankunft des Pendelzuges (datetime) oder None."""
+def rate_options(options, cfg, lage, now, tz, session=None, client_id=None, api_key=None):
+    """Risikozuschlag je Verbindung (seit 1.88): Wie läuft es auf der Strecke ab dem Einstiegsbahnhof der Verbindung?
+
+    Am Einstieg des Pendelzuges gilt dessen Lage (`lage`). Für jeden anderen Einstiegsbahnhof einer der ersten
+    Verbindungen (höchstens RATE_STATIONS) läuft das Streckenlage-Modell mit diesem Bahnhof als Start; der Zug der
+    Verbindung selbst zählt dabei nicht mit. Zuschlag = erwartete Verspätung dort minus die Verspätung, die die
+    Verbindung schon meldet (die steckt in `arr` bereits drin). Verbindungen ohne Schiene am Einstieg (Bus) oder ohne
+    Urteil bekommen keinen Zuschlag. Setzt je Verbindung `lage`, `risk` und `eff` (Ankunft mit Zuschlag); wirft nie."""
+    own_station = _norm(cfg.get("station"))
+    done = {}
+    for o in options[:RATE_OPTIONS]:
+        if not o.get("board_rail"):
+            continue
+        name = _short(o["board"])
+        key = _norm(name)
+        if key == own_station:
+            res = lage
+        elif key in done:
+            res = done[key]
+        elif len(done) < RATE_STATIONS and session is not None:
+            alt = {"station": name, "target": cfg.get("target"), "cat": "", "num": o["line"]}
+            try:
+                res = streckenlage.load(session, alt, o["board_sched"], now, tz, None, client_id, api_key)
+            except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
+                logger.info("Plan B: Lage ab %s nicht auswertbar (%s)", name, type(exc).__name__)
+                res = None
+            done[key] = res
+        else:
+            res = None
+        if not res or res.get("verdict") in (None, "unklar"):
+            continue
+        o["lage"] = res.get("verdict")
+        o["risk"] = max(0, int(res.get("expected", 0)) - max(0, o["delay"]))
+        o["eff"] = o["arr"] + timedelta(minutes=o["risk"])
+    return options
+
+
+def rows_view(chosen, planned_arr, now, risky=None, own_station=None):
+    """Verbindungen -> Anzeigezeilen. `planned_arr`: planmäßige Ankunft des Pendelzuges (datetime) oder None.
+    `risky`: hat irgendeine Verbindung ein Risiko (auch eine nicht gezeigte)? Dann zeigen die Zeilen Spanne und
+    „Strecke frei“; Standard: nach den gezeigten Zeilen. `own_station`: dein Einstiegsbahnhof; steigt eine Verbindung
+    woanders ein, trägt die Zeile den Hinweis „andere Strecke“ (nur ein Hinweis, die Strecke wird nicht geprüft)."""
     rows = []
+    if risky is None:
+        risky = any(o.get("risk", 0) >= RISK_MIN for o in chosen)
+    t0 = min((o["go"] for o in chosen), default=None)
+    t1 = max([o.get("eff", o["arr"]) for o in chosen] + ([planned_arr] if planned_arr else []), default=None)
+    span = (t1 - t0).total_seconds() if t0 and t1 else 0
+
+    def pct(dt):
+        return max(0, min(100, round((dt - t0).total_seconds() / span * 100)))
     for o in chosen:
         diff = round((o["arr"] - planned_arr).total_seconds() / 60) if planned_arr else None
         if o["feeder"]:
             how = f"{o['feeder']} ab {bahn_stop(o['feeder_stop'])}"
         else:
             how = ""
+        risk = o.get("risk", 0) if o.get("risk", 0) >= RISK_MIN else 0
+        calm = bool(risky and not risk and o.get("lage") in ("ruhig", "einzelzug"))
+        bar = None
+        if risky and span > 0:
+            eff = o.get("eff", o["arr"])
+            bar = {"b": pct(o["arr"]), "r": (pct(eff) - pct(o["arr"])) if risk else 0,
+                   "p": pct(planned_arr) if planned_arr else None}
         rows.append({
             "kind": o["kind"], "line": o["line"], "board": _short(o["board"]), "dep": bahn.hm(o["board_dep"]),
             "arr": bahn.hm(o["arr"]), "go": bahn.hm(o["go"]), "how": how, "transfers": o["transfers"],
             "diff": diff, "diff_text": ("" if diff is None else (f"+{diff}" if diff > 0 else (f"{diff}" if diff < 0 else "±0"))),
             "wait": max(0, round((o["go"] - now).total_seconds() / 60)),
             "delay": o["delay"],
+            "risk": risk, "risk_arr": bahn.hm(o["eff"]) if risk else "", "calm": calm, "bar": bar,
+            "other": bool(risky and own_station and _norm(_short(o["board"])) != _norm(own_station)),
         })
     return rows
 
@@ -313,11 +391,12 @@ def planned_arrival(train, now, tz):
     return dt
 
 
-def build(train, cfg, now, tz, home, session=None, lage=None, qr=False):
+def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_id=None, api_key=None):
     """Plan-B-Karte für `train` oder None (kein Anlass). Wirft nie einen Fehler.
 
     cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts,
-    qr: QR-Code zur Verbindungssuche der Bahn unter die Zeilen (read_qr)."""
+    qr: QR-Code zur Verbindungssuche der Bahn unter die Zeilen (read_qr).
+    client_id, api_key: OpenBoards-Schlüssel für die Lage ab den anderen Einstiegsbahnhöfen (rate_options)."""
     why = reasons(train, lage)
     if not why:
         return None
@@ -350,8 +429,11 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False):
         data = anfahrt._plan(sess, params)
         planned_dt = bahn.planned_time(cfg, now, tz)
         options = parse_itineraries(data, tz, now, f"{cfg['cat']}{cfg['num']}", planned_dt)
+        rate_options(options, cfg, lage, now, tz, sess, client_id, api_key)
         chosen = choose(options)
-        card["rows"] = rows_view(chosen, planned_arrival(train, now, tz), now)
+        card["rows"] = rows_view(chosen, planned_arrival(train, now, tz), now,
+                                 risky=any(o.get("risk", 0) >= RISK_MIN for o in options),
+                                 own_station=cfg.get("station"))
         if not card["rows"]:
             card["problem"] = "Keine Verbindung gefunden"
         elif qr:

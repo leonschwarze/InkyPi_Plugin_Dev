@@ -35,8 +35,12 @@ sowieso erscheint, ein Etikett („Einzelfall“, wenn nur der eigene Zug hängt
 Nie ein Netzfehler bis ins Bild: Nicht abrufbare Quellen heißen „unklar“ (das Modell schweigt), der Rest läuft.
 """
 
+import json
 import logging
+import os
 import re
+import tempfile
+import threading
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 
@@ -67,6 +71,8 @@ LINE_BACK_MIN = 130         # ein Vorgänger der Linie zählt höchstens so weit
 BLOCK_AHEAD_MIN = 25        # „Blockade“: Zug höchstens so lange vor dem Pendelzug ...
 BLOCK_MIN = 20              # ... mit mindestens so viel Verspätung
 TRIGGER_MIN = 15            # Prognose ab hier löst Plan B aus (wie planb.TRIGGER_MIN)
+LOG_FILE = "tagesdashboard_streckenlage.json"   # Kalibrierlog (seit 1.88), liegt neben InkyPis device.json
+LOG_KEEP_DAYS = 90
 LONG_CATS = {"ICE", "IC", "EC", "ECE", "TGV", "RJ", "RJX", "NJ"}
 MIN_FROM_OB = 3             # liefert OpenBoards weniger bekannte Züge, ergänzt IRIS
 NOT_RATED = {"verdict": "unklar", "expected": 0, "trigger": False, "text": "", "tag": "", "n": 0, "affected": 0,
@@ -325,3 +331,61 @@ def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None)
         logger.warning("Streckenlage nicht auswertbar (%s)", type(exc).__name__)
         status.fail(NAME, type(exc).__name__)
         return dict(NOT_RATED)
+
+
+# ---- Kalibrierlog (seit 1.88) ----------------------------------------------------------------------------------
+# Jeder Lauf mit Pendelzug hält fest, was das Modell erwartet (`pred`) und was der Zug tatsächlich meldet. Daraus
+# lassen sich CARRY_STRECKE & Co. später am eigenen Pendelweg eichen (dev/streckenlage_auswerten.py). Alles bleibt
+# auf dem Gerät; es stehen nur Zugnummer, Zeiten und Zahlen darin.
+
+def log_path(device_config):
+    """Datei neben InkyPis device.json; ohne InkyPi-Konfiguration im Temp-Ordner."""
+    cfg = getattr(device_config, "config_file", None)
+    base = os.path.dirname(cfg) if isinstance(cfg, str) and cfg else tempfile.gettempdir()
+    return os.path.join(base, LOG_FILE)
+
+
+def _log_read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def log_record(path, cfg, planned_dt, now, tz, lage, train):
+    """Trägt den Stand dieses Laufs ein (ein Eintrag je Tag und Zug, der letzte Lauf überschreibt den Beobachtungsteil,
+    die erste Prognose bleibt als `pred_first` erhalten). Wirft nie."""
+    try:
+        if not lage or lage.get("verdict") in (None, "unklar") or not train:
+            return False
+        arr = train.get("arrival") or {}
+        key = f"{planned_dt:%Y-%m-%d} {cfg.get('cat', '')}{cfg.get('num', '')} {planned_dt:%H:%M}"
+        data = _log_read(path)
+        e = data.get(key) or {"first": f"{now:%H:%M}", "pred_first": lage.get("expected", 0), "runs": 0}
+        e.update({
+            "last": f"{now:%H:%M}", "runs": e.get("runs", 0) + 1,
+            "verdict": lage.get("verdict"), "pred": lage.get("expected", 0), "n": lage.get("n", 0),
+            "affected": lage.get("affected", 0), "median": lage.get("median"),
+            "dep": train.get("delay", 0), "arr": arr.get("delay", 0),
+            "cancelled": train.get("state") in ("cancelled", "partial"),
+            "before_min": round((planned_dt - now).total_seconds() / 60),
+        })
+        data[key] = e
+        cutoff = (now - timedelta(days=LOG_KEEP_DAYS)).strftime("%Y-%m-%d")
+        data = {k: v for k, v in data.items() if k[:10] >= cutoff}
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        return True
+    except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
+        logger.info("Streckenlage-Log nicht geschrieben (%s)", type(exc).__name__)
+        return False

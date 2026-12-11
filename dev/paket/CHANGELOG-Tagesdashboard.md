@@ -28,6 +28,23 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.89] – Etikett „Strecke frei“ und Hinweis „andere Strecke“
+### ÄNDERUNG
+- Das Etikett einer geprüften, ruhigen Alternative heißt „Strecke frei“ (vorher „Lage ruhig“). Steigt eine Alternative an einem anderen Bahnhof ein als dein Zug, steht in ihrer Zeile zusätzlich „andere Strecke“; das ist nur ein Hinweis, die Strecke wird nicht geprüft. (Zug → „Plan B“)
+### UPGRADE
+- Keine neue Einstellung. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
+## [1.88] – Plan B bewertet das Risiko der Alternativen
+### FEATURE
+- Jede Alternative in Plan B bekommt einen Risikozuschlag, wenn die Strecke ab ihrem Einstiegsbahnhof gestört ist: Etikett „Risiko“, Zeile „Risiko +16 → 9:23“ und eine Spanne (schwarz = Ankunft laut Echtzeit, schraffiert = mögliche Mehrverspätung, gelber Strich = planmäßige Ankunft des Pendelzuges). Der Zuschlag kommt aus dem Streckenlage-Modell, angewendet auf den Einstiegsbahnhof der Alternative; erst ab 5 Minuten wird er gezeigt. (Zug → „Plan B“)
+- Eine geprüfte, ruhige Alternative trägt das Etikett „Strecke frei“, solange eine andere Verbindung riskant ist. (Zug → „Plan B“)
+- Die Streckenlage schreibt ein Kalibrierlog (`tagesdashboard_streckenlage.json` neben `device.json`, 90 Tage, nur Zugnummer, Zeiten und Zahlen); `dev/streckenlage_auswerten.py` vergleicht Prognose und tatsächliche Verspätung und schlägt einen Wert für `CARRY_STRECKE` vor.
+### ÄNDERUNG
+- Die Verbindungen sind nach der Ankunft inklusive Risikozuschlag sortiert: Eine ruhige Alternative steht vor einer nominell schnelleren, aber riskanten. Ohne Risiko bleibt die Reihenfolge wie bisher.
+- Solange Plan B angezeigt wird, entfällt die Zugkarte des ursprünglichen Zuges (der Kopf der Plan-B-Karte nennt Zug, Abfahrt und Verspätung); Meldungen, Ziel und Gleis der Zugkarte erscheinen dann nicht.
+### UPGRADE
+- Keine neue Einstellung, kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`. Der Zuschlag ist eine Schätzung mit noch ungeeichten Konstanten.
+
 ## [1.87] – Plan B mit Warnkopf, großer Aufbruchzeit und Lage-Zeile
 ### FEATURE
 - Die Plan-B-Karte beginnt mit einer roten Kopfleiste: Warndreieck, Überschrift nach Anlass und rechts „geplanter RE 5 / 8:04 · jetzt +22“ (oder „fällt aus“, „Teilausfall“). Die Überschrift lautet „Streckenstörung“ bei gemeldeter Streckenstörung oder erkannter Streckenlage, sonst „Zugausfall“, „Teilausfall“ oder „Verspätung“. (Zug → „Plan B“)

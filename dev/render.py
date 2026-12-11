@@ -117,6 +117,9 @@ def main():
                     "Uhrzeit (am Tag von --time, oder \"gestern 22:40\"). Ohne: Ausfall beginnt jetzt")
     ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger", "strecke", "einzel"],
                     help="Tagesdashboard: Zuganzeige einschalten und Bahn-Daten simulieren (Zeit im Zugfenster wählen)")
+    ap.add_argument("--alt-lage", choices=["ruhig", "strecke"], default="ruhig",
+                    help="Tagesdashboard mit --planb: Lage ab Siegburg/Bonn für den Risikozuschlag der Alternativen (seit 1.88; "
+                         "ruhig = dort läuft alles, strecke = wie in Bonn Hbf)")
     ap.add_argument("--planb", choices=["beide", "ice", "nichts", "down"],
                     help="Tagesdashboard mit --train: simulierte Verbindungen für Plan B (dev/mock_transitous.py, seit 1.83); "
                          "Zeit z. B. 07:42, dazu --train stark")
@@ -264,6 +267,7 @@ def main():
     if args.planb and args.plugin == "tagesdashboard":
         import mock_transitous  # Verbindungen von zu Hause nach Düsseldorf (Plan B), nie echtes Netz
         os.environ["DEV_PLANB"] = args.planb
+        os.environ["DEV_ALT"] = args.alt_lage
         mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]), fail=args.planb == "down")
     if args.plugin == "tagesdashboard":
         import mock_ziel  # Reiseziel-Wetter und Celestrak immer simulieren (nie echtes Netz)
@@ -329,7 +333,7 @@ def main():
     if args.train:
         tag += f"_zug-{args.train}" + (f"_strecke-{args.strecke}" if args.strecke != "ruhig" else "")
     if args.planb:
-        tag += f"_planb-{args.planb}"
+        tag += f"_planb-{args.planb}" + (f"_alt-{args.alt_lage}" if args.alt_lage != "ruhig" else "")
     if args.reise:
         tag += f"_reise-{args.reise}" + ("-rb48" if args.reise_zug == "rb48" else "")
     if args.news != "normal":

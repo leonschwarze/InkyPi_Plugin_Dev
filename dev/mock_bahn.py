@@ -227,6 +227,10 @@ def install(now, scenario):
             if "/fchg/" in url:
                 return _Resp(_changes_dus(now.date(), scenario) if dus else _changes(now.date(), scenario))
             if "/station/" in url:
+                # gesuchten Bahnhof zurückgeben (Siegburg/Bonn mit Schrägstrich seit 1.86 für den Plan-B-QR-Code)
+                name = url.rsplit("/station/", 1)[1]
+                if name.lower().startswith("siegburg"):
+                    return _Resp("<stations><station name='Siegburg/Bonn' eva='8005556' ds100='KSI'/></stations>")
                 return _Resp("<stations><station name='Bonn Hbf' eva='8000044' ds100='KB'/></stations>")
             return _Resp("", 404)
         return previous(session, url, params=params, timeout=timeout, **kw)

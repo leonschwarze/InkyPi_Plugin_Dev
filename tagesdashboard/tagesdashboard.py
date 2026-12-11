@@ -152,6 +152,7 @@ DEFAULTS = {
     "trainAlerts": "true",
     "trainRoute": "true",       # Streckenmeldungen der VRR-Auskunft (seit cfgVersion 12)
     "trainPlanB": "true",       # Plan B bei Störung oder Verspätung (seit cfgVersion 34)
+    "trainPlanBQr": "true",     # QR-Code zur Verbindungssuche der Bahn unter Plan B (seit cfgVersion 35)
     # Zugfahrten aus dem Kalender (seit cfgVersion 33)
     "reiseEnabled": "true", "reiseLead": "30", "reiseBuffer": "5",
     # Nachrichten (seit cfgVersion 3)
@@ -293,8 +294,9 @@ SINCE_VERSION["fbEnabled"] = 30
 SINCE_VERSION["grussEnabled"] = 31
 SINCE_VERSION["fotoEnabled"] = 32
 SINCE_VERSION["trainPlanB"] = 34
+SINCE_VERSION["trainPlanBQr"] = 35
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 34  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 35  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -828,7 +830,7 @@ class Tagesdashboard(BasePlugin):
                                          client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                          api_key=device_config.load_env_key("DB_API_KEY"))
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
-                                              lage=lage)
+                                              lage=lage, qr=planb.read_qr(flag))
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None

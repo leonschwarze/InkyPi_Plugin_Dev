@@ -63,11 +63,12 @@ def short_url(url):
     return u.rstrip("/")
 
 
-def qr_svg(url, cls="qr"):
+def qr_svg(url, cls="qr", error="m"):
     """QR-Code als Inline-SVG (schwarze Module auf weißem Grund, auch bei dunklem Hintergrund) und
-    Kantenlänge in Modulen samt Ruhezone. Fehlerkorrektur mindestens M; segno erhöht sie, solange
-    die Version gleich bleibt."""
-    qr = segno.make(url, error="m", micro=False)
+    Kantenlänge in Modulen samt Ruhezone. Fehlerkorrektur mindestens `error` (Standard M); segno erhöht sie,
+    solange die Version gleich bleibt. Lange Adressen (Plan B, seit 1.86) nehmen „l“: Das E-Ink-Bild ist
+    scharf und unbeschädigt, jede Stufe darüber machte den Code um zwei Versionen größer."""
+    qr = segno.make(url, error=error, micro=False)
     rows = list(qr.matrix)
     n = len(rows)
     size = n + 2 * QUIET

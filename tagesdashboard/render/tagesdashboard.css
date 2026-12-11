@@ -356,12 +356,21 @@
 /* Bei Plan B gehört die Spalte dem Zug: alle anderen Karten (Aufbruch, Regen, Luft, Wäsche, Klima, Schnee, Laufen,
    Foto, Livestream, Wahl, Gruß) weichen, bis der Anlass vorbei ist */
 :has(> .planb) > :is(.xcard, .trip, .nowcast, .air, .laundry) { display: none; }
-.pb-head { display: flex; align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.8); min-width: 0; }
-.pb-tag { flex: 0 0 auto; background: #000; color: #fff; border-radius: calc(var(--u) * 0.5);
-  padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.8); white-space: nowrap; }
-.pb-why { flex: 1 1 auto; min-width: 0; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.pb-gar { flex: 0 0 auto; background: #2E9E3F; color: #fff; border-radius: calc(var(--u) * 0.5);
-  padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); white-space: nowrap; }
+/* Kopf (seit 1.87): rote Leiste über die ganze Breite der Karte, bis an den Rahmen */
+.pb-bar { display: flex; align-items: center; gap: calc(var(--u) * 0.8); min-width: 0; background: #E3001B; color: #fff;
+  margin: calc(var(--u) * -0.5) calc(var(--u) * -0.8) calc(var(--u) * 0.1); padding: calc(var(--u) * 0.25) calc(var(--u) * 0.8);
+  border-radius: calc(var(--u) * 0.7) calc(var(--u) * 0.7) 0 0; }
+.pb-warn { flex: 0 0 auto; width: calc(var(--u) * 2.9); height: calc(var(--u) * 2.6); }
+.pb-title { flex: 0 0 auto; font-size: calc(var(--u) * 2.5); font-weight: bold; line-height: 1.1; white-space: nowrap; }
+.pb-plan { flex: 1 1 auto; min-width: 0; text-align: right; font-size: calc(var(--u) * 1.6); line-height: 1.05; }
+.pb-pp { display: inline-block; white-space: nowrap; }
+.pb-pp + .pb-pp { font-weight: bold; margin-left: calc(var(--u) * 0.4); }
+.pb-hero { display: flex; align-items: center; gap: calc(var(--u) * 1.4); min-width: 0; }
+.pb-hero > .pb-row { flex: 1 1 auto; min-width: 0; }
+.pb-go { flex: 0 0 auto; display: flex; flex-direction: column; gap: calc(var(--u) * 0.1); max-width: 55%; }
+.pb-go .tr-sub { line-height: 1.1; white-space: normal; overflow: visible; text-overflow: clip; }
+.pb-gotime { font-size: calc(var(--u) * 5.6); font-weight: bold; line-height: 1; }
+.pb-detail { line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; }
 .pb-row { display: flex; align-items: center; gap: calc(var(--u) * 0.9); min-width: 0; }
 .pb-line { flex: 0 0 auto; background: #0082C9; color: #fff; border-radius: calc(var(--u) * 0.5);
   padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.9); white-space: nowrap; }
@@ -371,7 +380,46 @@
 .pb-late { background: #FFE500; color: #000; }
 .pb-ok { background: #2E9E3F; color: #fff; }
 .pb-problem { opacity: 0.85; }
-.mono .pb-line, .mono .pb-tag { background: currentColor; color: var(--bg, #fff); }
+/* QR-Code unter Plan B (seit 1.86): schwarz auf weiß; fitQr() rundet auf ganze Pixel je Modul (mindestens 3).
+   Die Verbindungssuche der Bahn braucht eine lange Adresse (53 Module, 57 mit Ruhezone): bei 3 px je Modul 171 px
+   ≈ 34 mm quer. Der Code steht rechts neben Aufbruchzeit und Verbindungen (pb-right); quer (pb-narrow) bricht die linke Spalte
+   (~150 px) in schmale Zeilen um. */
+.pb-qr { flex: 0 0 auto; line-height: 0; }
+.pb-qr svg.qr { display: block; width: calc(var(--u) * 23); height: calc(var(--u) * 23); }
+.pb-qrbox { display: flex; align-items: center; gap: calc(var(--u) * 1.2); min-width: 0;
+  padding-top: calc(var(--u) * 0.4); border-top: calc(var(--u) * 0.15) solid #000; }
+.pb-qrtext { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.15); }
+.pb-qrhead { font-size: calc(var(--u) * 2.1); }
+.pb-qrtext .tr-sub, .pb-qrtext .tr-top { line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; }
+.pb-qrcap { display: none; line-height: 1.1; }
+.pb-right.pb-has-qr > .pb-row { grid-column: 1; }
+/* Quer (pb-narrow): links nur ~150 px neben dem Code. Zeilen umbrechen: Zug und Abstand oben, darunter die Zeiten;
+   Zusatzzeilen nur an der ersten Verbindung (Einstiegsbahnhof), bei weiteren entfallen sie */
+.pb-narrow .pb-row { flex-wrap: wrap; row-gap: 0; }
+.pb-narrow .pb-row .tr-main { order: 3; flex: 1 1 100%; }
+.pb-narrow .pb-row .pb-diff { order: 2; margin-left: auto; }
+.pb-narrow .pb-row .tr-sub { white-space: normal; line-height: 1.1; }
+.pb-narrow > .pb-row .tr-sub { display: none; }
+.pb-narrow .pb-an { display: none; }
+.pb-narrow .pb-gotime { font-size: calc(var(--u) * 4.4); }
+.pb-narrow .pb-top { font-size: calc(var(--u) * 2); }
+.pb-narrow .pb-hero { gap: 0; }
+.pb-narrow .pb-detail { font-size: calc(var(--u) * 1.5); }
+.pb-right.pb-has-qr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: calc(var(--u) * 1.0); align-items: center; }
+.pb-right.pb-has-qr > .pb-bar, .pb-right.pb-has-qr > .pb-problem { grid-column: 1 / -1; }
+.pb-right.pb-has-qr > .pb-hero, .pb-right.pb-has-qr > .pb-detail { grid-column: 1; }
+.pb-right .pb-hero { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.3); }
+.pb-right .pb-hero > .pb-row { align-self: stretch; }
+.pb-right .pb-go { max-width: none; }
+.pb-right.pb-has-qr > .pb-qrbox { grid-column: 2; grid-row: 2 / span 4; flex-direction: column; border-top: 0; padding-top: 0;
+  gap: calc(var(--u) * 0.3); align-self: center; }
+.pb-right .pb-qrtext { display: none; }
+.pb-right .pb-qrcap { display: block; white-space: nowrap; }
+.pb-right.pb-has-qr .pb-row .tr-sub { white-space: normal; }
+.mono .pb-qrbox { border-top-color: currentColor; }
+.mono .pb-line { background: currentColor; color: var(--bg, #fff); }
+.mono .pb-bar { background: currentColor; }
+.mono .pb-bar > * { color: var(--bg, #fff); }
 
 
 /* ---------------- Nachrichten (morgens, nur im Zeitfenster) ----------------

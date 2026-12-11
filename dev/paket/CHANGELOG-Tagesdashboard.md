@@ -28,6 +28,24 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.87] – Plan B mit Warnkopf, großer Aufbruchzeit und Lage-Zeile
+### FEATURE
+- Die Plan-B-Karte beginnt mit einer roten Kopfleiste: Warndreieck, Überschrift nach Anlass und rechts „geplanter RE 5 / 8:04 · jetzt +22“ (oder „fällt aus“, „Teilausfall“). Die Überschrift lautet „Streckenstörung“ bei gemeldeter Streckenstörung oder erkannter Streckenlage, sonst „Zugausfall“, „Teilausfall“ oder „Verspätung“. (Zug → „Plan B“)
+- Die späteste Aufbruchzeit steht groß am Anfang („Aufbruch spätestens 7:52, in 10 min · Bahn 66 ab Rosental“); darunter die Verbindungen. Eine Lage-Zeile nennt den Grund („Strecke: 4 von 5 Zügen +20“, „Einzelfall“) und, wenn sie greift, „Garantie greift“. (Zug → „Plan B“)
+### ÄNDERUNG
+- Die grüne Kachel „Garantie greift“ entfällt; der Hinweis steht klein in der Lage-Zeile.
+- Quer steht der QR-Code rechts neben Aufbruchzeit und Verbindungen, die linke Spalte bricht in schmale Zeilen um (vorher Fußzeile unter den Verbindungen); die zweite Verbindung zeigt nur Zug, Zeiten und Abstand zur Planankunft.
+### UPGRADE
+- Keine neue Einstellung, kein neues Speichern nötig. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
+## [1.86] – QR-Code in der Plan-B-Karte
+### FEATURE
+- Die Plan-B-Karte zeigt einen QR-Code, der die Verbindungssuche der Bahn öffnet: Start ist der Einstiegsbahnhof der ersten Alternative, Ziel dein Ziel, Abfahrt die planmäßige Boardingzeit minus 1 Minute. Ist der DB Navigator installiert, öffnet das Handy den Link dort. Die Suche zeigt die Verbindungen des Navigators, nicht zwingend genau die Plan-B-Verbindung. Neben dem Code stehen Zug, Einstieg und Ziel; die Karte wird dafür größer. Quer entfällt dabei die Zeile unter der zweiten Alternative, die Terminliste kürzt sich bei Platzmangel mit „+ n weitere Termine“. (Zug → „Plan B“ → „QR-Code zur Verbindungssuche“)
+### ÄNDERUNG
+- Die Terminliste wird im Nachrichtenmodus an der Unterkante der Spalte gekürzt, auch wenn darüber eine hohe Karte steht (vorher konnte der letzte Termin angeschnitten sein).
+### UPGRADE
+- Neue Einstellung „QR-Code zur Verbindungssuche“ (cfgVersion 35, Standard an). Ohne neues Speichern gilt der Standard. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.85] – Regionalzüge aus dem Kalender und Plan B für Kalenderfahrten
 ### FEATURE
 - Zugfahrten aus dem Kalender werden auch im Format „Zug: RB48 / Abfahrt: Bonn Hbf um 11.12.2026, 08:54 / Ankunft: Köln Hbf um 11.12.2026, 09:22“ erkannt, nicht nur als DB-Navigator-Export. Datum, Abfahrt und Ankunft stehen dort in den Zeilen selbst; bei mehreren Zügen zählt der erste. Die Karte zeigt auch hier die Ankunft am Ausstieg, den Chip im Nachtbild und in der Wochenvorschau gibt es ebenfalls. (Zug → „Zugfahrten aus dem Kalender zeigen“)

@@ -22,17 +22,26 @@ schon greift.
 
 Nie ein Netzfehler bis ins Bild: Löst etwas aus und Transitous antwortet nicht, steht auf der Karte
 „Verbindungen nicht abrufbar“ mit dem Anlass.
+
+QR-Code (seit 1.86, Schalter `trainPlanBQr`, Standard an): Unter den Zeilen steht ein QR-Code, der die Verbindungssuche
+der Bahn (bahn.de, öffnet auf dem Handy den DB Navigator, wenn er installiert ist) mit Start, Ziel und Abfahrt der
+ersten Zeile vorbelegt. Er führt NICHT zu genau dieser Verbindung: Deren Kennung vergibt die Bahn selbst, Transitous
+kennt sie nicht. Die Suche zeigt die Verbindungen der Bahn ab dieser Zeit; der ICE steht dort in der Regel oben.
+Start ist der Bahnhof, an dem man in den ersten Zug steigt (nicht das Zuhause), Ziel der Ausstieg aus den Einstellungen.
+Fehlt eine Bahnhofsnummer (EVA), entfällt der Code still – die Karte bleibt wie bisher.
 """
 
 import logging
 import re
 from datetime import timedelta
+from urllib.parse import quote
 
 try:
-    from . import anfahrt, bahn, status
+    from . import anfahrt, bahn, livestream, status
 except ImportError:  # Tests importieren die Module ohne Paket
     import anfahrt
     import bahn
+    import livestream
     import status
 
 logger = logging.getLogger(__name__)
@@ -44,10 +53,17 @@ LONG_MODES = {"HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL"}
 RAIL_MODES = {"RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "SUBURBAN"}
 LONG_CATS = {"ICE", "IC", "EC", "ECE", "TGV", "RJ", "RJX", "NJ"}
 MAX_WAIT_H = 3             # Verbindungen, die später als so viele Stunden ab jetzt starten, zählen nicht
+BAHN_SUCHE = "https://www.bahn.de/buchung/fahrplan/suche"   # Verbindungssuche; Start, Ziel und Zeit stehen im Fragment
+QR_PRE_MIN = 1             # Suche beginnt so viele Minuten vor der planmäßigen Abfahrt, damit der Zug sicher dabei ist
 
 
 def read_config(flag):
     return bool(flag("trainPlanB"))
+
+
+def read_qr(flag):
+    """QR-Code unter den Plan-B-Zeilen (seit 1.86)."""
+    return bool(flag("trainPlanBQr"))
 
 
 # ----------------------------------------------------------------------
@@ -89,6 +105,50 @@ def expected_delay(train):
         return 999
     arr = train.get("arrival") or {}
     return max(arr.get("delay", 0), train.get("delay", 0))
+
+
+def head_title(train, lage=None):
+    """Überschrift der Karte (seit 1.87): „Streckenstörung“ nur bei echter Streckenlage (gemeldete Streckenstörung
+    oder Urteil „streckenweit“), sonst nach dem Anlass „Zugausfall“, „Teilausfall“ oder „Verspätung“."""
+    train = train or {}
+    alerts = train.get("alerts") or []
+    if (lage and lage.get("verdict") == "streckenweit") or any(
+            a.get("source") == "route" and a.get("kind") == "acute" for a in alerts):
+        return "Streckenstörung"
+    if train.get("state") == "cancelled":
+        return "Zugausfall"
+    if train.get("state") == "partial":
+        return "Teilausfall"
+    return "Verspätung"
+
+
+def head_plan(train, planned_dt):
+    """Kopfzeile rechts: „geplanter RE 5 / 8:04 · jetzt +22“ (oder „fällt aus“, „Teilausfall“)."""
+    train = train or {}
+    text = f"geplanter {train.get('label') or 'Zug'}"
+    if planned_dt is not None:
+        text += f" / {bahn.hm(planned_dt)}"
+    state = train.get("state")
+    delay = train.get("delay", 0)
+    if state == "cancelled":
+        return text + " · fällt aus"
+    if state == "partial":
+        return text + " · Teilausfall"
+    if delay > 0:
+        return text + f" · jetzt +{delay}"
+    arr_delay = (train.get("arrival") or {}).get("delay", 0)
+    return text + (f" · Ankunft +{arr_delay}" if arr_delay > 0 else "")
+
+
+def detail_text(why, train, title):
+    """Lage-Zeile unter den Verbindungen: die Gründe ohne das, was schon in der Kopfzeile steht
+    (Zug mit Verspätung/Ausfall, Überschrift)."""
+    label = (train or {}).get("label") or "Zug"
+    skip = {title, "Streckenstörung"} if title == "Streckenstörung" else {title}
+    if title == "Streckenstörung":
+        skip.add("Strecke betroffen")
+    out = [w for w in why if w not in skip and not w.startswith(f"{label} ")]
+    return " · ".join(out)
 
 
 # ----------------------------------------------------------------------
@@ -150,6 +210,7 @@ def parse_itineraries(data, tz, now, own_line, own_planned):
                     "feeder": anfahrt.line_name(feeder) if feeder else "",
                     "feeder_stop": (feeder.get("from") or {}).get("name") if feeder else "",
                     "transfers": int(it.get("transfers") or 0),
+                    "board_sched": anfahrt._ts(board.get("scheduledStartTime") or board["startTime"], tz),
                     "delay": round((board_dep - anfahrt._ts(board.get("scheduledStartTime") or board["startTime"], tz))
                                    .total_seconds() / 60)})
     out.sort(key=lambda o: (o["arr"], o["go"]))
@@ -200,6 +261,43 @@ def bahn_stop(name):
 
 
 # ----------------------------------------------------------------------
+# QR-Code zur Verbindungssuche der Bahn (seit 1.86)
+# ----------------------------------------------------------------------
+def search_link(start, target, when):
+    """Link zur Verbindungssuche auf bahn.de mit vorbelegtem Start, Ziel und Abfahrt.
+
+    start, target: (Bahnhofsname, EVA-Nummer); when: Abfahrt als datetime in Ortszeit. Die Bahn übernimmt Start und Ziel
+    aus `soid`/`zoid` („A=1@O=Name@L=EVA@“, Ort vom Typ Bahnhof); `so`/`zo` sind nur der Anzeigetext. Alles wird
+    prozentkodiert, weil das Fragment sonst an `=` und `@` zerfällt. Format nach dem, was bahn.de selbst in seine
+    Adresszeile schreibt – von Leon am Handy zu prüfen (ohne Nachweis gegen die echte Seite: die Bahn sperrt Skripte)."""
+    def enc(text):
+        return quote(str(text), safe="")
+
+    def sid(place):
+        return enc(f"A=1@O={place[0]}@L={place[1]}@")
+    return (f"{BAHN_SUCHE}#sts=true&so={enc(start[0])}&zo={enc(target[0])}&soid={sid(start)}&zoid={sid(target)}"
+            f"&hd={when.strftime('%Y-%m-%dT%H:%M:00')}&hza=D")
+
+
+def qr_card(option, row, cfg, sess):
+    """QR-Daten für die Plan-B-Karte (Verbindung `option`, Anzeigezeile `row`) oder None.
+
+    Die Bahnhofsnummern holt `bahn.station` (bekannte Bahnhöfe ohne Netz); ohne Treffer gibt es keinen Code."""
+    try:
+        srcs = bahn.sources()
+        s_eva, s_name = bahn.station(sess, srcs, option["board"])
+        z_eva, z_name = bahn.station(sess, srcs, cfg["target"])
+        when = option["board_sched"] - timedelta(minutes=QR_PRE_MIN)
+        href = search_link((s_name, s_eva), (z_name, z_eva), when)
+        svg, n = livestream.qr_svg(href, cls="qr", error="l")
+    except Exception as exc:  # Zusatz: ohne Code bleibt die Karte, wie sie war
+        logger.warning("Plan B: QR-Code nicht erstellt (%s)", type(exc).__name__)
+        return None
+    return {"svg": svg, "n": n, "href": href, "line": row["line"], "what": f"{row['line']} ab {row['board']} {row['dep']}",
+            "how": row["how"], "to": z_name}
+
+
+# ----------------------------------------------------------------------
 # Zusammenbau
 # ----------------------------------------------------------------------
 def planned_arrival(train, now, tz):
@@ -215,17 +313,24 @@ def planned_arrival(train, now, tz):
     return dt
 
 
-def build(train, cfg, now, tz, home, session=None, lage=None):
+def build(train, cfg, now, tz, home, session=None, lage=None, qr=False):
     """Plan-B-Karte für `train` oder None (kein Anlass). Wirft nie einen Fehler.
 
-    cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts."""
+    cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts,
+    qr: QR-Code zur Verbindungssuche der Bahn unter die Zeilen (read_qr)."""
     why = reasons(train, lage)
     if not why:
         return None
     if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
         why = why + [lage["tag"]]  # Etikett („Einzelfall“); löst die Lage selbst aus, steht sie schon da
     guarantee = expected_delay(train) >= GUARANTEE_MIN or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN)
-    card = {"why": why, "guarantee": guarantee, "rows": [], "problem": ""}
+    title = head_title(train, lage)
+    try:
+        planned_head = bahn.planned_time(cfg, now, tz)
+    except Exception:
+        planned_head = None
+    card = {"why": why, "guarantee": guarantee, "rows": [], "problem": "", "qr": None, "title": title,
+            "plan": head_plan(train, planned_head), "detail": detail_text(why, train, title)}
     if not home or home[0] is None or not cfg.get("target"):
         card["problem"] = "Ohne Wohnort oder Ausstieg keine Verbindungen"
         return card
@@ -249,6 +354,8 @@ def build(train, cfg, now, tz, home, session=None, lage=None):
         card["rows"] = rows_view(chosen, planned_arrival(train, now, tz), now)
         if not card["rows"]:
             card["problem"] = "Keine Verbindung gefunden"
+        elif qr:
+            card["qr"] = qr_card(chosen[0], card["rows"][0], cfg, sess)
         anzeige.ok(NAME)
     except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
         logger.warning("Plan B: Verbindungen nicht abrufbar (%s)", type(exc).__name__)

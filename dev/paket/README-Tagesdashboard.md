@@ -33,7 +33,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Anfahrt | Wann man losmuss, Rad oder ÖPNV | aus |
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
 | Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später; die Fahrten des nächsten Tages stehen auch im Nachtbild und in der Wochenvorschau | an |
-| Plan B beim Zug | Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“ | an |
+| Plan B beim Zug | Warnkarte mit Überschrift nach Anlass („Streckenstörung“, „Zugausfall“, „Verspätung“), großer spätester Aufbruchzeit und Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“; mit QR-Code zur Verbindungssuche der Bahn (Navigator) | an |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
 | Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt; fällt alles aus, zeichnet das Dashboard mit den zuletzt guten Daten weiter („Keine Verbindung seit …“) | an |

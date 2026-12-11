@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="34" />
+<input type="hidden" name="cfgVersion" value="35" />
 
 <div class="st">
 
@@ -263,6 +263,10 @@
             </details>
         </div>
         <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanB" value="true" data-default="true" data-since="34"><span>Plan B zeigen, wenn der Zug wackelt: Ausweichverbindung von zu Hause, ICE hervorgehoben</span></label>
+        <div class="st-sub" data-parent="trainPlanB">
+            <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanBQr" value="true" data-default="true" data-since="35"><span>QR-Code unter Plan B: öffnet die Verbindungssuche der Bahn (DB Navigator) mit Start, Ziel und Abfahrt der ersten Zeile</span></label>
+            <div class="st-hint">Der Code führt zur Suche der Bahn ab dem Bahnhof, an dem du in den ersten Zug steigst, bis zum Ausstieg – nicht zu genau dieser Verbindung (deren Kennung vergibt nur die Bahn). Mit installiertem DB Navigator öffnet ihn das Handy dort, sonst im Browser.</div>
+        </div>
         <details class="st-why">
             <summary>So wird entschieden (Plan B)</summary>
             <div class="st-hint">Die Karte erscheint nur im Zugfenster und nur, wenn etwas auslöst: Der Zug fällt aus oder endet vorzeitig, fährt am Start oder kommt am Ausstieg mit mindestens 15 Minuten Verspätung, auf der Strecke ist vorab eine Störung gemeldet, oder die Lage auf der Strecke lässt für deinen Zug mindestens 15 Minuten Verspätung erwarten. Dafür wertet das Dashboard alle Züge in dieselbe Richtung von 90 Minuten davor bis 45 Minuten danach aus (OpenBoards, bei Lücken die öffentliche Abfahrtstafel) und unterscheidet: hängt nur ein einzelner Zug, ist es kein Anlass; trifft es mehrere Züge oder mehrere Linien, gilt die Strecke als gestört und deinem Zug wird der größte Teil der Verspätung zugerechnet; war der Zug davor auf deiner Linie spät, wird auch dessen Verspätung weitergegeben. Das ist eine Schätzung mit Faustwerten. Die Verbindungen kommen von zu Hause (Wetter-Ort) zum Ausstieg, also samt Weg zum Bahnhof („los 7:52“): die beste mit Fernverkehr (ICE, blau) und die schnellste insgesamt, wenn sie mindestens 3 Minuten früher ankommt. Der Abstand (gelb = später, grün = früher) gilt zur planmäßigen Ankunft des Zuges. „Garantie greift“ steht ab 20 Minuten erwarteter Verspätung oder bei Ausfall. Solange die Karte da ist, weichen die anderen Karten (Aufbruch, Regen, Luft, Wäsche …). Quelle ist Transitous, der Ausstieg muss eingetragen sein.</div>

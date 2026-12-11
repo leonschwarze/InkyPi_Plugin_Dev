@@ -431,6 +431,14 @@ DB_CASES.update({
                                             "reiseLead": "45", "reiseBuffer": "10"},
 })
 
+# 1.86: QR-Code unter Plan B (cfgVersion 35) – bei v34 unbekannt, also Standard an; bei v35 abgewählt = aus
+_V33 = {**DB_CASES["v33 Kalenderfahrten an, eigene Werte"]}
+DB_CASES.update({
+    "v34 Plan B an, QR noch unbekannt": {**_V33, "cfgVersion": "34", "trainPlanB": "true"},
+    "v35 Plan B an, QR aus": {**_V33, "cfgVersion": "35", "trainPlanB": "true", "trainPlanBQr": None},
+    "v35 Plan B an, QR an": {**_V33, "cfgVersion": "35", "trainPlanB": "true", "trainPlanBQr": "true"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

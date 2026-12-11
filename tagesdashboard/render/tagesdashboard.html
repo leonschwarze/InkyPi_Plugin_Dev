@@ -626,19 +626,52 @@
     {% endif %}
     {% if planb %}
     <!-- Plan B (seit 1.83): Ausweichverbindung, wenn der Pendelzug wackelt -->
-    <div class="planb">
-      <div class="pb-head"><span class="pb-tag">Plan B</span><span class="pb-why">{{ planb.why | join(' · ') }}</span>{% if planb.guarantee %}<span class="pb-gar">Garantie greift</span>{% endif %}</div>
+    <div class="planb{% if planb.qr %} pb-has-qr pb-right{{ '' if orientation == 'portrait' else ' pb-narrow' }}{% endif %}">
+      <!-- Kopf (seit 1.87): rote Leiste mit Warndreieck, Anlass und dem geplanten Zug -->
+      <div class="pb-bar">
+        <svg class="pb-warn" viewBox="0 0 22 20" aria-hidden="true"><path d="M11 1 L21 19 H1 Z" fill="#FFE500" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><rect x="10" y="7" width="2" height="6" fill="#000"/><rect x="10" y="14.5" width="2" height="2" fill="#000"/></svg>
+        <span class="pb-title">{{ planb.title }}</span><span class="pb-plan">{% for part in planb.plan.split(' · ') %}<span class="pb-pp">{{ part }}</span> {% endfor %}</span>
+      </div>
       {% for r in planb.rows %}
+      {% if loop.first %}
+      <div class="pb-hero">
+        <div class="pb-go">
+          <div class="tr-sub">Aufbruch spätestens</div>
+          <div class="pb-gotime">{{ r.go }}</div>
+          <div class="tr-sub">{{ 'jetzt' if r.wait <= 0 else 'in ' ~ r.wait ~ ' min' }}{% if r.how %} · {{ r.how }}{% endif %}</div>
+        </div>
+      {% endif %}
       <div class="pb-row pb-{{ r.kind }}">
         <span class="pb-line">{{ r.line }}</span>
         <div class="tr-main">
-          <div class="tr-top pb-top">los <b>{{ r.go }}</b> &rarr; an <b>{{ r.arr }}</b></div>
+          {% if loop.first %}
+          <div class="tr-top pb-top">{{ r.dep }} &rarr; <span class="pb-an">an </span><b>{{ r.arr }}</b></div>
+          <div class="tr-sub">ab {{ r.board }}</div>
+          {% else %}
+          <div class="tr-top pb-top">los <b>{{ r.go }}</b> &rarr; <span class="pb-an">an </span><b>{{ r.arr }}</b></div>
           <div class="tr-sub">{{ r.board }} {{ r.dep }}{% if r.how %} · {{ r.how }}{% endif %}</div>
+          {% endif %}
         </div>
         {% if r.diff_text %}<span class="tr-badge pb-diff {{ 'pb-late' if r.diff > 0 else 'pb-ok' }}">{{ r.diff_text }}</span>{% endif %}
       </div>
+      {% if loop.first %}
+      </div>
+      {% endif %}
       {% endfor %}
+      {% if planb.detail or planb.guarantee %}<div class="tr-sub pb-detail">{{ planb.detail }}{% if planb.detail and planb.guarantee %} · {% endif %}{% if planb.guarantee %}Garantie greift{% endif %}</div>{% endif %}
       {% if planb.problem %}<div class="tr-sub pb-problem">{{ planb.problem }}</div>{% endif %}
+      {% if planb.qr %}
+      <!-- QR-Code (seit 1.86): Verbindungssuche der Bahn mit Start, Ziel und Abfahrt der ersten Zeile -->
+      <div class="pb-qrbox">
+        <div class="pb-qr">{{ planb.qr.svg | safe }}</div>
+        <div class="pb-qrcap tr-sub">{{ planb.qr.line }} im DB Navigator</div>
+        <div class="pb-qrtext">
+          <div class="tr-top pb-qrhead">Im DB Navigator öffnen</div>
+          <div class="tr-sub">{{ planb.qr.what }}</div>
+          <div class="tr-sub">nach {{ planb.qr.to }}</div>
+        </div>
+      </div>
+      {% endif %}
     </div>
     {% endif %}
     {% if trip %}
@@ -907,8 +940,12 @@
     const items = Array.from(box.querySelectorAll('.fit-item'));
     items.forEach(el => { el.style.display = ''; });
     if (more) more.hidden = true;
+    // Grenze: Unterkante der Liste, höchstens aber der Spalte (im Nachrichtenmodus wächst die Liste mit ihrem
+    // Inhalt; eine hohe Plan-B-Karte darüber ließe sie sonst über den Rand ragen) abzüglich der „+ n weitere“-Zeile
     const overflows = () => {
-      const limit = box.getBoundingClientRect().bottom;
+      const col = box.parentElement.getBoundingClientRect().bottom;
+      const rest = (more && !more.hidden) ? more.getBoundingClientRect().height : 0;
+      const limit = Math.min(box.getBoundingClientRect().bottom, col - rest);
       return items.findIndex(el => el.getBoundingClientRect().bottom > limit + 0.5);
     };
     let cut = overflows();

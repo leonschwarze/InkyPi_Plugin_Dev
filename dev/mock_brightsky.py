@@ -191,17 +191,29 @@ class _Resp:
         return self._data
 
 
-def install(now, scenario="herbst", fail=False, fail_uv=False, shift=None):
-    """Leitet Bright-Sky- und DWD-UV-Anfragen auf die simulierten Daten um."""
+CALLS = []  # (Pfad, Statuscode) jedes Bright-Sky-Aufrufs – Tests zählen damit die Versuche (seit 1.91)
+
+
+def install(now, scenario="herbst", fail=False, fail_uv=False, shift=None, status=None):
+    """Leitet Bright-Sky- und DWD-UV-Anfragen auf die simulierten Daten um.
+
+    status (seit 1.91): Bright Sky antwortet auf alles mit diesem HTTP-Code (z. B. 502), ohne Daten.
+    """
     import sys
+    CALLS.clear()
     for mod in list(sys.modules.values()):   # Zwischenspeicher (seit 1.75) leeren: neues Szenario, neue Daten
         fn = getattr(mod, "clear_wetter_cache", None)
         if callable(fn):
             fn()
+        if hasattr(mod, "RETRY_PAUSEN") and hasattr(mod, "WetterFehler"):  # Wetter-Client: Wiederholen ohne zu warten
+            mod.RETRY_PAUSEN = (0, 0)
     def fake_get(session, url, params=None, timeout=None, **kw):
         if "opendata.dwd.de" in url and url.endswith("uvi.json"):
             return _Resp({}, 404) if (fail or fail_uv) else _Resp(uvi(now, scenario))
         if "api.brightsky.dev" in url:
+            CALLS.append((url.rsplit("/", 1)[-1], status or ("verbindung" if fail else 200)))
+            if status:
+                return _Resp({}, status)
             if fail:
                 raise requests.ConnectionError("simulierter Ausfall")
             if url.endswith("/weather"):

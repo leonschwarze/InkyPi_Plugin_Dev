@@ -28,6 +28,19 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.91] – Wetterstörung: alte Daten statt Fehlerkasten
+### FEATURE
+- Fällt nur das Wetter aus (z. B. Bright Sky antwortet mit 502), zeichnet das Dashboard das zuletzt gute Wetter weiter; der Kopf nennt es: „● Wetter seit 15:07 · Daten von 14:32“. Der Rückfall gilt bis 12 Stunden, nur für denselben Tag und nur, wenn genug Tage gespeichert sind (die Wochenvorschau braucht 8). (Statusanzeige)
+### ÄNDERUNG
+- Der Wetterdienst-Abruf wiederholt bei Serverfehlern (5xx) und abgebrochener Verbindung bis zu dreimal (nach 1,5 und 4 Sekunden); Zeitüberschreitungen und Ablehnungen (4xx) nicht. (dwd_wetter)
+- Die Fehlermeldung unterscheidet Störung des Dienstes („Wetterdienst (Bright Sky) gestört – HTTP 502.“), Ablehnung und fehlende Verbindung; „Internetverbindung prüfen“ steht nur noch bei Letzterer. (dwd_wetter)
+- Der Hinweis „Wetter“ steht bei alten Wetterdaten immer zuerst im Kopf, auch wenn andere Quellen länger ausfallen. (Statusanzeige)
+- Bilder mit altem Wetter landen nicht im Bild- und Nachtbild-Cache; sobald der Dienst wieder antwortet, wird neu gezeichnet.
+### DOKU
+- Neuer Test `dev/test_wetterfehler.py`; `dev/render.py --stoerung 502` zeichnet die Störung (guter Lauf vorab, dann Ausfall).
+### UPGRADE
+- Keine neue Einstellung, `cfgVersion` bleibt 35. Ordner `tagesdashboard/` und `dwd_wetter/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.90] – Aufgeräumte Einstellungsseite
 ### ÄNDERUNG
 - Die Einstellungen sind in sieben Gruppen (Einrichtung, Wetter, Termine und Wege, Morgens und abends, Übersichten und Nacht, Anlässe und Katze, System) gegliedert; jeder Abschnitt ist eine zugeklappte Zeile mit Kurzstatus („3 von 5 an“). Die Seite ist zugeklappt etwa so lang wie zwei bis drei Bildschirme statt sechzehn. (Einstellungen)

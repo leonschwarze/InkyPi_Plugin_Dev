@@ -4,8 +4,8 @@
 
 Prüft mit dem echten generate_image: ohne Vorgeschichte (frisch gestartet) wie bisher ein Fehler; nach einem guten Lauf
 und dem Ausfall von Wetter UND Kalender kommt ein Bild mit „Keine Verbindung seit … · Daten von …“; Wetter fällt allein
-aus: wie bisher (kein Offline-Hinweis); Daten älter als 12 Stunden: Fehler wie bisher; das Netz kommt zurück: Hinweis weg;
-Offline-Bilder landen nicht im Bild-Cache.
+aus: kein Offline-Hinweis, aber (seit 1.91) das letzte gute Wetter mit „● Wetter … · Daten von …“ (dazu test_wetterfehler.py);
+Daten älter als 12 Stunden: Fehler wie bisher; das Netz kommt zurück: Hinweis weg; Offline-Bilder landen nicht im Bild-Cache.
 """
 import os
 import sys
@@ -112,11 +112,13 @@ check("zweiter Ausfalllauf: „seit“ bleibt bei 15:47", got.get("offline_text"
 got, err = run(T + timedelta(minutes=80), wetter=False)
 check("nur das Wetter fällt aus: kein Offline-Hinweis", err is None and not got.get("offline_text"))
 check("… und der Ausfall-Zähler ist zurückgesetzt", "down_since" not in td._LAST_GOOD)
+check("… das letzte gute Wetter wird gezeichnet (seit 1.91)", bool(got.get("weather")) and got.get("wx_error") is None
+      and got.get("stale_weather") == "15:07")
 
 got, err = run(T + timedelta(minutes=90))
 check("Netz zurück: Hinweis weg", err is None and not got.get("offline_text"))
 
-td._LAST_GOOD["weather"] = (T - timedelta(hours=13), td._LAST_GOOD["weather"][1])
+td._LAST_GOOD["weather"] = (T - timedelta(hours=13), *td._LAST_GOOD["weather"][1:])
 td._LAST_GOOD["calendar"] = (T - timedelta(hours=13), *td._LAST_GOOD["calendar"][1:])
 got, err = run(T + timedelta(minutes=100), wetter=False, kalender=False)
 check("Daten älter als 12 Stunden: Fehler wie bisher", err is not None)

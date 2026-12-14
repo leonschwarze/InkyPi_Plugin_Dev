@@ -85,8 +85,11 @@ def commit(now):
         _state[source] = st
 
 
-def report(now):
-    """Einträge für den Kopf: [{"name", "since", "long"}], längste Ausfälle zuerst."""
+def report(now, first=None):
+    """Einträge für den Kopf: [{"name", "since", "long"}], längste Ausfälle zuerst.
+
+    first (seit 1.91): Quelle, die zuerst steht, auch wenn andere länger ausfallen – so rutscht der Hinweis „Wetter …
+    Daten von …“ nicht hinter MAX_SHOWN anderer Ausfälle."""
     out = []
     for source in _used:
         st = _state.get(source)
@@ -94,7 +97,7 @@ def report(now):
             continue
         out.append({"name": source, "since": since_text(st["since"], now),
                     "long": now - st["since"] >= LONG_AFTER - TOLERANCE, "_t": st["since"]})
-    out.sort(key=lambda e: e["_t"])
+    out.sort(key=lambda e: (e["name"] != first, e["_t"]))
     for e in out:
         del e["_t"]
     return out[:MAX_SHOWN]

@@ -36,7 +36,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Plan B beim Zug | Warnkarte mit Überschrift nach Anlass („Streckenstörung“, „Zugausfall“, „Verspätung“), großer spätester Aufbruchzeit und Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“; mit QR-Code zur Verbindungssuche der Bahn (Navigator); Alternativen mit Risikozuschlag, wenn die Strecke ab ihrem Einstieg gestört ist (die Zugkarte entfällt währenddessen) | an |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
-| Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt; fällt alles aus, zeichnet das Dashboard mit den zuletzt guten Daten weiter („Keine Verbindung seit …“) | an |
+| Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt; fällt nur das Wetter aus, bleibt das zuletzt gute Wetter stehen („Wetter seit … · Daten von …“); fällt alles aus, zeichnet das Dashboard mit den zuletzt guten Daten weiter („Keine Verbindung seit …“) | an |
 
 ### Wetterkarten (erscheinen nur bei Bedarf)
 

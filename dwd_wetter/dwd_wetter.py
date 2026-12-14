@@ -15,6 +15,7 @@ import copy
 import logging
 import math
 import threading
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
@@ -58,6 +59,32 @@ logger = logging.getLogger(__name__)
 API_BASE = "https://api.brightsky.dev"
 HTTP_TIMEOUT = 20
 USER_AGENT = "InkyPi-DWD-Wetter/1.0 (+https://github.com/fatihak/InkyPi)"
+# Pausen (Sekunden) vor dem zweiten und dritten Versuch – nur bei Serverfehlern (5xx) und abgebrochener Verbindung (seit 1.91).
+# Ein Zeitlimit wird nicht wiederholt: es hat schon HTTP_TIMEOUT gewartet. Tests setzen (0, 0).
+RETRY_PAUSEN = (1.5, 4.0)
+
+
+class WetterFehler(RuntimeError):
+    """Bright Sky hat nicht geliefert. `kind` sagt, woran es liegt, `status` ist der HTTP-Code (falls es einen gab).
+
+    "server": der Dienst antwortet, ist aber gestört (5xx) – nicht Sache der eigenen Verbindung
+    "netz":   keine Antwort (Verbindung abgebrochen, Zeitlimit, DNS) – dann hilft „Internetverbindung prüfen“
+    "client": der Dienst lehnt die Anfrage ab (4xx) – etwas an der Anfrage stimmt nicht
+    Der Text ist fürs Display gedacht (kurz, ohne Fachwort).
+    """
+
+    def __init__(self, kind, message, status=None):
+        super().__init__(message)
+        self.kind = kind
+        self.status = status
+
+
+def _meldung(kind, status=None):
+    if kind == "server":
+        return f"Wetterdienst (Bright Sky) gestört – HTTP {status}." if status else "Wetterdienst (Bright Sky) gestört."
+    if kind == "client":
+        return f"Wetterdienst lehnt die Anfrage ab – HTTP {status}."
+    return "Wetterdienst nicht erreichbar – Internetverbindung prüfen."
 
 WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 WOCHENTAGE_KURZ = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
@@ -408,12 +435,39 @@ class DwdWetter(BasePlugin):
     # Datenabruf
     # ------------------------------------------------------------------
     def _get(self, session, path, params):
+        """Ein Abruf bei Bright Sky. Bei Serverfehlern (5xx) und abgebrochener Verbindung bis zu drei Versuche
+        (Pausen `RETRY_PAUSEN`); jeder Fehlschlag wird als `WetterFehler` mit der Art des Fehlers gemeldet."""
         url = f"{API_BASE}{path}"
-        response = session.get(url, params=params, timeout=HTTP_TIMEOUT)
-        if not 200 <= response.status_code < 300:
-            logger.error("Bright Sky %s antwortete mit %s: %s", path, response.status_code, response.text[:300])
-            raise RuntimeError(f"Bright Sky {path}: HTTP {response.status_code}")
-        return response.json()
+        versuche = len(RETRY_PAUSEN) + 1
+        for nr in range(versuche):
+            if nr:
+                time.sleep(RETRY_PAUSEN[nr - 1])
+            try:
+                response = session.get(url, params=params, timeout=HTTP_TIMEOUT)
+            except requests.Timeout as exc:  # vor ConnectionError prüfen: ConnectTimeout ist beides
+                logger.error("Bright Sky %s: keine Antwort nach %s s", path, HTTP_TIMEOUT)
+                raise WetterFehler("netz", _meldung("netz")) from exc
+            except requests.ConnectionError as exc:
+                logger.error("Bright Sky %s: Verbindung fehlgeschlagen (Versuch %s/%s): %s", path, nr + 1, versuche, exc)
+                if nr + 1 < versuche:
+                    continue
+                raise WetterFehler("netz", _meldung("netz")) from exc
+            except requests.RequestException as exc:
+                logger.error("Bright Sky %s: %s", path, exc)
+                raise WetterFehler("netz", _meldung("netz")) from exc
+            status = response.status_code
+            if 200 <= status < 300:
+                try:
+                    return response.json()
+                except ValueError as exc:
+                    logger.error("Bright Sky %s: Antwort ist kein JSON (HTTP %s)", path, status)
+                    raise WetterFehler("server", _meldung("server", status), status) from exc
+            logger.error("Bright Sky %s antwortete mit %s: %s (Versuch %s/%s)",
+                         path, status, response.text[:300], nr + 1, versuche)
+            if status >= 500 and nr + 1 < versuche:
+                continue
+            kind = "server" if status >= 500 else "client"
+            raise WetterFehler(kind, _meldung(kind, status), status)
 
     def fetch_data(self, lat, lon, tz, now, opts):
         session = requests.Session()
@@ -471,6 +525,10 @@ class DwdWetter(BasePlugin):
         def get_hourly():
             try:
                 return get("/weather", weather_params)
+            except WetterFehler as exc:
+                # Die Meldung nennt schon die Ursache (Dienst gestört / keine Verbindung) – kein Traceback nötig
+                logger.error("Stündliche DWD-Daten konnten nicht geladen werden: %s", exc)
+                raise
             except Exception as exc:
                 logger.exception("Stündliche DWD-Daten konnten nicht geladen werden")
                 raise RuntimeError("DWD-Vorhersage konnte nicht geladen werden – Internetverbindung prüfen.") from exc

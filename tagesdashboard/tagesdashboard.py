@@ -308,6 +308,13 @@ _IMAGE_CACHE = {}
 # und sagt im Kopf, seit wann keine Verbindung besteht und von wann die Daten sind. Nur im Speicher.
 _LAST_GOOD = {}
 STALE_MAX = timedelta(hours=12)  # ältere Daten zeigt das Dashboard nicht mehr (dann wie bisher: kein Bild)
+
+
+def usable_weather(item, focus, days, now):
+    """Taugt das zuletzt gute Wetter als Ersatz? (seit 1.91) Es muss jung genug sein und für denselben Fokustag und
+    mindestens so viele Tage geholt worden sein: Ein Wetter von gestern Abend („morgen“) oder aus der normalen Ansicht
+    (2 Tage) ist für die Wochenvorschau (8 Tage) bzw. nach dem Tageswechsel falsch."""
+    return bool(item) and now - item[0] <= STALE_MAX and item[2] == focus and item[3] >= days
 EDGE_TOLERANCE = timedelta(minutes=1)
 
 
@@ -590,29 +597,38 @@ class Tagesdashboard(BasePlugin):
             status.fail("Kalender", exc)
 
         # ---- Wetter (darf ausfallen, dann nur Kalender) ------------------
-        weather, wx_error = None, None
+        days_needed = 8 if mode == "week" else 2
+        weather, wx_error, stale_wx = None, None, None
         try:
-            weather = self.load_weather(settings, tz, now, focus, flag, days=8 if mode == "week" else 2)
+            weather = self.load_weather(settings, tz, now, focus, flag, days=days_needed)
             status.ok("Wetter")
-            _LAST_GOOD["weather"] = (now, weather)
+            _LAST_GOOD["weather"] = (now, weather, focus, days_needed)
             _LAST_GOOD.pop("down_since", None)
         except RuntimeError as exc:
             wx_error = str(exc)
             logger.warning("Wetter nicht verfügbar: %s", exc)
             status.fail("Wetter", exc)
+            # Nur das Wetter fehlt (seit 1.91, z. B. Bright Sky gestört): mit den zuletzt guten Daten weiterzeichnen,
+            # der Kopf nennt ihre Uhrzeit. Fehlt auch der Kalender, entscheidet der Totalausfall unten.
+            old_w = _LAST_GOOD.get("weather")
+            if not cal_error and usable_weather(old_w, focus, days_needed, now):
+                weather, wx_error = old_w[1], None
+                stale_wx = status.since_text(old_w[0], now)
+                logger.warning("Wetter: Dienst nicht erreichbar – zeige die Daten von %s", stale_wx)
 
         offline = None
         if weather is None and cal_error:
             old_w, old_c = _LAST_GOOD.get("weather"), _LAST_GOOD.get("calendar")
             usable = lambda item: bool(item) and now - item[0] <= STALE_MAX  # noqa: E731
-            if usable(old_w) or usable(old_c):
+            old_w_ok = usable_weather(old_w, focus, days_needed, now)  # seit 1.91 auch Fokustag und Tageszahl
+            if old_w_ok or usable(old_c):
                 # Totalausfall: mit den zuletzt guten Daten weiterzeichnen (seit 1.83), der Kopf sagt es
                 since = _LAST_GOOD.setdefault("down_since", now)
-                if usable(old_w):
+                if old_w_ok:
                     weather, wx_error = old_w[1], None
                 if usable(old_c):
                     events, calendars, cal_error = old_c[1], old_c[2], None
-                newest = max(item[0] for item in (old_w, old_c) if usable(item))
+                newest = max(item[0] for item, ok in ((old_w, old_w_ok), (old_c, usable(old_c))) if ok)
                 offline = {"since": status.since_text(since, now), "data": status.since_text(newest, now)}
                 logger.warning("Keine Verbindung seit %s – Daten von %s", offline["since"], offline["data"])
             else:
@@ -875,11 +891,16 @@ class Tagesdashboard(BasePlugin):
         # ---- Statusanzeige: alle Abrufe dieser Runde sind gelaufen ----
         status.commit(now)
         self.pi_record(now, device_config, flag("piEnabled"))
-        params["status"] = status.report(now) if mode == "normal" else []
+        params["status"] = status.report(now, first="Wetter" if stale_wx else None) if mode == "normal" else []
         if offline:  # ein Hinweis statt „● Wetter ● Kalender“: die Ursache ist dieselbe
             params["status"] = [{"name": "Keine Verbindung", "since": offline["since"], "long": True,
                                  "what": f" · Daten von\u00a0{offline['data']}"}]
             params["offline_text"] = f"Keine Verbindung seit {offline['since']} · Daten von {offline['data']}"
+        if stale_wx and not offline:  # nur das Wetter ist alt: „● Wetter seit 7:36 · Daten von 7:05“ (seit 1.91)
+            params["stale_weather"] = stale_wx
+            for entry in params["status"]:
+                if entry["name"] == "Wetter":
+                    entry.update(long=True, what=f" · Daten von\u00a0{stale_wx}")
         if params["status"]:
             logger.info("Status im Kopf: %s", ", ".join(
                 f"{s['name']} seit {s['since']}" + (" (lang)" if s["long"] else "") for s in params["status"]))
@@ -1018,7 +1039,7 @@ class Tagesdashboard(BasePlugin):
             raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
         if eink is not None:
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
-        if mode == "night" and flag("nightFreeze"):
+        if mode == "night" and flag("nightFreeze") and not stale_wx:
             # Einmal pro Nacht zeichnen: bis zum Ende des Nachtfensters bleibt das Bild stehen
             _NIGHT_CACHE.clear()
             end = ansichten.window_end(now, *night_win)
@@ -1027,8 +1048,8 @@ class Tagesdashboard(BasePlugin):
                                        "until": min(end, nachtgrafik.next_change(now)) if art_kw else end,
                                        "end": end, "warn": warn_sig, "art_kw": art_kw,
                                        "params": params if art_kw else None}
-        if offline:
-            use_cache = False  # nie ein Offline-Bild merken: kommt das Netz zurück, soll der nächste Lauf neu zeichnen
+        if offline or stale_wx:
+            use_cache = False  # nie ein Bild mit alten Daten merken: kommt das Netz zurück, soll der nächste Lauf neu zeichnen
         if use_cache:
             # Bild höchstens quietMinutes lang wiederverwenden und nie über eine Fenstergrenze
             # hinweg (Zugfenster beginnt, Nachrichten erscheinen oder verschwinden).

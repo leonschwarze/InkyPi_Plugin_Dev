@@ -9,6 +9,7 @@ Beispiele:
   python dev/render.py tagesdashboard --time "2026-11-10 07:12" --train ok --strecke stoerung   # Streckenmeldung (VRR)
   python dev/render.py tagesdashboard --time "2026-11-11 07:20" --news ohnega   # Nachrichten, GA-Feed fehlt
   python dev/render.py tagesdashboard --air schlecht --scenario trocken          # Luftqualität (Bürgersensoren)
+  python dev/render.py tagesdashboard --stoerung 502   # Bright Sky gestört: letztes gutes Wetter + Kopfhinweis
   python dev/render.py tagesdashboard --fail kalender --radar down --seit 9:10   # Statusanzeige: Ausfall seit 9:10
   python dev/render.py tagesdashboard --gestern -4                              # „4° kälter als gestern“
 
@@ -113,6 +114,9 @@ def main():
                          "Standard Bonn. Außerhalb von Bonn entfallen Bonn-Paket und Bonn-Standardquellen.")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="Plugin-Einstellung setzen")
     ap.add_argument("--fail", choices=["wetter", "kalender", "uv"], help="Ausfall einer Datenquelle simulieren")
+    ap.add_argument("--stoerung", type=int, metavar="CODE",
+                    help="Tagesdashboard: Bright Sky antwortet ab jetzt mit diesem HTTP-Code (z. B. 502); vorher läuft 35 Minuten "
+                         "früher ein guter Lauf, dessen Wetter als Rückfall dient (seit 1.91: „Wetter seit … · Daten von …“)")
     ap.add_argument("--seit", metavar="HH:MM", help="Statusanzeige: simulierte Ausfälle laufen schon seit dieser "
                     "Uhrzeit (am Tag von --time, oder \"gestern 22:40\"). Ohne: Ausfall beginnt jetzt")
     ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger", "strecke", "einzel"],
@@ -368,6 +372,8 @@ def main():
         tag += "_kunst"
     if args.weiter:
         tag += "_weiter"
+    if args.stoerung:
+        tag += f"_stoerung-{args.stoerung}"
     if args.seit:
         tag += f"_seit-{args.seit.replace(':', '').replace('gestern ', 'g')}"
     if args.display == "mock" or args.font != "eink":
@@ -380,6 +386,13 @@ def main():
     for label, res, orientation in parse_sizes(args.sizes):
         cfg = DevConfig(res, orientation, env, args.display, args.inky_saturation)
         pages.clear()
+        if args.stoerung:  # guter Lauf vorab (füllt den Rückfall), dann die Störung zur eigentlichen Zeit
+            mock_brightsky.install(now - timedelta(minutes=35), args.scenario)
+            cls.current_time = lambda self, tz: (now - timedelta(minutes=35)).astimezone(tz)
+            plugin.generate_image(dict(settings), cfg)
+            mock_brightsky.install(now, args.scenario, status=args.stoerung)
+            cls.current_time = lambda self, tz: now.astimezone(tz)
+            pages.clear()
         image = plugin.generate_image(dict(settings), cfg)
         path = out / f"{tag}_{label}.png"
         if pages:

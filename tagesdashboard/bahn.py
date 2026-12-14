@@ -52,7 +52,9 @@ TIMEOUT = 10
 KNOWN_STATIONS = {"bonn hbf": "8000044", "köln hbf": "8000207", "koblenz hbf": "8000206",
                   "düsseldorf hbf": "8000085",
                   # Schrägstrich im Namen: die Suche station/<Name> würde ihn als Pfad lesen (Plan B, seit 1.86)
-                  "siegburg/bonn": "8005556"}
+                  "siegburg/bonn": "8005556",
+                  # dieselbe Station unter dem Namen des Stadtwerke-ÖPNV-Netzes (Transitous: Stadtbahn 66 endet in „Siegburg Bf“)
+                  "siegburg bf": "8005556"}
 NAME = "Zug"  # Name in der Statusanzeige (seit 1.21)
 _station_cache = {}
 # Halt des Zuges am Zielbahnhof (Sollfahrplan ändert sich am Tag nicht): einmal suchen, dann merken

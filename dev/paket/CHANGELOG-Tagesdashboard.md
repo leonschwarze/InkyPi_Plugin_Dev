@@ -28,6 +28,17 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.94] – Sperrungen: keine Mobilitätsgarantie, Siegburg Bf
+### BUGFIX
+- Die Plan-B-Karte bei einer Sperrung (geplante Baumaßnahme) zeigt nie „Garantie greift“, auch wenn der Zug als ausgefallen gilt: Die Mobilitätsgarantie der Bahn gilt bei geplanten Baumaßnahmen nicht.
+- „Siegburg Bf“ (so nennt das Stadtwerke-Netz den Bahnhof, an dem die Stadtbahn 66 endet) wird als derselbe Bahnhof wie „Siegburg/Bonn“ erkannt; der QR-Code der Alternativverbindung braucht dafür keine Netzabfrage mehr.
+### DOKU
+- `dev/test_sperrung.py` prüft beides (Garantie bei Ausfall mit und ohne Sperrung, gleiche Bahnhofsnummer für beide Namen).
+### UPGRADE
+- Keine neue Einstellung (`cfgVersion` bleibt 36). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
+---
+
 ## [1.93] – Sperrungen am Vorabend
 ### FEATURE
 - Sperrungen auf dem Weg des Zuges (z. B. gesperrter Hauptbahnhof) werden selbst im Feed der Verbundauskunft gefunden, auch als „Vorankündigung“ und als Meldung der Bahn. Streng gefiltert: nur ein Bahnhof auf dem Weg des Zuges (eine bloße Stadt genügt nicht), nur Sperrung, Haltausfall, Umleitung oder Ersatzverkehr (kein Aufzug, keine Rolltreppe, kein einzelnes Gleis, keine Reinigung), nicht nur S-Bahn, nur wenn die Meldung zur Fahrtzeit gilt (eine Stunde vor Abfahrt bis eine halbe Stunde nach Ankunft); doppelte Meldungen werden zusammengelegt. (Einstellungen → Zug)

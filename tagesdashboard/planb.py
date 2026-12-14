@@ -442,7 +442,9 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
         return None
     if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
         why = why + [lage["tag"]]  # Etikett („Einzelfall“); löst die Lage selbst aus, steht sie schon da
-    guarantee = expected_delay(train) >= GUARANTEE_MIN or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN)
+    # Geplante Baumaßnahmen (Sperrungs-Karte) sind von der Mobilitätsgarantie ausgenommen: nie „Garantie greift“ (seit 1.94)
+    guarantee = not closure and (expected_delay(train) >= GUARANTEE_MIN
+                                 or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN))
     title = closure["title"] if closure else head_title(train, lage)
     try:
         planned_head = bahn.planned_time(cfg, now, tz)

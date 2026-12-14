@@ -285,6 +285,20 @@ c4 = card("sperrung", evening=False)
 check("am Morgen: Titel ohne Vorabend", c4["title"], "Köln Hbf gesperrt")
 check("Gegenprobe: ohne Anlass und ohne Sperrung keine Karte",
       planb.build(train_stub(), dict(CFG, dep_dt=pt), search, TZ, (50.7358, 7.0990), Sess()), None)
+# Geplante Baumaßnahme: keine Mobilitätsgarantie, auch wenn der Zug als ausgefallen gilt (seit 1.94)
+os.environ["DEV_PLANB"] = "sperrung"
+mock_transitous.install(search, anfahrt)
+status.reset()
+_info = sperrung.card_info(dict(hit_fixed, evening=True), NOW)
+_info["now"] = NOW
+_out = dict(train_stub(), state="cancelled")
+check("Sperrung: Garantie greift nie, auch bei Ausfall",
+      planb.build(_out, dict(CFG, dep_dt=pt), search, TZ, (50.7358, 7.0990), Sess(), closure=_info)["guarantee"], False)
+check("Gegenprobe: ohne Sperrung greift die Garantie bei Ausfall",
+      planb.build(_out, dict(CFG, dep_dt=pt), search, TZ, (50.7358, 7.0990), Sess())["guarantee"], True)
+import bahn
+check("Siegburg Bf = Siegburg/Bonn (gleiche EVA, ohne Netz)",
+      (bahn.station(None, None, "Siegburg Bf")[0], bahn.station(None, None, "Siegburg/Bonn")[0]), ("8005556", "8005556"))
 check("Wartezeit in Stunden", planb.wait_text(at(12, 8, 40), at(12, 6, 30)), "in 2 h 10 min")
 check("Wartezeit in Minuten", planb.wait_text(at(12, 7, 41), at(12, 7, 0)), "in 41 min")
 check("Wartezeit jetzt", planb.wait_text(at(12, 7, 0), at(12, 7, 5)), "jetzt")

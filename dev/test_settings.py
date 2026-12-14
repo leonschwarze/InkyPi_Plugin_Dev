@@ -449,6 +449,14 @@ DB_CASES.update({
     "v36 Sperrung an, Text leer": {**_V35, "cfgVersion": "36", "trainClosure": "true", "trainClosureKnown": ""},
 })
 
+# 1.95: Kurz raus (cfgVersion 37) – bei v36 unbekannt, also Standard an; bei v37 abgewählt = aus
+_V36 = {**DB_CASES["v36 Sperrung an, bekannte Sperrung"]}
+DB_CASES.update({
+    "v36 Kurz raus noch unbekannt": dict(_V36),
+    "v37 Kurz raus aus": {**_V36, "cfgVersion": "37", "kurzEnabled": None},
+    "v37 Kurz raus an": {**_V36, "cfgVersion": "37", "kurzEnabled": "true"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

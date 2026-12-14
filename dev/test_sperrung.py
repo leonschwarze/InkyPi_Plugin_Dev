@@ -303,5 +303,47 @@ check("Wartezeit in Stunden", planb.wait_text(at(12, 8, 40), at(12, 6, 30)), "in
 check("Wartezeit in Minuten", planb.wait_text(at(12, 7, 41), at(12, 7, 0)), "in 41 min")
 check("Wartezeit jetzt", planb.wait_text(at(12, 7, 0), at(12, 7, 5)), "jetzt")
 
+# ---- Wochenvorschau (seit 1.95): welche Pendeltage betrifft die Sperrung? -----------------------------------------
+mock_vrr.install(NOW, "sperrung")
+mock_bahn.install(NOW, "ok")
+SUNDAY = datetime(2027, 1, 3, 19, 10, tzinfo=TZ)
+MONDAY = lambda y, m, d: datetime(y, m, d).date()  # noqa: E731
+reset()
+wl = sperrung.week_line(SUNDAY, TZ, MONDAY(2027, 1, 4), dict(fixed, days=[1]), None, None)
+check("Woche vor der Sperrung: Dienstage 12.1. und 19.1. betroffen",
+      (wl or {}).get("text"), "Köln Hbf 8.–19.1. · Di 12.1. und Di 19.1. betroffen")
+reset()
+check("Gegenprobe: Pendeltag Mittwoch -> 13.1. (eine Fahrt)",
+      (sperrung.week_line(SUNDAY, TZ, MONDAY(2027, 1, 4), dict(fixed, days=[2]), None, None) or {}).get("text"),
+      "Köln Hbf 8.–19.1. · Mi 13.1. und Mi 20.1. betroffen".replace(" und Mi 20.1.", ""))
+reset()
+check("Gegenprobe: Pendeltag nur Freitag 8.1. (Sperrung beginnt erst abends) -> kein Treffer an diesem Tag, aber 15.1.",
+      (sperrung.week_line(SUNDAY, TZ, MONDAY(2027, 1, 4), dict(fixed, days=[4]), None, None) or {}).get("days"),
+      [MONDAY(2027, 1, 15)])
+reset()
+check("Gegenprobe: Woche nach der Sperrung -> keine Zeile",
+      sperrung.week_line(datetime(2027, 1, 24, 19, 10, tzinfo=TZ), TZ, MONDAY(2027, 1, 25), dict(fixed, days=[1]), None, None), None)
+reset()
+check("Gegenprobe: kein Pendelzug -> keine Zeile", sperrung.week_line(SUNDAY, TZ, MONDAY(2027, 1, 4), dict(fixed, days=[]), None, None), None)
+reset()
+wl = sperrung.week_line(SUNDAY, TZ, MONDAY(2027, 1, 4), dict(fixed, days=[0, 1, 2, 3, 4, 5, 6]), None, None)
+check("viele Tage: nur die Zahl", (wl or {}).get("text"), "Köln Hbf 8.–19.1. · 11 Fahrten betroffen")
+reset()
+wl = sperrung.week_line(datetime(2027, 1, 10, 19, 10, tzinfo=TZ), TZ, MONDAY(2027, 1, 11), dict(fixed, days=[1]), None, None)
+check("Sperrung läuft schon: „bis 19.1.“", (wl or {}).get("text"), "Köln Hbf bis 19.1. · Di 12.1. und Di 19.1. betroffen")
+reset()
+wl = sperrung.week_line(SUNDAY, TZ, MONDAY(2027, 1, 4), cal_cfg, lambda d: trip(d.day) if d.day == 12 else None, RCFG)
+check("Kalenderfahrt Di 12.1. liegt in der Woche nach der gezeigten: nicht geprüft (nur die gezeigte Woche)",
+      wl, None)
+reset()
+wl = sperrung.week_line(datetime(2027, 1, 10, 19, 10, tzinfo=TZ), TZ, MONDAY(2027, 1, 11), cal_cfg,
+                        lambda d: trip(d.day) if d.day == 12 else None, RCFG)
+check("Kalenderfahrt in der gezeigten Woche", (wl or {}).get("text"), "Köln Hbf bis 19.1. · Di 12.1. betroffen")
+check("Textbausteine: drei Tage", sperrung._day_text([MONDAY(2027, 1, 12), MONDAY(2027, 1, 13), MONDAY(2027, 1, 14)]),
+      "Di 12.1., Mi 13.1. und Do 14.1. betroffen")
+check("Textbausteine: Zeitraum über den Monatswechsel",
+      sperrung._span_text(datetime(2027, 1, 30, 21, tzinfo=TZ), datetime(2027, 2, 5, 21, tzinfo=TZ), SUNDAY), "30.1.–5.2.")
+check("Textbausteine: ohne Ende", sperrung._span_text(datetime(2027, 1, 8, 21, tzinfo=TZ), None, SUNDAY), "ab 8.1.")
+
 print("ALLES OK" if not fails else f"{fails} FEHLER")
 sys.exit(1 if fails else 0)

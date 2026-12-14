@@ -357,6 +357,7 @@
   </div>
   {# Wie voll ist die Woche und Laufen der Woche (seit 1.38, Variante C + Laufen A): Fußzeilen über der Pi-Zeile #}
   {# Wo liegt Schnee? und weiße Weihnachten (seit 1.42, Variante C): über den übrigen Fußzeilen #}
+  {% if week.closure %}<div class="wk-line wk-closure"><b>Sperrung:</b> {{ week.closure.text }}</div>{% endif %}
   {% if snow_line %}<div class="wk-line wk-snow"><b>Schnee:</b> {{ snow_line.text }}</div>{% endif %}
   {% if xmas_line %}<div class="wk-line wk-xmas">{{ xmas_line }}</div>{% endif %}
   {% if load %}<div class="wk-line wk-load-{{ load.level }}"><b>Woche:</b> {{ load.total_text }}{% if load.word %} · <span class="wl-word">{{ load.word }}</span>{% endif %}{% if load.avg_text %} ({{ load.avg_text }}){% endif %}{% if load.peak_text %} · {{ load.peak_text }}{% endif %}</div>{% endif %}
@@ -772,6 +773,15 @@
       <div class="tr-main">
         <div class="tr-top">{{ run.text }}</div>
         <div class="tr-sub">{{ run.why }}</div>
+      </div>
+    </div>
+    {% endif %}
+    {% if pause %}
+    <div class="laundry kurz-card">
+      <div class="lw-icon">{{ pause_icon | safe }}</div>
+      <div class="tr-main">
+        <div class="tr-top">{{ pause.text }}</div>
+        <div class="tr-sub">{{ pause.why }}</div>
       </div>
     </div>
     {% endif %}

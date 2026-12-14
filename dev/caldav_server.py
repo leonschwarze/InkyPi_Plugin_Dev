@@ -188,6 +188,12 @@ def seed(home, base):
         put("personal", ev("Frühstück mit Anna", f"{d(0)}T080000", f"{d(0)}T090000", "Café Müller"))
         put("personal", ev("Zahnarzt Dr. Weber", f"{d(0)}T130000", f"{d(0)}T134500", "Poppelsdorfer Allee 12"))
         put("arbeit", ev("Ausschusssitzung", f"{d(0)}T150000", f"{d(0)}T173000", "Stadthaus"))
+    elif "pause" in os.environ.get("DEV_PROTO", ""):
+        # Kurz raus (seit 1.95): drei Lücken zwischen Terminen (9–9:45, 11–11:30, 12:15–13:15)
+        put("personal", ev("Frühstück mit Anna", f"{d(0)}T080000", f"{d(0)}T090000", "Café Müller"))
+        put("arbeit", ev("Besprechung Fraktion", f"{d(0)}T094500", f"{d(0)}T110000", "Stadthaus"))
+        put("personal", ev("Zahnarzt Dr. Weber", f"{d(0)}T113000", f"{d(0)}T121500", "Poppelsdorfer Allee 12"))
+        put("arbeit", ev("Ausschusssitzung", f"{d(0)}T131500", f"{d(0)}T150000", "Stadthaus"))
     elif "frei" not in os.environ.get("DEV_PROTO", ""):
         put("personal", ev("Frühstück mit Anna", f"{d(0)}T080000", f"{d(0)}T090000", "Café Müller"))
         put("personal", ev("Zahnarzt Dr. Weber", f"{d(0)}T163000", f"{d(0)}T171500", "Poppelsdorfer Allee 12"))

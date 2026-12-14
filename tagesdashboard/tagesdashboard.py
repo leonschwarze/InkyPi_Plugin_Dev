@@ -53,14 +53,14 @@ except Exception as exc:  # Plugin soll InkyPi beim Start nicht blockieren
 try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
-                   pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
+                   pegel, pizustand, advent, zielort, laufen, kurzraus, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
                    kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
-                                        zielort, laufen, glaette, polarlicht, nina, wochenlast,
+                                        zielort, laufen, kurzraus, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
                                         planb, streckenlage, sperrung)
@@ -73,6 +73,13 @@ WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
              '<rect x="8" y="17.6" width="16" height="2.6" fill="#000"/></svg>')
 
 # Läufer (Lauf-Fenster, seit 1.37) und Eiskristall (Glätte-Hinweis, seit 1.37), 48er-ViewBox wie die Karten-Icons
+# Kurz raus (seit 1.95): Sonne über einer Bank
+KURZ_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
+             '<circle cx="24" cy="17" r="7" fill="#FFC400" stroke="#000" stroke-width="3"/>'
+             '<path d="M24 3v4M24 27v4M10 17h4M34 17h4M14 7l3 3M34 7l-3 3" stroke="#000" stroke-width="3" '
+             'stroke-linecap="round"/>'
+             '<path d="M6 40h36M10 40v-6h28v6" fill="none" stroke="#2E9E3F" stroke-width="3.4" stroke-linecap="round" '
+             'stroke-linejoin="round"/></svg>')
 RUN_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
             '<circle cx="31" cy="7.5" r="4.6" fill="#000"/>'
             '<path d="M27.5 15 L21 28.5 M26 17.5 L33.5 22.5 L39 18.5 M26 17.5 L17.5 20 L13 26 '
@@ -246,6 +253,7 @@ DEFAULTS = {
     "zielEnabled": "true",
     # Lauf-Fenster, Glätte-Hinweis, Polarlicht im Nachtbild (seit cfgVersion 24)
     "runEnabled": "true", "runMinutes": str(laufen.DAUER),
+    "kurzEnabled": "true",      # Kurz raus: Lücke zwischen zwei Terminen bei gutem Wetter (seit cfgVersion 37)
     "iceEnabled": "true",
     "polarEnabled": "true",
     # Warnungen aus NINA, Wochenlast, Laufbuch, Monatsbild (seit cfgVersion 25)
@@ -299,8 +307,9 @@ SINCE_VERSION["fotoEnabled"] = 32
 SINCE_VERSION["trainPlanB"] = 34
 SINCE_VERSION["trainPlanBQr"] = 35
 SINCE_VERSION["trainClosure"] = 36
+SINCE_VERSION["kurzEnabled"] = 37
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 36  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 37  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -773,6 +782,19 @@ class Tagesdashboard(BasePlugin):
                     params["run"] = run
                     params["run_icon"] = RUN_ICON.format(cls="lw-svg")
                     logger.info("Laufen: %s", run["full"])
+            if flag("kurzEnabled"):  # Kurz raus (seit 1.95, Variante A): Lücke zwischen zwei Terminen, trocken und hell
+                try:
+                    pause = kurzraus.find(records, events, now, focus, weather["sun_cache"](focus),
+                                          icy_until=ice["until"] if ice else None, run=params.get("run"))
+                except Exception:  # Zusatz: nie das ganze Bild verlieren
+                    pause = None
+                    logger.exception("Kurz raus konnte nicht bestimmt werden")
+                if pause:
+                    if focus != today:
+                        pause["text"] = "Morgen k" + pause["text"][1:]
+                    params["pause"] = pause
+                    params["pause_icon"] = KURZ_ICON.format(cls="lw-svg")
+                    logger.info("Kurz raus: %s", pause["full"])
         # ---- Fotowetter (seit 1.78): eine Karte, wenn sich die Kamera lohnt (nur normale Ansicht) ----
         if mode == "normal" and records and weather and flag("fotoEnabled"):
             try:
@@ -1032,6 +1054,11 @@ class Tagesdashboard(BasePlugin):
                                   snow_data, now, ansichten.window_end(now, *night_win) if night_win else now + timedelta(hours=7)),
                               snow_week=(snow_data,) if mode == "week" and flag("snowWeek") else None,
                               trip_on=(lambda day: reise.first_on(events, day)) if reise_cfg else None,
+                              # seit 1.95: Sperrung auf dem Weg des Pendelzuges in der Wochenvorschau
+                              closure_week=((lambda start: sperrung.week_line(
+                                  now, tz, start, train_cfg, (lambda day: reise.first_on(events, day)) if reise_cfg else None,
+                                  reise_cfg, known=opt("trainClosureKnown")))
+                                            if flag("trainClosure") and (train_cfg or reise_cfg) and mode == "week" else None),
                               run_file=laufbilanz.clean_path(opt("runFile")) if flag("runLogEnabled") else None,
                               # seit 1.43: lebende Stadt; weiße Gipfel, wenn auf dem Ölberg Schnee liegt
                               live_city=flag("liveCity"),
@@ -1086,6 +1113,7 @@ class Tagesdashboard(BasePlugin):
             # Glätte-Karte endet, Lauf-Fenster beginnt („jetzt bis …“) bzw. ist zu kurz geworden (seit 1.37)
             edges += [params["ice"]["until"]] if params.get("ice") else []
             edges += [params["run"]["start"] - laufen.STEP, params["run"]["last_start"]] if params.get("run") else []
+            edges += kurzraus.boundaries(params.get("pause"))  # Lücke beginnt („jetzt bis …“) bzw. ist zu kurz geworden (seit 1.95)
             edges += [params["foto"]["end"]] if params.get("foto") else []  # Foto-Fenster geht zu Ende (seit 1.78)
             edges += schnee.boundaries(params.get("snow"), now)  # Schnee beginnt („ab“ → „bis etwa“) bzw. endet (seit 1.42)
             edges += festtage.boundaries(now, fest_cfg)  # Gruß und Festbild (u. a. Mitternacht an Silvester)
@@ -1507,7 +1535,8 @@ class Tagesdashboard(BasePlugin):
     def special_view(self, params, mode, now, tz, events, weather, train_cfg, cal_error, art=False, night_end=None,
                      moon_cat=False, meteors=False, eclipses=False, planets=False, iss_pos=None, river=None,
                      polar=None, pi=False, free_win=None, dims=(800, 480), load=False, run_file=None,
-                     snow_caps=False, snow_week=None, live_city=False, peaks=False, kp_min=7, trip_on=None):
+                     snow_caps=False, snow_week=None, live_city=False, peaks=False, kp_min=7, trip_on=None,
+                     closure_week=None):
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"})
         records = weather["records"] if weather else []
         w = weather["dwd_plugin"] if weather else None
@@ -1603,6 +1632,10 @@ class Tagesdashboard(BasePlugin):
                                             per_row=4 if portrait else 3, has_calendar=not cal_error,
                                             evening=free_win, snow_days=schnee.snow_days if snow_week else None,
                                             trip_on=trip_on)
+            if closure_week:  # Sperrung auf dem Weg des Zuges (seit 1.95, Variante A: rote Zeile unter der Woche)
+                params["week"]["closure"] = closure_week(params["week"]["start"])
+                if params["week"]["closure"]:
+                    logger.info("Sperrung (Woche): %s", params["week"]["closure"]["text"])
             if snow_week:  # Wo liegt Schnee? (seit 1.42, Variante C) und 15.–24.12. weiße Weihnachten
                 try:
                     params["snow_line"] = schnee.umland(snow_week[0], now)

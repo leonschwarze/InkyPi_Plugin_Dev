@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="36" />
+<input type="hidden" name="cfgVersion" value="37" />
 
 <div class="st">
 
@@ -169,6 +169,7 @@
         <summary><span class="st-ftt"><span class="st-ft">Glätte, Fotowetter und Laufen</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
         <div class="st-body">
             <label class="st-check"><input type="checkbox" class="db-check" name="iceEnabled" value="true" data-default="true" data-since="24"><span>Glätte-Hinweis fürs Rad <span class="st-note">morgens (5–10 Uhr) eine Karte über den Terminen, wenn Reif, überfrierende Nässe oder Schnee drohen; entfällt, wenn der DWD selbst vor Glätte warnt</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="kurzEnabled" value="true" data-default="true" data-since="37"><span>Kurz raus <span class="st-note">eine Karte, wenn zwischen zwei Terminen mindestens 20 Minuten frei sind und es draußen hell und trocken ist (−3 bis 26 °C, nicht zu windig, nicht glatt); den Weg zum nächsten Termin kennt die Karte nicht</span></span></label>
             <label class="st-check"><input type="checkbox" class="db-check" name="fotoEnabled" value="true" data-default="true" data-since="32"><span>Fotowetter <span class="st-note">eine Karte, wenn sich die Kamera lohnt: Neuschnee, Nebel, Raureif am Morgen oder mögliches Abendrot (die Vorhersage kennt hohe Wolken nicht, deshalb „möglich“)</span></span></label>
             <label class="st-check"><input type="checkbox" class="db-check" name="runEnabled" value="true" data-default="true" data-since="24"><span>Lauf-Fenster <span class="st-note">eine Karte mit der besten Zeit für eine Runde draußen: hell, trocken, −3 bis 26 °C, nicht zu windig, nicht glatt und ohne Termin (30 min Puffer)</span></span></label>
             <div class="st-sub" data-parent="runEnabled">

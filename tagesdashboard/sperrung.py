@@ -280,17 +280,20 @@ def evaluate(msgs, cfg, route, target_index, dep, arr=None):
                 _say(msg["id"], "verworfen", reason, msg["title"])
             continue
         end = max((b for a, b in msg["validity"] if b), default=None)
+        begin = min((a for a, b in msg["validity"] if a), default=None)
         twin = next((k for k in kept if (k["end"].date() if k["end"] else None) == (end.date() if end else None)
                      and set(k["stations"]) & set(stations)), None)
         if twin:
             twin["ids"].append(msg["id"])
             if exact and not twin["exact"]:  # die genauere Meldung bestimmt die gesperrten Bahnhöfe
                 twin.update(stations=stations, exact=True, title=strecke.norm(msg["title"]), source=msg["provider"])
+            if begin and (twin.get("begin") is None or begin < twin["begin"]):
+                twin["begin"] = begin
             _say(msg["id"], "verworfen", "doppelt (gleiche Sperrung, andere Meldung)", msg["title"])
             continue
         _say(msg["id"], "gezeigt", reason, msg["title"])
         kept.append({"stations": stations, "title": strecke.norm(msg["title"]), "end": end, "ids": [msg["id"]],
-                     "source": msg["provider"], "exact": exact})
+                     "source": msg["provider"], "exact": exact, "begin": begin})
     if not kept:
         return None
     # mehrere verschiedene Sperrungen: die, die am längsten gilt (die Karte nennt nur eine)
@@ -380,3 +383,81 @@ def night_text(hit, now, tz):
     dep = hit["dep"].astimezone(tz)
     day = "heute" if dep.date() == now.date() else "morgen"
     return f"{info['title'].replace('Vorabend: ', '')} · {day} {info['label']} {dep.hour}:{dep.minute:02d} betroffen"
+
+
+# ----------------------------------------------------------------------
+# Wochenvorschau (seit 1.95): welche Pendeltage betrifft die Sperrung?
+# ----------------------------------------------------------------------
+WEEK_HORIZON = 21        # so viele Tage ab Montag der gezeigten Woche werden für den festen Zug geprüft
+NEAR_DAYS = 1            # nur bis dahin gibt es den Laufweg aus dem Fahrplan (IRIS), danach gilt die Rheinstrecke
+WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+
+def _day_text(dates):
+    """„Di 12.1. und Di 19.1. betroffen“; ab vier Tagen nur die Zahl."""
+    names = [f"{WD[d.weekday()]} {d.day}.{d.month}." for d in dates]
+    if len(names) > 3:
+        return f"{len(names)} Fahrten betroffen"
+    if len(names) == 1:
+        return f"{names[0]} betroffen"
+    return ", ".join(names[:-1]) + f" und {names[-1]} betroffen"
+
+
+def _span_text(begin, end, now):
+    """„8.–19.1.“, „28.12.–5.1.“, „bis 19.1.“ (läuft schon) oder „ab 8.1.“ (ohne Ende)."""
+    if end is None:
+        return f"ab {begin.day}.{begin.month}." if begin else ""
+    if begin is None or begin <= now:
+        return f"bis {end.day}.{end.month}."
+    if (begin.month, begin.year) == (end.month, end.year):
+        return f"{begin.day}.–{end.day}.{end.month}."
+    return f"{begin.day}.{begin.month}.–{end.day}.{end.month}."
+
+
+def week_line(now, tz, start, train_cfg, trip_on, reise_cfg, known="", session=None, horizon=WEEK_HORIZON):
+    """Zeile für die Wochenvorschau („Sperrung: Köln Hbf 8.–19.1. · Di 12.1. und Di 19.1. betroffen“) oder None.
+
+    start: Montag der gezeigten Woche. Geprüft werden die Fahrten des festen Zuges ab `start` (bis `horizon` Tage) und die
+    Kalenderfahrten der Woche selbst (weiter reicht der geladene Kalender nicht). Die Zeile erscheint nur, wenn mindestens
+    eine dieser Fahrten betroffen ist – sonst wäre sie für den Pendelweg ohne Belang. Wirft nie einen Fehler."""
+    try:
+        cands = []
+        for offset in range(horizon):
+            day = start + timedelta(days=offset)
+            if train_cfg and day.weekday() in train_cfg["days"]:
+                dep = datetime.combine(day, train_cfg["dep"], tzinfo=tz)
+                cands.append((dep, dict(train_cfg, dep_dt=dep)))
+            trip = trip_on(day) if (trip_on and reise_cfg and offset < 7) else None
+            if trip:
+                cands.append((trip["dep"], reise.bahn_config(trip, reise_cfg)))
+        if not cands:
+            return None
+        msgs = fetch(session)
+        manual = parse_manual(known, tz)
+        if msgs is None and not manual:
+            return None
+        groups = {}
+        for dep, cfg in sorted(cands, key=lambda c: c[0]):
+            near = (dep.date() - now.date()).days <= NEAR_DAYS
+            found = route_for(cfg, dep, session) if near else corridor_route(cfg)
+            if found is None:
+                continue
+            route, idx = found
+            closure = evaluate((msgs or []) + manual, cfg, route, idx, dep, cfg.get("arr"))
+            if closure:
+                key = (tuple(sorted(closure["stations"])), closure["end"].date() if closure["end"] else None)
+                groups.setdefault(key, {"closure": closure, "days": []})["days"].append(dep.date())
+        if not groups:
+            return None
+        best = max(groups.values(), key=lambda g: (g["closure"]["end"] or datetime.max.replace(tzinfo=timezone.utc)))
+        c = best["closure"]
+        names = " / ".join(strecke.short(s) if not s.endswith("Hbf") else s for s in c["stations"])
+        end = c["end"].astimezone(tz) if c["end"] else None
+        begin = c.get("begin").astimezone(tz) if c.get("begin") else None
+        span = _span_text(begin, end, now)
+        dates = sorted(set(best["days"]))
+        return {"text": f"{names} {span} · {_day_text(dates)}".replace("  ", " "), "days": dates,
+                "stations": c["stations"], "ids": c["ids"]}
+    except Exception:  # Zusatzfunktion: nie das ganze Bild gefährden
+        logger.exception("Sperrung: Wochenvorschau fehlgeschlagen")
+        return None

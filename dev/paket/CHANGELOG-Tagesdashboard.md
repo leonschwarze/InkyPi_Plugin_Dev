@@ -28,6 +28,17 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.95] – Kurz raus, Sperrung in der Wochenvorschau
+### FEATURE
+- „Kurz raus“: Eine Karte über den Terminen nennt eine Lücke von mindestens 20 Minuten (höchstens 3 Stunden) zwischen zwei Terminen, wenn es in dieser Zeit hell und trocken ist (−3 bis 26 °C, Böen unter 50 km/h, keine Glätte): „Kurz raus 12:30–13:15 · 11° · trocken · Sonne“. Läuft die Lücke schon, heißt es „jetzt bis 13:15“; abends gilt sie für morgen. Deckt das Lauf-Fenster die Lücke ganz ab, entfällt die Karte. (Einstellungen → Wetter)
+- Die Wochenvorschau zeigt eine rote Zeile, wenn eine Sperrung auf dem Weg deines Zuges liegt: „Sperrung: Köln Hbf 8.–19.1. · Di 12.1. und Di 19.1. betroffen“ (läuft die Sperrung schon: „bis 19.1.“; ab vier Fahrten nur die Zahl). Geprüft werden die Fahrten des festen Zuges der nächsten drei Wochen und die Kalenderfahrten der gezeigten Woche; ohne betroffene Fahrt erscheint nichts. (Einstellungen → Zug, Schalter „Sperrungen“)
+### DOKU
+- Neue Tests: `dev/test_kurzraus.py`; `dev/test_sperrung.py` und `dev/test_settings.py` um die neuen Fälle erweitert.
+### UPGRADE
+- `cfgVersion` 37 (neuer Schalter „Kurz raus“, Standard an; bei älteren Einstellungen gilt der Standard, neu speichern ist nicht nötig). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
+---
+
 ## [1.94] – Sperrungen: keine Mobilitätsgarantie, Siegburg Bf
 ### BUGFIX
 - Die Plan-B-Karte bei einer Sperrung (geplante Baumaßnahme) zeigt nie „Garantie greift“, auch wenn der Zug als ausgefallen gilt: Die Mobilitätsgarantie der Bahn gilt bei geplanten Baumaßnahmen nicht.

@@ -34,21 +34,21 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
 | Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später; die Fahrten des nächsten Tages stehen auch im Nachtbild und in der Wochenvorschau | an |
 | Plan B beim Zug | Warnkarte mit Überschrift nach Anlass („Streckenstörung“, „Zugausfall“, „Verspätung“), großer spätester Aufbruchzeit und Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“; mit QR-Code zur Verbindungssuche der Bahn (Navigator); Alternativen mit Risikozuschlag, wenn die Strecke ab ihrem Einstieg gestört ist (die Zugkarte entfällt währenddessen) | an |
-| Sperrungen im Voraus | Findet Sperrungen eines Bahnhofs auf dem Weg deines Zuges schon Tage vorher (Feed der Verbundauskunft, auch Vorankündigungen und Meldungen der Bahn; streng gefiltert, nur Bahnhöfe der Strecke, nur echte Sperrungen). Ab 18 Uhr am Vorabend steht die Plan-B-Karte mit dem spätesten Aufbruch am Morgen da, im Nachtbild ein Hinweis; gilt für den festen Pendelzug und für Zugfahrten aus dem Kalender. Verbindungen über den gesperrten Bahnhof werden aussortiert; ist keine sicher, verweist die Karte auf die Suche der Bahn. Bei geplanten Baumaßnahmen gilt die Mobilitätsgarantie nicht, die Karte nennt sie deshalb nie. Eine bekannte Sperrung lässt sich zusätzlich von Hand eintragen | an |
+| Sperrungen im Voraus | Findet Sperrungen eines Bahnhofs auf dem Weg deines Zuges schon Tage vorher (Feed der Verbundauskunft, auch Vorankündigungen und Meldungen der Bahn; streng gefiltert, nur Bahnhöfe der Strecke, nur echte Sperrungen). Ab 18 Uhr am Vorabend steht die Plan-B-Karte mit dem spätesten Aufbruch am Morgen da, im Nachtbild ein Hinweis; gilt für den festen Pendelzug und für Zugfahrten aus dem Kalender. Verbindungen über den gesperrten Bahnhof werden aussortiert; ist keine sicher, verweist die Karte auf die Suche der Bahn. Bei geplanten Baumaßnahmen gilt die Mobilitätsgarantie nicht, die Karte nennt sie deshalb nie. Eine bekannte Sperrung lässt sich zusätzlich von Hand eintragen | an Die Wochenvorschau nennt die Sperrung samt den betroffenen Fahrten. |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
 | Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt; fällt nur das Wetter aus, bleibt das zuletzt gute Wetter stehen („Wetter seit … · Daten von …“); fällt alles aus, zeichnet das Dashboard mit den zuletzt guten Daten weiter („Keine Verbindung seit …“) | an |
 
 ### Wetterkarten (erscheinen nur bei Bedarf)
 
-Regenradar, Schnee-Karte, Luftqualität, Pollenflug, Lauf-Fenster, Glätte-Hinweis fürs Rad, Fotowetter (Neuschnee, Nebel, Raureif, Abendrot), ungewöhnliche Wärme oder Kälte, Wetter-Meilensteine (erster Frost, erster Sommertag …) und Warnungen des Bevölkerungsschutzes (NINA) als rotes Band.
+Regenradar, Schnee-Karte, Luftqualität, Pollenflug, Lauf-Fenster, „Kurz raus“ (Lücke zwischen zwei Terminen bei trockenem, hellem Wetter), Glätte-Hinweis fürs Rad, Fotowetter (Neuschnee, Nebel, Raureif, Abendrot), ungewöhnliche Wärme oder Kälte, Wetter-Meilensteine (erster Frost, erster Sommertag …) und Warnungen des Bevölkerungsschutzes (NINA) als rotes Band.
 
 ### Besondere Bilder
 
 | Bild | Wann |
 |---|---|
 | Nachtbild (Bonner Silhouette, Rhein auf Pegel Bonn, lebende Stadt; nur bei Wetter-Orten um Bonn, sonst als Text) | 23–6 Uhr |
-| Wochenvorschau (freie Abende, Auslastung, Laufen, Zustand des Pi) | Sonntagabend |
+| Wochenvorschau (freie Abende, Auslastung, Laufen, Sperrung auf dem Weg des Zuges, Zustand des Pi) | Sonntagabend |
 | Monatsbild | am Monatsersten, 6–10 Uhr |
 | Festbilder (Weihnachten, Silvester, Neujahr, Geburtstag) | an den Festtagen |
 | Urlaubsbild (Abfahrtstafel mit Zielwetter) | bei mehrtägigem Urlaubstermin |
@@ -199,7 +199,7 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Update wird nicht installiert | `sudo inkypi-update --verlauf` und `journalctl -u inkypi-update.service` |
 | Akzente falsch („Ã©“) | Das Dashboard setzt UTF-8 selbst; Plugin auf aktuellen Stand bringen |
 
-**Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Plan B`, `Sperrung`, `Zielort`, `Reise`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
+**Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Plan B`, `Sperrung`, `Kurz raus`, `Zielort`, `Reise`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
 
 **Zustandsdateien** (neben InkyPis `device.json`): `tasten_zustand.json`, `tagesdashboard_klima.json`, `tagesdashboard_pi.json`, `tagesdashboard_apt.json`, `nextcloud_pin.json`; Ordner `kartenkacheln/` (Kartenkacheln der Abfahrtsseite, darf gelöscht werden).
 

@@ -306,4 +306,5 @@ def week(now, records, day_items, w, dwd, icons, train_cfg, per_row=3, has_calen
         summary.append(free_text(free))
     return {"start": start, "kw": start.isocalendar()[1], "span": span, "span_short": span_short, "summary": summary,
             "rows": rows, "free": free if show_free else None,
+            "closure": None,  # Sperrung auf dem Weg des Pendelzuges (seit 1.95, setzt generate_image)
             "no_calendar": not has_calendar}  # statt „frei“ steht dann „Kalender nicht erreichbar“ (seit 1.83)

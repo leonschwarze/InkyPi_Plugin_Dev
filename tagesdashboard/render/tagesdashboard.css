@@ -813,6 +813,7 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 /* ---- Glätte-Hinweis und Lauf-Fenster (seit 1.37): Karten über den Terminen ---- */
 .ice-card { border-color: #0082C9; border-style: dashed; }
 .run-card { border-color: #2E9E3F; }
+.kurz-card { border-color: #2E9E3F; }  /* Kurz raus (seit 1.95) */
 
 /* ---- Fotowetter-Karte (seit 1.78): schwarzer Rahmen, gestrichelt = „möglich“ (Abendrot) ---- */
 .foto-card { border-color: currentColor; }
@@ -857,6 +858,9 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 .wk-line { flex: 0 0 auto; font-size: calc(var(--u) * 1.85); line-height: 1.25; padding-top: calc(var(--u) * 0.2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-line:first-of-type { padding-top: calc(var(--u) * 0.6); border-top: calc(var(--u) * 0.3) solid currentColor; }
+/* Sperrung auf dem Weg des Zuges (seit 1.95): rot wie die übrigen Warnungen */
+.wk-closure { color: #E3001B; }
+.mono .wk-closure { color: inherit; }
 .wk-line ~ .wk-pi { border-top: none; padding-top: calc(var(--u) * 0.2); }
 .wk-load-hoch .wl-word { color: #E3001B; }
 .portrait .wk-line { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

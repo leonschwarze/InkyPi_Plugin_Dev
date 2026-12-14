@@ -180,6 +180,7 @@ DEFAULTS = {
     "tripHome": "false",
     "tripBuffer": "5",
     "tripRainProb": "30",
+    "tripBikeMax": "30",   # längster Radweg in Minuten, 0 = keine Grenze (seit 1.92; Text, deshalb keine cfgVersion nötig)
     "tripMaxGap": "90",
     "tripLead": "120",
     "tripStart": "",

@@ -323,6 +323,7 @@
             <div class="st-field"><label for="tripStart">Startort</label><input type="text" id="tripStart" name="tripStart" class="form-input" placeholder="leer = Wetter-Ort; sonst Adresse oder 50.7374, 7.0982" /></div>
             <div class="st-line"><span>Ankunft</span><input type="number" min="0" max="60" step="1" id="tripBuffer" name="tripBuffer" class="form-input st-num" /><span>min vor Beginn</span></div>
             <div class="st-line"><span>Rad nur unter</span><input type="number" min="5" max="90" step="5" id="tripRainProb" name="tripRainProb" class="form-input st-num" /><span>% Regenrisiko</span></div>
+            <div class="st-line"><span>Rad nur bis</span><input type="number" min="0" max="240" step="5" id="tripBikeMax" name="tripBikeMax" class="form-input st-num" /><span>min je Weg (0 = ohne Grenze)</span></div>
             <label class="st-check"><input type="checkbox" class="db-check" name="tripHome" value="true" data-default="false" data-since="8"><span>Auch das Wetter auf dem Heimweg berücksichtigen</span></label>
             <div class="st-line"><span>Pause unter</span><input type="number" min="0" max="600" step="15" id="tripMaxGap" name="tripMaxGap" class="form-input st-num" /><span>min = eine Kette</span></div>
             <div class="st-hint">Termine mit kürzerer Pause gehören zusammen: kein Heimweg dazwischen, ein Verkehrsmittel für alle Wege.</div>
@@ -731,7 +732,7 @@
         reiseLead: '30', reiseBuffer: '5',
         laundryFrom: '17:00', laundryTo: '23:00',
         weiterStops: 'Bonn Hbf, Juridicum Bonn, Poppelsdorfer Platz',
-        tripBuffer: '5', tripRainProb: '30', tripMaxGap: '90', tripLead: '120',
+        tripBuffer: '5', tripRainProb: '30', tripBikeMax: '30', tripMaxGap: '90', tripLead: '120',
         tripSkip: 'Video, online, Zoom, Teams, Webex, Jitsi, Telefon',
         nightFrom: '23:00', nightTo: '06:00', weekFrom: '18:00', weekTo: '23:00', freeFrom: '18:00', freeTo: '22:00',
         newsFrom: '06:00', newsTo: '09:30', newsWeekendFrom: '08:00', newsWeekendTo: '10:30',

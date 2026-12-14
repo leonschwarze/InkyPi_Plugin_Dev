@@ -60,6 +60,7 @@ _BIKE = {}       # (von, nach) -> (gültig bis, Minuten)
 _TRANSIT = {}    # (von, nach, Ankunft) -> (gültig bis, Ergebnis)
 BIKE_TTL = 7 * 24 * 3600
 GEO_FAIL_TTL = 3600
+BIKE_MAX_DEFAULT = 30     # längster Radweg in Minuten, den die Anfahrt vorschlägt (Einstellung tripBikeMax, 0 = keine Grenze)
 GEO_CANDIDATES = 5        # Treffer der Ortssuche, aus denen der nahe gewählt wird (pick_nearby)
 NEARBY_KM = 40            # „in der Nähe von Zuhause“ für Orte, die Bonn oder eine 53xxx-Postleitzahl nennen
 PLAUSIBLE_FACTOR = 3      # eine Auskunft gilt als unglaubwürdig, wenn sie mehr als 3-mal so lang ist wie die Schätzung …
@@ -102,6 +103,7 @@ def read_config(opt, flag, home_lat, home_lon):
         "home_check": flag("tripHome"),
         "buffer": _int(opt("tripBuffer"), 5),
         "rain_prob": _int(opt("tripRainProb"), 30),
+        "bike_max": _int(opt("tripBikeMax"), BIKE_MAX_DEFAULT),   # Minuten je Weg; 0 = keine Grenze (seit 1.92)
         "max_gap": _int(opt("tripMaxGap"), 90),
         "lead": _int(opt("tripLead"), 120),
         "start": start,
@@ -266,6 +268,11 @@ def estimate(a, b, mode):
 def plausible(minutes, a, b):
     """Passt die Dauer einer ÖPNV-Auskunft zur Luftlinie? Wer in Bonn von A nach B will, braucht keine 4 Stunden."""
     return minutes <= estimate(a, b, "transit") * PLAUSIBLE_FACTOR + PLAUSIBLE_EXTRA
+
+
+def duration_text(minutes):
+    """95 -> '95 min', 310 -> '5 h 10 min'."""
+    return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h {minutes % 60:02d} min".replace(" 00 min", "")
 
 
 def _key(p):
@@ -444,6 +451,14 @@ def plan(events, records, now, tz, cfg, session=None):
             if p:
                 reason = dict(p, where=leg["ev"]["title"], first=leg is legs[0])
                 break
+        if reason is None and cfg["bike_max"]:  # zu weit für das Rad: Bus und Bahn für die ganze Kette
+            for leg in legs:
+                if leg["arrive"] < now or leg["bike_min"] <= cfg["bike_max"]:
+                    continue
+                reason = {"kind": "weit", "text": f"Rad {duration_text(leg['bike_min'])}, zu weit", "dt": leg["bike_dep"],
+                          "where": leg["ev"]["title"], "first": leg is legs[0]}
+                logger.info("Anfahrt: ÖPNV statt Rad – Radweg %s, Grenze %d min", duration_text(leg["bike_min"]), cfg["bike_max"])
+                break
         if reason is None and cfg["home_check"]:
             p = bike_problem(records, *home_leg, cfg["rain_prob"])
             if p:
@@ -521,6 +536,8 @@ def why(legs, mode, reason, home_leg, cfg):
     nxt = [f"{l['ev']['title']} {hm(l['ev']['start'])}" for l in legs[1:3]]
     if mode == "bike":
         parts = ["trocken auf allen Wegen" if (nxt or cfg["home_check"]) else "trocken"]
+    elif reason["kind"] == "weit":  # Grund nur im Log (Leons Wunsch, 1.92), nicht im Bild
+        parts = []
     else:
         parts = [reason["text"] + (" (Heimweg)" if reason.get("home") else "")]
     if nxt:  # Grund zuerst: Er erklärt die Wahl und darf nicht abgeschnitten werden

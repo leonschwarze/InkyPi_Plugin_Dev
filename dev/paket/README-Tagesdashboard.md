@@ -30,7 +30,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Kleidungsempfehlung | Was heute anzuziehen ist, mit Vergleich zu gestern | an |
 | Termine | Nextcloud-Kalender, abgesagte Einladungen ausgeblendet, „Feierabend“-Zeile | an |
 | Wetter am Zielort | Wetter bei Terminen ab 30 km Entfernung | an |
-| Anfahrt | Wann man losmuss, Rad oder ÖPNV | aus |
+| Anfahrt | Wann man losmuss, Rad oder ÖPNV (Rad nur bei trockenem Wetter und bis zu einer einstellbaren Höchstdauer, Standard 30 Minuten je Weg) | aus |
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
 | Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später; die Fahrten des nächsten Tages stehen auch im Nachtbild und in der Wochenvorschau | an |
 | Plan B beim Zug | Warnkarte mit Überschrift nach Anlass („Streckenstörung“, „Zugausfall“, „Verspätung“), großer spätester Aufbruchzeit und Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“; mit QR-Code zur Verbindungssuche der Bahn (Navigator); Alternativen mit Risikozuschlag, wenn die Strecke ab ihrem Einstieg gestört ist (die Zugkarte entfällt währenddessen) | an |

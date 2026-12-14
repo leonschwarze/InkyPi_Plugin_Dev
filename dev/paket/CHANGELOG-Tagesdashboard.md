@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.92] – Höchstdauer für Radwege
+### FEATURE
+- Neue Einstellung „Rad nur bis … min je Weg“ (Standard 30, 0 = ohne Grenze): Ist ein noch ausstehender Weg der Kette mit dem Rad länger, fährt die Anfahrt die ganze Kette mit Bus und Bahn, wie bei Regen. Der Grund steht nur im Log („Anfahrt: ÖPNV statt Rad – Radweg 5 h, Grenze 30 min“), nicht im Bild. Regen und Wind gehen vor. (Einstellungen → Anfahrt)
+### DOKU
+- Neuer Test `dev/test_anfahrt_rad.py` (Grenze, Kette, Hilfsfunktion für Dauertexte).
+### UPGRADE
+- Keine neue Checkbox, `cfgVersion` bleibt 35; neu speichern ist nicht nötig (ohne Eintrag gilt 30 Minuten). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.91] – Wetterstörung: alte Daten statt Fehlerkasten
 ### FEATURE
 - Fällt nur das Wetter aus (z. B. Bright Sky antwortet mit 502), zeichnet das Dashboard das zuletzt gute Wetter weiter; der Kopf nennt es: „● Wetter seit 15:07 · Daten von 14:32“. Der Rückfall gilt bis 12 Stunden, nur für denselben Tag und nur, wenn genug Tage gespeichert sind (die Wochenvorschau braucht 8). (Statusanzeige)

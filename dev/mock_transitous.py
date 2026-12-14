@@ -72,6 +72,50 @@ def _plan_dus(now, scenario):
     return {"itineraries": [ice, umsteigen, eigener, spaeter, gestrichen], "direct": []}
 
 
+def _plan_sperrung(day, scenario):
+    """Plan B bei gesperrtem Köln Hbf (seit 1.93): Verbindungen von zu Hause nach Düsseldorf Hbf am Morgen des Tages `day`
+    (Berliner Ortszeit). Die Zwischenhalte (`intermediateStops`) sind erfunden, aber so, wie MOTIS sie liefert (Orte mit Namen).
+    sperrung: ICE und RB 48 über Köln Hbf (müssen herausfallen), dazu S 13 + RE 1 über Köln Messe/Deutz (bleibt);
+    ungeprueft: dieselben Verbindungen ohne Zwischenhalte (Transitous liefert sie nicht); vollsperr: alle über Köln Hbf."""
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("Europe/Berlin")
+
+    def t(h, m):
+        return _iso(day.replace(hour=h, minute=m, second=0, microsecond=0, tzinfo=tz))
+
+    def stops(*names):
+        return [{"name": n} for n in names]
+
+    def ride(mode, short, h, m, frm, to, via, sched=None, **extra):
+        leg = {"mode": mode, "routeShortName": short, "startTime": t(h, m), "scheduledStartTime": t(*(sched or (h, m))),
+               "realTime": True, "from": {"name": frm}, "to": {"name": to}}
+        if scenario != "ungeprueft":
+            leg["intermediateStops"] = stops(*via)
+        leg.update(extra)
+        return leg
+    ice = {"startTime": t(7, 52), "endTime": t(9, 7), "transfers": 1, "legs": [
+        {"mode": "WALK", "duration": 240},
+        ride("TRAM", "66", 7, 56, "Bonn, Rosental", "Siegburg/Bonn", ["Bonn, Ramersdorf"]),
+        ride("HIGHSPEED_RAIL", "ICE 521", 8, 21, "Siegburg/Bonn", "Düsseldorf Hbf", ["Köln Messe/Deutz", "Köln Hbf"])]}
+    rb48 = {"startTime": t(7, 50), "endTime": t(9, 3), "transfers": 1, "legs": [
+        {"mode": "WALK", "duration": 300},
+        ride("BUS", "62", 7, 55, "Bonn, Rosental", "Bonn Hbf", []),
+        ride("REGIONAL_RAIL", "RB 48", 8, 9, "Bonn Hbf", "Köln Hbf", ["Roisdorf", "Brühl"]),
+        ride("REGIONAL_RAIL", "RE 1", 8, 33, "Köln Hbf", "Düsseldorf Hbf", ["Köln Messe/Deutz", "Leverkusen Mitte"])]}
+    umweg = {"startTime": t(7, 41), "endTime": t(9, 21), "transfers": 2, "legs": [
+        {"mode": "WALK", "duration": 240},
+        ride("TRAM", "66", 7, 45, "Bonn, Rosental", "Siegburg/Bonn", ["Bonn, Ramersdorf"]),
+        ride("SUBURBAN", "S 13", 8, 15, "Siegburg/Bonn", "Köln Messe/Deutz", ["Troisdorf", "Köln/Bonn Flughafen", "Köln Frankfurter Str."]),
+        ride("REGIONAL_RAIL", "RE 1", 8, 36, "Köln Messe/Deutz", "Düsseldorf Hbf", ["Köln-Mülheim", "Leverkusen Mitte"])]}
+    eigener = {"startTime": t(7, 50), "endTime": t(9, 6), "transfers": 0, "legs": [
+        {"mode": "WALK", "duration": 300},
+        ride("BUS", "62", 7, 55, "Bonn, Rosental", "Bonn Hbf", []),
+        ride("REGIONAL_RAIL", "RE5", 8, 11, "Bonn Hbf", "Düsseldorf Hbf", ["Köln Hbf", "Köln Messe/Deutz"], sched=(8, 4))]}
+    if scenario == "vollsperr":
+        return {"itineraries": [ice, rb48, eigener], "direct": []}
+    return {"itineraries": [ice, rb48, umweg, eigener], "direct": []}
+
+
 def _plan_koeln(now, scenario):
     """Plan B für die RB 48 (seit 1.85): Verbindungen von zu Hause nach Köln Hbf, Uhrzeiten fest für den Morgen am
     Renderdatum. beide: ICE ab Siegburg/Bonn (an 9:20) und RE 5 (an 9:31); ice: nur der ICE; nichts: nur die RB 48
@@ -113,6 +157,12 @@ def install(now, anfahrt, fail=None):
             pos = PLACES.get(key)
             return [{"lat": pos[0], "lon": pos[1], "name": params["text"]}] if pos else []
         to = tuple(float(x) for x in params["toPlace"].split(","))
+        if abs(to[0] - 51.22) < 1e-3 and params.get("arriveBy") != "true" \
+                and os.environ.get("DEV_PLANB") in ("sperrung", "ungeprueft", "vollsperr"):
+            from datetime import datetime as _dt
+            from zoneinfo import ZoneInfo
+            when = _dt.fromisoformat(params["time"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Berlin"))
+            return _plan_sperrung(when, os.environ["DEV_PLANB"])
         if abs(to[0] - 51.22) < 1e-3 and params.get("arriveBy") != "true":
             return _plan_dus(now, os.environ.get("DEV_PLANB", "beide"))
         if abs(to[0] - 50.9432) < 1e-3 and params.get("arriveBy") != "true" and os.environ.get("DEV_PLANB"):

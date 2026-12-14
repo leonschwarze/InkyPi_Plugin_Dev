@@ -124,7 +124,7 @@ def main():
     ap.add_argument("--alt-lage", choices=["ruhig", "strecke"], default="ruhig",
                     help="Tagesdashboard mit --planb: Lage ab Siegburg/Bonn für den Risikozuschlag der Alternativen (seit 1.88; "
                          "ruhig = dort läuft alles, strecke = wie in Bonn Hbf)")
-    ap.add_argument("--planb", choices=["beide", "ice", "nichts", "down"],
+    ap.add_argument("--planb", choices=["beide", "ice", "nichts", "down", "sperrung", "ungeprueft", "vollsperr"],
                     help="Tagesdashboard mit --train: simulierte Verbindungen für Plan B (dev/mock_transitous.py, seit 1.83); "
                          "Zeit z. B. 07:42, dazu --train stark")
     ap.add_argument("--reise", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "down"],
@@ -134,7 +134,7 @@ def main():
                     help="mit --reise: ice = Navigator-Export ICE 316 ab Köln Hbf (Standard); rb48 = Regionalzug RB 48 ab "
                          "Bonn Hbf 8:54 im Format Zug:/Abfahrt:/Ankunft: (seit 1.85, Zeit z. B. 08:35; mit --planb Plan B nach Köln)")
     ap.add_argument("--strecke", default="ruhig", choices=["ruhig", "stoerung", "gesperrt", "baustelle", "behoben",
-                                                          "beides", "down"],
+                                                          "beides", "sperrung", "down"],
                     help="Tagesdashboard mit --train: simulierte Streckenmeldungen der VRR-Auskunft (dev/mock_vrr.py)")
     ap.add_argument("--news", choices=["normal", "ohnega", "keine"], default="normal",
                     help="Tagesdashboard: simulierte Nachrichten-Feeds (sichtbar werktags 6–9:30, Sa/So 8–10:30)")

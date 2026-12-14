@@ -10,6 +10,9 @@ Szenarien (render.py --strecke ...):
   baustelle  Baustelle Düsseldorf–Köln-Mülheim bis 4.12. (echter Text)
   behoben    Reparatur zw. Köln Hbf und Köln Messe/Deutz beendet, vor 20 Minuten
   beides     stoerung + baustelle
+  sperrung   Vollsperrung Köln Hbf 8.1.2027 21:00 – 19.1.2027 21:00 als „Vorankündigung“ (ZTP-PROD), dazu eine doppelte
+             Meldung der Bahn (DBProd) und Meldungen, die NICHT zählen dürfen (S-Bahn, Aufzug, nur eine Stadt, andere Zeit)
+             (seit 1.93, sperrung.py; dev/test_sperrung.py)
   down       Auskunft nicht erreichbar
 
 Immer dabei (dürfen nie erscheinen): RE 5 in Hessen und Hamburg (DBProd), Großbaustelle
@@ -23,7 +26,7 @@ from datetime import timedelta, timezone
 
 import requests
 
-SCENARIOS = ["ruhig", "stoerung", "gesperrt", "baustelle", "behoben", "beides", "down"]
+SCENARIOS = ["ruhig", "stoerung", "gesperrt", "baustelle", "behoben", "beides", "sperrung", "down"]
 
 RRX = [{"id": "ddb:90RE5: :H:", "name": "Regionalzug RE5", "number": "RE5",
         "operator": {"id": "X1", "name": "National Express"}, "destination": {"name": "Koblenz Hauptbahnhof"},
@@ -125,6 +128,40 @@ def answer(now, scenario):
                            "Reparatur am Signal zw. Köln Hbf und Köln Messe/Deutz beendet. Vereinzelt kann es noch "
                            "zu Verspätungen kommen.", now - timedelta(minutes=20),
                            [(now - timedelta(minutes=20), now + timedelta(hours=1))], RRX))
+    if scenario == "sperrung":
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Berlin")
+        a, b = now.replace(year=2027, month=1, day=8, hour=21, minute=0, second=0, microsecond=0), \
+            now.replace(year=2027, month=1, day=19, hour=21, minute=0, second=0, microsecond=0)
+        a, b = a.astimezone(tz), b.astimezone(tz)
+        infos += [
+            _info("ZTP-PROD-910001", "ZTP-PROD", "Vorankündigung: Sperrung Köln Hbf",
+                  "<p>Vom 08.01.2027 (21:00 Uhr) bis zum 19.01.2027 (21:00 Uhr) ist der Kölner Hauptbahnhof für den Regional- "
+                  "und Fernverkehr voll gesperrt. Die Züge der Linien RE 1, RE 5 und RE 6 werden umgeleitet oder fallen aus.</p>",
+                  now - timedelta(days=30), [(a, b)], RRX + [_line("RE1", "Aachen Hbf")]),
+            _info("DBProd-2800001", "DBProd", "Bauarbeiten.",
+                  "Bauarbeiten: Vollsperrung Köln Hbf. Die Züge der Linie RE 5 fahren ab Köln Messe/Deutz und Leverkusen Mitte "
+                  "nicht bis Köln Hbf. Ersatzverkehr mit Bussen.",
+                  now - timedelta(days=20), [(a, b)], RRX),
+            _info("ZTP-PROD-910002", "ZTP-PROD", "Sperrung Köln Hbf tief (S-Bahn)",
+                  "Die S-Bahn-Gleise im Kölner Hbf sind wegen Bauarbeiten gesperrt. Betroffen: S 6, S 11, S 12.",
+                  now - timedelta(days=5), [(a, b)], [_line("S6", "Essen Hbf"), _line("S11", "Düsseldorf Flughafen")]),
+            _info("ZTP-PROD-910003", "ZTP-PROD", "Aufzug am Gleis 5 in Köln Hbf gesperrt",
+                  "Der Aufzug zu Gleis 5 in Köln Hbf ist bis zum 31.01.2027 außer Betrieb.",
+                  now - timedelta(days=3), [(a, now.replace(year=2027, month=1, day=31))], []),
+            _info("ZTP-PROD-910004", "ZTP-PROD", "Gleis 3 in Köln Messe/Deutz gesperrt",
+                  "Wegen Gleisbauarbeiten ist Gleis 3 in Köln Messe/Deutz gesperrt. Die Züge halten an Gleis 4.",
+                  now - timedelta(days=3), [(a, b)], RRX),
+            _info("ZTP-PROD-910005", "ZTP-PROD", "Sperrung der Innenstadt in Köln am Rosenmontag",
+                  "Wegen des Rosenmontagszuges sind Straßen in Köln gesperrt. Zugverkehr bleibt unverändert.",
+                  now - timedelta(days=3), [(a, b)], RRX),
+            _info("ZTP-PROD-910006", "ZTP-PROD", "Vorankündigung: Sperrung Köln Hbf im März",
+                  "Vom 12.03.2027 bis zum 14.03.2027 ist der Kölner Hauptbahnhof gesperrt.",
+                  now - timedelta(days=3), [(now.replace(year=2027, month=3, day=12), now.replace(year=2027, month=3, day=14))], RRX),
+            _info("ZTP-PROD-910007", "ZTP-PROD", "Sperrung Düsseldorf Flughafen",
+                  "Der Bahnhof Düsseldorf Flughafen ist gesperrt. Die RE 5 endet in Düsseldorf Hbf.",
+                  now - timedelta(days=3), [(a, b)], []),
+        ]
     return {"version": "11.0.6.72", "timestamp": _iso(now), "infos": {"current": infos, "affected": {}}}
 
 

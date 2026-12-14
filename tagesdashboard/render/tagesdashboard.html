@@ -273,11 +273,12 @@
   <section class="nt-agenda">
     <div class="nt-h">Termine</div>
     {% if night.train %}<div class="nt-ev"><span class="nt-pill">{{ night.train }}</span><span class="nt-title">{{ night.train_from }}</span></div>{% endif %}
+    {% if night.closure %}<div class="nt-closure"><svg class="nt-warn" viewBox="0 0 22 20" aria-hidden="true"><path d="M11 1 L21 19 H1 Z" fill="#FFE500" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><rect x="10" y="7" width="2" height="6" fill="#000"/><rect x="10" y="14.5" width="2" height="2" fill="#000"/></svg><span>{{ night.closure }}</span></div>{% endif %}
     {% for it in night.all_day %}<div class="nt-allday" style="background: {{ it.color }}; color: {{ it.fg }};">{{ it.title }}</div>{% endfor %}
     {% for it in night.events %}
     <div class="nt-ev"><span class="nt-bar" style="background: {{ it.color }};"></span><span class="nt-time">{{ it.short }}</span><span class="nt-title">{{ it.title }}{% if it.location %}<small>{{ it.location }}</small>{% endif %}</span></div>
     {% endfor %}
-    {% if not night.events and not night.all_day and not night.train %}<div class="nt-none">{{ 'Kalender nicht erreichbar' if night.no_calendar else 'Keine Termine' }}</div>{% endif %}
+    {% if not night.events and not night.all_day and not night.train and not night.closure %}<div class="nt-none">{{ 'Kalender nicht erreichbar' if night.no_calendar else 'Keine Termine' }}</div>{% endif %}
     {% if night.more %}<div class="nt-more" data-n="{{ night.more }}">+ {{ night.more }} weitere</div>{% endif %}
     {% if view_error %}<div class="nt-err">{{ view_error }}</div>{% endif %}
   </section>
@@ -628,17 +629,24 @@
     <!-- Plan B (seit 1.83): Ausweichverbindung, wenn der Pendelzug wackelt -->
     <div class="planb{% if planb.qr %} pb-has-qr pb-right{{ '' if orientation == 'portrait' else ' pb-narrow' }}{% endif %}">
       <!-- Kopf (seit 1.87): rote Leiste mit Warndreieck, Anlass und dem geplanten Zug -->
-      <div class="pb-bar">
+      <div class="pb-bar{% if planb.closure %} pb-closure{% endif %}">
         <svg class="pb-warn" viewBox="0 0 22 20" aria-hidden="true"><path d="M11 1 L21 19 H1 Z" fill="#FFE500" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><rect x="10" y="7" width="2" height="6" fill="#000"/><rect x="10" y="14.5" width="2" height="2" fill="#000"/></svg>
         <span class="pb-title">{{ planb.title }}</span><span class="pb-plan">{% for part in planb.plan.split(' · ') %}<span class="pb-pp">{{ part }}</span> {% endfor %}</span>
       </div>
+      {% if planb.closure and not planb.rows and planb.problem %}
+      <!-- Sperrung ohne geprüfte Alternative (seit 1.93): keine Verbindung raten, zur Suche der Bahn schicken (QR darunter) -->
+      <div class="pb-hero pb-unchecked"><div class="pb-go">
+        <div class="tr-sub">{{ planb.problem.split(',')[0] }}</div>
+        <div class="pb-unk">{{ planb.problem.split(',')[1].strip() if ',' in planb.problem else '' }}</div>
+      </div></div>
+      {% endif %}
       {% for r in planb.rows %}
       {% if loop.first %}
       <div class="pb-hero">
         <div class="pb-go">
           <div class="tr-sub">Aufbruch spätestens</div>
           <div class="pb-gotime">{{ r.go }}</div>
-          <div class="tr-sub">{{ 'jetzt' if r.wait <= 0 else 'in ' ~ r.wait ~ ' min' }}{% if r.how %} · {{ r.how }}{% endif %}</div>
+          <div class="tr-sub">{{ r.wait_text or ('jetzt' if r.wait <= 0 else 'in ' ~ r.wait ~ ' min') }}{% if r.how %} · {{ r.how }}{% endif %}</div>
         </div>
       {% endif %}
       <div class="pb-row pb-{{ r.kind }}">
@@ -662,7 +670,7 @@
       {% endif %}
       {% endfor %}
       {% if planb.detail or planb.guarantee %}<div class="tr-sub pb-detail">{{ planb.detail }}{% if planb.detail and planb.guarantee %} · {% endif %}{% if planb.guarantee %}Garantie greift{% endif %}</div>{% endif %}
-      {% if planb.problem %}<div class="tr-sub pb-problem">{{ planb.problem }}</div>{% endif %}
+      {% if planb.problem and not (planb.closure and not planb.rows) %}<div class="tr-sub pb-problem">{{ planb.problem }}</div>{% endif %}
       {% if planb.qr %}
       <!-- QR-Code (seit 1.86): Verbindungssuche der Bahn mit Start, Ziel und Abfahrt der ersten Zeile -->
       <div class="pb-qrbox">

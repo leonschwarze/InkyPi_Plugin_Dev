@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="35" />
+<input type="hidden" name="cfgVersion" value="36" />
 
 <div class="st">
 
@@ -292,6 +292,11 @@
             <div class="st-sub" data-parent="trainPlanB">
                 <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanBQr" value="true" data-default="true" data-since="35"><span>QR-Code unter Plan B: öffnet die Verbindungssuche der Bahn (DB Navigator) mit Start, Ziel und Abfahrt der ersten Zeile</span></label>
                 <div class="st-hint">Der Code führt zur Suche der Bahn ab dem Bahnhof, an dem du in den ersten Zug steigst, bis zum Ausstieg – nicht zu genau dieser Verbindung (deren Kennung vergibt nur die Bahn). Mit installiertem DB Navigator öffnet ihn das Handy dort, sonst im Browser.</div>
+            </div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="trainClosure" value="true" data-default="true" data-since="36"><span>Sperrungen auf dem Weg erkennen: ab 18 Uhr am Vorabend Plan B mit Aufbruchzeit, im Nachtbild ein Hinweis</span></label>
+            <div class="st-sub" data-parent="trainClosure">
+                <div class="st-field"><label for="trainClosureKnown">Bekannte Sperrung (Rückfall)</label><textarea id="trainClosureKnown" name="trainClosureKnown" class="form-input" rows="2" placeholder="Köln Hbf; 8.1.2027 21:00 – 19.1.2027 21:00"></textarea></div>
+                <div class="st-hint">Normalerweise findet das Dashboard Sperrungen selbst im Feed der Verbundauskunft – auch als „Vorankündigung“ und als Meldung der Bahn. Streng gefiltert: nur ein Bahnhof auf dem Weg des Zuges, nur Sperrung, Haltausfall, Umleitung oder Ersatzverkehr (kein Aufzug, keine Rolltreppe, kein einzelnes Gleis), nicht nur S-Bahn, nur an Tagen mit Zug (fester Pendelzug oder Zug aus dem Kalender, beide gleich). Steht eine Sperrung nie im Feed, trägst du sie hier ein: eine Zeile je Sperrung, „Bahnhof; von – bis“. Sie läuft durch dieselben Filter. Die Entscheidungen stehen im Journal (Suchwort „Sperrung“).</div>
             </div>
             <details class="st-why">
                 <summary>So wird entschieden (Plan B)</summary>
@@ -1045,7 +1050,7 @@
         const near = nearBonn(saved.latitude ?? '', saved.longitude ?? '');
         document.getElementById('newsBonnFilter').value = ('newsBonnFilter' in saved) ? saved.newsBonnFilter : (near ? '/bonn/' : '');
         ['latitude', 'longitude', 'customTitle', 'uvCity', 'nextcloudUrl', 'username', 'passwordKey', 'calendars',
-         'tripStart', 'tripPlaces', 'pollenRegion', 'wahlTag', 'homeState'].forEach(id => {
+         'tripStart', 'tripPlaces', 'trainClosureKnown', 'pollenRegion', 'wahlTag', 'homeState'].forEach(id => {
             document.getElementById(id).value = saved[id] ?? '';
         });
         Object.entries(DEFAULTS).forEach(([id, def]) => {

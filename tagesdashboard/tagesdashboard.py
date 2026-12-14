@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb, streckenlage)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb, streckenlage)
+                                        planb, streckenlage, sperrung)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -153,6 +153,8 @@ DEFAULTS = {
     "trainRoute": "true",       # Streckenmeldungen der VRR-Auskunft (seit cfgVersion 12)
     "trainPlanB": "true",       # Plan B bei Störung oder Verspätung (seit cfgVersion 34)
     "trainPlanBQr": "true",     # QR-Code zur Verbindungssuche der Bahn unter Plan B (seit cfgVersion 35)
+    "trainClosure": "true",     # Sperrung auf dem Weg erkennen, Vorabend-Karte und Nachtbild-Hinweis (seit cfgVersion 36)
+    "trainClosureKnown": "",    # eigene Sperrung als Rückfall: „Köln Hbf; 8.1.2027 21:00 – 19.1.2027 21:00“ (leer erlaubt)
     # Zugfahrten aus dem Kalender (seit cfgVersion 33)
     "reiseEnabled": "true", "reiseLead": "30", "reiseBuffer": "5",
     # Nachrichten (seit cfgVersion 3)
@@ -296,8 +298,9 @@ SINCE_VERSION["grussEnabled"] = 31
 SINCE_VERSION["fotoEnabled"] = 32
 SINCE_VERSION["trainPlanB"] = 34
 SINCE_VERSION["trainPlanBQr"] = 35
+SINCE_VERSION["trainClosure"] = 36
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 35  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 36  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -408,7 +411,7 @@ class Tagesdashboard(BasePlugin):
         if key in self.BONN_ONLY and not settings.get(key) and not (key == "newsBonnFilter" and key in settings) \
                 and not ort.is_bonn(*self.home_position(settings)):
             return ""
-        if key in ("newsBonnFilter", "tripStart", "tripPlaces", "birthdays", "grussCards") and key in settings:  # leer ist erlaubt
+        if key in ("newsBonnFilter", "tripStart", "tripPlaces", "trainClosureKnown", "birthdays", "grussCards") and key in settings:  # leer ist erlaubt
             return settings[key]
         if "cfgVersion" in settings and DEFAULTS.get(key) in ("true", "false"):
             saved = int(settings["cfgVersion"]) if str(settings["cfgVersion"]).isdigit() else 1
@@ -835,11 +838,21 @@ class Tagesdashboard(BasePlugin):
             news_cfg["local"] = self.home_label(weather)
             params["news"] = nachrichten.load(news_cfg, now)
             params["news_sources"] = list(dict.fromkeys(it["source"] for g in params["news"] for it in g["items"]))
+        # ---- Sperrung auf dem Weg des nächsten Zuges (seit 1.93, sperrung.py): ab 18 Uhr am Vorabend Plan B mit
+        # Aufbruchzeit, im Nachtbild ein Hinweis; feste Pendelzüge und Kalenderzüge werden gleich behandelt ----
+        closure_hit = None
+        if flag("trainClosure") and mode in ("normal", "night") and (train_cfg or reise_cfg):
+            closure_hit = sperrung.find(now, tz, train_cfg, (lambda day: reise.first_on(events, day)) if reise_cfg else None,
+                                        reise_cfg, known=opt("trainClosureKnown"))
         if train_now:
             params["train"] = bahn.load(reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg, now, tz,
                                         client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                         api_key=device_config.load_env_key("DB_API_KEY"))
-            if planb.read_config(flag) and params["train"].get("state") not in ("unknown", "gone"):
+            closure_card = (self.closure_plan(closure_hit, now, tz, params["train"], settings, flag, device_config)
+                            if closure_hit and mode == "normal" else None)
+            if closure_card:
+                params["planb"] = closure_card
+            elif planb.read_config(flag) and params["train"].get("state") not in ("unknown", "gone"):
                 # Plan B (seit 1.83); die Streckenlage (seit 1.84) wertet OpenBoards/IRIS für alle Züge der Strecke aus
                 plan_cfg = reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg
                 lage = streckenlage.load(requests.Session(), plan_cfg, bahn.planned_time(plan_cfg, now, tz), now, tz,
@@ -852,6 +865,9 @@ class Tagesdashboard(BasePlugin):
                                               lage=lage, qr=planb.read_qr(flag),
                                               client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                               api_key=device_config.load_env_key("DB_API_KEY"))
+        elif closure_hit and mode == "normal":
+            # Vorabend oder früher Morgen, noch kein Zugfenster: nur die Karte zur Sperrung
+            params["planb"] = self.closure_plan(closure_hit, now, tz, None, settings, flag, device_config)
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None
@@ -1023,6 +1039,8 @@ class Tagesdashboard(BasePlugin):
                               peaks=bool(snow_data) and mode == "night" and schnee.peaks(
                                   snow_data, now, ansichten.window_end(now, *night_win) if night_win else now + timedelta(hours=7)))
 
+        if closure_hit and mode == "night" and params.get("night") is not None:
+            params["night"]["closure"] = sperrung.night_text(closure_hit, now, tz)  # Hinweis im Nachtbild (seit 1.93)
         # Meilenstein der Nacht (Frost, Tropennacht) vorn in der Himmelszeile (seit 1.41)
         if clim and mode == "night" and flag("mileEnabled") and (params.get("night") or {}).get("art"):
             try:
@@ -1058,6 +1076,7 @@ class Tagesdashboard(BasePlugin):
             quiet_until = now + timedelta(minutes=int(quiet) if quiet.isdigit() else 15)
             edges = [bahn.next_window_start(now, train_cfg)] if train_cfg else []
             edges += [reise.next_start(now)] if reise_cfg else []  # Fenster der nächsten Kalenderfahrt (seit 1.79)
+            edges += [sperrung.next_notice(now)] if flag("trainClosure") else []  # ab 18 Uhr kann der Sperrungs-Hinweis erscheinen (seit 1.93)
             edges += nachrichten.boundaries(now, news_cfg) if news_cfg else []
             edges += waesche.boundaries(now, *laundry_win) if laundry_win else []
             edges += ansichten.boundaries(now, *night_win) if night_win else []
@@ -1455,6 +1474,35 @@ class Tagesdashboard(BasePlugin):
             return None
         a, b = bahn.parse_hhmm(opt("freeFrom")), bahn.parse_hhmm(opt("freeTo"))
         return (a, b) if a and b and a != b else ansichten.EVENING
+
+    def closure_plan(self, hit, now, tz, live_train, settings, flag, device_config):
+        """Plan-B-Karte zur Sperrung `hit` (sperrung.find) oder None; wirft nie einen Fehler (seit 1.93).
+
+        Ist der Zug schon im Zugfenster (`live_train` von bahn.load, derselbe Zug), gilt dessen Live-Status und die
+        echte Uhrzeit. Sonst – am Vorabend oder früh am Morgen – wird der Plan des Zuges für morgen geladen
+        (Fahrplan reicht etwa einen Tag voraus) und die Verbindungen werden ab kurz vor der Abfahrt gesucht; kennt die
+        Bahn den Zug noch nicht, bleibt eine Zug-Attrappe „planmäßig“."""
+        try:
+            cfg, dep = hit["cfg"], hit["dep"]
+            search = max(now, dep - timedelta(minutes=sperrung.PREVIEW_MIN))
+            client, key = device_config.load_env_key("DB_CLIENT_ID"), device_config.load_env_key("DB_API_KEY")
+            train = live_train if (live_train and live_train.get("label") == cfg["label"]
+                                   and live_train.get("planned") == bahn.hm(dep)) else None
+            if train is None:
+                train = bahn.load(cfg, search, tz, client_id=client, api_key=key)
+                if train.get("state") in ("unknown", "gone"):
+                    train = {"label": cfg["label"], "planned": bahn.hm(dep), "actual": bahn.hm(dep), "dest": "",
+                             "platform": "", "platform_changed": False, "note": "", "delay": 0, "state": "ok",
+                             "badge": "", "arrival": None, "alerts": []}
+            info = sperrung.card_info(hit, now)
+            info["now"] = now
+            logger.info("Sperrung: Karte für %s %s (%s)", cfg["label"], bahn.hm(dep),
+                        "Vorabend" if info["evening"] else "heute")
+            return planb.build(train, cfg, search, tz, self.home_position(settings), qr=planb.read_qr(flag),
+                               client_id=client, api_key=key, closure=info)
+        except Exception:  # Zusatzfunktion: nie das ganze Bild gefährden
+            logger.exception("Sperrung: Karte konnte nicht gebaut werden")
+            return None
 
     def special_view(self, params, mode, now, tz, events, weather, train_cfg, cal_error, art=False, night_end=None,
                      moon_cat=False, meteors=False, eclipses=False, planets=False, iss_pos=None, river=None,

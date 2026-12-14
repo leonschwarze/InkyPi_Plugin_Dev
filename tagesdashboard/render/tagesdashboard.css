@@ -364,6 +364,12 @@
 .pb-warn { flex: 0 0 auto; width: calc(var(--u) * 2.9); height: calc(var(--u) * 2.6); }
 .pb-title { flex: 0 0 auto; font-size: calc(var(--u) * 2.5); font-weight: bold; line-height: 1.1; white-space: nowrap; }
 .pb-plan { flex: 1 1 auto; min-width: 0; text-align: right; font-size: calc(var(--u) * 1.6); line-height: 1.05; }
+/* Sperrung (seit 1.93): der Titel ist länger („Vorabend: Köln Hbf gesperrt“); der geplante Zug rutscht in eine zweite Zeile */
+.pb-closure { flex-wrap: wrap; row-gap: 0; }
+.pb-closure .pb-title { font-size: calc(var(--u) * 2.2); }
+.pb-closure .pb-plan { flex: 1 0 100%; text-align: left; font-size: calc(var(--u) * 1.5); }
+.pb-unchecked .pb-go { max-width: none; }
+.pb-unk { font-size: calc(var(--u) * 2.4); font-weight: bold; line-height: 1.1; white-space: normal; }
 .pb-pp { display: inline-block; white-space: nowrap; }
 .pb-pp + .pb-pp { font-weight: bold; margin-left: calc(var(--u) * 0.4); }
 .pb-hero { display: flex; align-items: center; gap: calc(var(--u) * 1.4); min-width: 0; }
@@ -524,6 +530,11 @@
 .nt-title { min-width: 0; display: flex; flex-direction: column; }
 .nt-title small { font-size: calc(var(--u) * 1.9); }
 .nt-pill { background: #000; color: #fff; border-radius: calc(var(--u) * 0.5); padding: 0 calc(var(--u) * 0.6); flex: 0 0 auto; }
+/* Sperrung auf dem Weg des nächsten Zuges (seit 1.93): fett, mit Warndreieck; in Schwarzweiß trägt der Rand die Warnung */
+.nt-closure { display: flex; align-items: center; gap: calc(var(--u) * 0.8); margin-top: calc(var(--u) * 0.6); padding: calc(var(--u) * 0.4) calc(var(--u) * 0.8);
+  border-left: calc(var(--u) * 0.5) solid #E3001B; font-size: calc(var(--u) * 2.3); font-weight: bold; line-height: 1.15; }
+.nt-warn { flex: 0 0 auto; width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.5); }
+.mono .nt-closure { border-left-color: currentColor; }
 .nt-allday { align-self: flex-start; border-radius: calc(var(--u) * 0.5); padding: calc(var(--u) * 0.1) calc(var(--u) * 0.8); font-size: calc(var(--u) * 2.3); }
 .nt-none { font-size: calc(var(--u) * 2.6); }
 .nt-more, .nt-err { font-size: calc(var(--u) * 2); }

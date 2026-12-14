@@ -439,6 +439,16 @@ DB_CASES.update({
     "v35 Plan B an, QR an": {**_V33, "cfgVersion": "35", "trainPlanB": "true", "trainPlanBQr": "true"},
 })
 
+# 1.93: Sperrungen erkennen (cfgVersion 36) – bei v35 unbekannt, also Standard an; bei v36 abgewählt = aus; Text bleibt erhalten
+_V35 = {**DB_CASES["v35 Plan B an, QR an"]}
+DB_CASES.update({
+    "v35 Sperrung noch unbekannt": dict(_V35),
+    "v36 Sperrung aus": {**_V35, "cfgVersion": "36", "trainClosure": None},
+    "v36 Sperrung an, bekannte Sperrung": {**_V35, "cfgVersion": "36", "trainClosure": "true",
+                                          "trainClosureKnown": "Köln Hbf; 8.1.2027 21:00 – 19.1.2027 21:00"},
+    "v36 Sperrung an, Text leer": {**_V35, "cfgVersion": "36", "trainClosure": "true", "trainClosureKnown": ""},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

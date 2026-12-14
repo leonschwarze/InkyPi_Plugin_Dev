@@ -209,6 +209,7 @@ def parse_itineraries(data, tz, now, own_line, own_planned):
             continue
         feeder = first if first is not board else None
         out.append({"go": go, "arr": arr, "eff": arr, "risk": 0, "lage": None,
+                    "stops": ride_stops(rides), "stops_known": all("intermediateStops" in l for l in rides),
                     "board_rail": board.get("mode") in RAIL_MODES, "long": long_leg is not None,
                     "line": anfahrt.line_name(board), "board_dep": board_dep,
                     "board": (board.get("from") or {}).get("name") or "",
@@ -220,6 +221,30 @@ def parse_itineraries(data, tz, now, own_line, own_planned):
                                    .total_seconds() / 60)})
     out.sort(key=lambda o: (o["arr"], o["go"]))
     return out
+
+
+def ride_stops(rides):
+    """Namen (normiert) aller Halte der Fahrten einer Verbindung: Start, Zwischenhalte und Ziel jeder Fahrt, ohne das
+    Ziel der letzten Fahrt (dort steigt man aus; das ist der Ausstieg und darf der gesperrte Bahnhof nicht sein –
+    sonst gäbe es nie eine Verbindung). Seit 1.93 für die Sperrungs-Karte."""
+    names = set()
+    for i, leg in enumerate(rides):
+        places = [leg.get("from")] + list(leg.get("intermediateStops") or [])
+        if i < len(rides) - 1:
+            places.append(leg.get("to"))
+        names.update(_norm(_short((p or {}).get("name"))) for p in places if p)
+    names.discard("")
+    return names
+
+
+def avoid_closed(options, closed):
+    """Nur Verbindungen, bei denen sicher ist, dass sie nicht über den gesperrten Bahnhof führen (seit 1.93).
+
+    Sicher heißt: Transitous hat für jede Fahrt die Zwischenhalte geliefert (`stops_known`) und der Bahnhof steht
+    nicht darunter. Fehlen die Zwischenhalte, fällt die Verbindung heraus – lieber „ungeprüft“ als eine Verbindung,
+    die über die Sperrung führt."""
+    gone = {_norm(_short(c)) for c in closed}
+    return [o for o in options if o.get("stops_known") and not (o["stops"] & gone)]
 
 
 def choose(options):
@@ -334,6 +359,16 @@ def rows_view(chosen, planned_arr, now, risky=None, own_station=None):
     return rows
 
 
+def wait_text(go, real_now, evening=False):
+    """„jetzt“, „in 25 min“, „in 2 h 10 min“ oder am Vorabend „morgen früh“ (seit 1.93)."""
+    if evening:
+        return "morgen früh" if go.hour < 12 else "morgen"
+    mins = round((go - real_now).total_seconds() / 60)
+    if mins <= 0:
+        return "jetzt"
+    return f"in {mins} min" if mins < 90 else f"in {mins // 60} h {mins % 60:02d} min"
+
+
 def bahn_stop(name):
     return re.sub(r"^Bonn[ ,-]+", "", str(name or "")).strip() or str(name or "")
 
@@ -391,25 +426,31 @@ def planned_arrival(train, now, tz):
     return dt
 
 
-def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_id=None, api_key=None):
+def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_id=None, api_key=None, closure=None):
     """Plan-B-Karte für `train` oder None (kein Anlass). Wirft nie einen Fehler.
 
     cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts,
     qr: QR-Code zur Verbindungssuche der Bahn unter die Zeilen (read_qr).
-    client_id, api_key: OpenBoards-Schlüssel für die Lage ab den anderen Einstiegsbahnhöfen (rate_options)."""
+    client_id, api_key: OpenBoards-Schlüssel für die Lage ab den anderen Einstiegsbahnhöfen (rate_options).
+    closure (seit 1.93, sperrung.card_info): eine Sperrung auf dem Weg des Zuges löst Plan B für sich allein aus. Titel
+    und Anlass kommen von dort, `now` ist dann die Zeit, ab der die Verbindungen gesucht werden (am Vorabend: kurz vor
+    der Abfahrt am nächsten Morgen), und Verbindungen über den gesperrten Bahnhof werden aussortiert."""
     why = reasons(train, lage)
-    if not why:
+    if closure and closure.get("text"):
+        why = [closure["text"]] + why
+    if not why and not closure:
         return None
     if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
         why = why + [lage["tag"]]  # Etikett („Einzelfall“); löst die Lage selbst aus, steht sie schon da
     guarantee = expected_delay(train) >= GUARANTEE_MIN or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN)
-    title = head_title(train, lage)
+    title = closure["title"] if closure else head_title(train, lage)
     try:
         planned_head = bahn.planned_time(cfg, now, tz)
     except Exception:
         planned_head = None
     card = {"why": why, "guarantee": guarantee, "rows": [], "problem": "", "qr": None, "title": title,
-            "plan": head_plan(train, planned_head), "detail": detail_text(why, train, title)}
+            "plan": head_plan(train, planned_head), "detail": detail_text(why, train, title),
+            "evening": bool(closure and closure.get("evening")), "closure": bool(closure)}
     if not home or home[0] is None or not cfg.get("target"):
         card["problem"] = "Ohne Wohnort oder Ausstieg keine Verbindungen"
         return card
@@ -429,12 +470,27 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
         data = anfahrt._plan(sess, params)
         planned_dt = bahn.planned_time(cfg, now, tz)
         options = parse_itineraries(data, tz, now, f"{cfg['cat']}{cfg['num']}", planned_dt)
+        if closure:
+            before = len(options)
+            options = avoid_closed(options, closure["stations"])
+            logger.info("Sperrung: %d von %d Verbindungen führen sicher nicht über den gesperrten Bahnhof",
+                        len(options), before)
         rate_options(options, cfg, lage, now, tz, sess, client_id, api_key)
         chosen = choose(options)
         card["rows"] = rows_view(chosen, planned_arrival(train, now, tz), now,
                                  risky=any(o.get("risk", 0) >= RISK_MIN for o in options),
                                  own_station=cfg.get("station"))
-        if not card["rows"]:
+        if closure and closure.get("now"):
+            # `now` ist hier die Suchzeit (kurz vor der Abfahrt); „in … min“ muss von der echten Uhrzeit aus zählen
+            for row, opt in zip(card["rows"], chosen):
+                row["wait_text"] = wait_text(opt["go"], closure["now"], closure.get("evening"))
+        if not card["rows"] and closure:
+            # nichts Geprüftes übrig: keine Verbindung raten, sondern zur Suche der Bahn schicken (QR auch ohne Schalter)
+            card["problem"] = "Alternative ungeprüft, bitte auf bahn.de nachsehen"
+            fake = {"board": cfg["station"], "board_sched": planned_dt}
+            row = {"line": "Suche", "board": _short(cfg["station"]), "dep": bahn.hm(planned_dt), "how": ""}
+            card["qr"] = qr_card(fake, row, cfg, sess)
+        elif not card["rows"]:
             card["problem"] = "Keine Verbindung gefunden"
         elif qr:
             card["qr"] = qr_card(chosen[0], card["rows"][0], cfg, sess)

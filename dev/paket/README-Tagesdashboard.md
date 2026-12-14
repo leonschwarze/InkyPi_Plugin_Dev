@@ -34,6 +34,7 @@ Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten.
 | Zug | Verbindung mit Störungsmonitor und Streckenmeldungen | aus |
 | Zugfahrten aus dem Kalender | Zugkarte für Fahrten, die der DB Navigator als Kalendertermin exportiert hat; erscheint je nach Weg zum Bahnhof früher oder später; die Fahrten des nächsten Tages stehen auch im Nachtbild und in der Wochenvorschau | an |
 | Plan B beim Zug | Warnkarte mit Überschrift nach Anlass („Streckenstörung“, „Zugausfall“, „Verspätung“), großer spätester Aufbruchzeit und Ausweichverbindung von zu Hause (ICE hervorgehoben), auch für Fahrten aus dem Kalender, wenn der Zug ausfällt, spät ist oder die Strecke gestört ist; ein Modell wertet die Züge rund um deinen aus und unterscheidet „ein Zug hängt“ von „Strecke gestört“; mit QR-Code zur Verbindungssuche der Bahn (Navigator); Alternativen mit Risikozuschlag, wenn die Strecke ab ihrem Einstieg gestört ist (die Zugkarte entfällt währenddessen) | an |
+| Sperrungen im Voraus | Findet Sperrungen eines Bahnhofs auf dem Weg deines Zuges schon Tage vorher (Feed der Verbundauskunft, auch Vorankündigungen und Meldungen der Bahn; streng gefiltert, nur Bahnhöfe der Strecke, nur echte Sperrungen). Ab 18 Uhr am Vorabend steht die Plan-B-Karte mit dem spätesten Aufbruch am Morgen da, im Nachtbild ein Hinweis; gilt für den festen Pendelzug und für Zugfahrten aus dem Kalender. Verbindungen über den gesperrten Bahnhof werden aussortiert; ist keine sicher, verweist die Karte auf die Suche der Bahn. Eine bekannte Sperrung lässt sich zusätzlich von Hand eintragen | an |
 | Nachrichten am Morgen | Schlagzeilen im Zeitfenster am Morgen, optional eine Schlagzeile aus Frankreich | an |
 | Wäsche-Karte | Hinweis, ob Wäsche draußen trocknet | an |
 | Statusanzeige | Roter Punkt im Kopf, wenn eine Datenquelle ausfällt; fällt nur das Wetter aus, bleibt das zuletzt gute Wetter stehen („Wetter seit … · Daten von …“); fällt alles aus, zeichnet das Dashboard mit den zuletzt guten Daten weiter („Keine Verbindung seit …“) | an |
@@ -198,7 +199,7 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Update wird nicht installiert | `sudo inkypi-update --verlauf` und `journalctl -u inkypi-update.service` |
 | Akzente falsch („Ã©“) | Das Dashboard setzt UTF-8 selbst; Plugin auf aktuellen Stand bringen |
 
-**Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Plan B`, `Zielort`, `Reise`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
+**Logs:** `journalctl -u inkypi.service | grep <Stichwort>` mit einem der Stichwörter `Status`, `Plan B`, `Sperrung`, `Zielort`, `Reise`, `Schnee`, `Klima`, `Warnungen`, `Laufbuch`, `Pegel`, `Feierabend`, `xkcd`, `Pi-Updates`.
 
 **Zustandsdateien** (neben InkyPis `device.json`): `tasten_zustand.json`, `tagesdashboard_klima.json`, `tagesdashboard_pi.json`, `tagesdashboard_apt.json`, `nextcloud_pin.json`; Ordner `kartenkacheln/` (Kartenkacheln der Abfahrtsseite, darf gelöscht werden).
 

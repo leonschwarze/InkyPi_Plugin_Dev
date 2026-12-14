@@ -170,7 +170,8 @@ def without_train_event(items, train_cfg, trip_on, d):
     return [it for it in items if it.get("source") is not best[3]["event"]]
 
 
-def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5, trip_on=None, has_calendar=True):
+def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5, trip_on=None, has_calendar=True,
+          closure=None):
     """Nachtbild für den kommenden Tag (vor Mittag: heute, sonst morgen)."""
     d = now.date() if now.hour < 12 else now.date() + timedelta(days=1)
     wx = day_summary(w, dwd, icons, records, d, "nt-icon") if records else None
@@ -192,6 +193,7 @@ def night(now, records, items, w, dwd, icons, train_cfg, sun_cache, max_events=5
         "more": max(0, len(timed) - max_events),
         "train": chip,
         "train_from": chip_from,
+        "closure": closure,  # Sperrung auf dem Weg des nächsten Zuges (seit 1.93, sperrung.night_text) oder None
         "no_calendar": not has_calendar,  # Kalender nicht erreichbar: „Keine Termine“ wäre eine falsche Aussage (seit 1.83)
         "moon": moon(datetime.combine(now.date(), time(23), tzinfo=now.tzinfo)),
     }

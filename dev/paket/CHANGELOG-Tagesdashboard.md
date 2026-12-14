@@ -28,6 +28,19 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.93] – Sperrungen am Vorabend
+### FEATURE
+- Sperrungen auf dem Weg des Zuges (z. B. gesperrter Hauptbahnhof) werden selbst im Feed der Verbundauskunft gefunden, auch als „Vorankündigung“ und als Meldung der Bahn. Streng gefiltert: nur ein Bahnhof auf dem Weg des Zuges (eine bloße Stadt genügt nicht), nur Sperrung, Haltausfall, Umleitung oder Ersatzverkehr (kein Aufzug, keine Rolltreppe, kein einzelnes Gleis, keine Reinigung), nicht nur S-Bahn, nur wenn die Meldung zur Fahrtzeit gilt (eine Stunde vor Abfahrt bis eine halbe Stunde nach Ankunft); doppelte Meldungen werden zusammengelegt. (Einstellungen → Zug)
+- Ab 18 Uhr am Vorabend zeigt das Dashboard die Plan-B-Karte „Vorabend: … gesperrt“ mit dem spätesten Aufbruch am nächsten Morgen und QR-Code; am Morgen heißt sie „… gesperrt“ und wechselt unverändert in die Plan-B-Karte. Gilt für den festen Pendelzug an seinen Wochentagen und für Zugfahrten aus dem Kalender gleichermaßen. (Zug, Plan B)
+- Verbindungen, die über den gesperrten Bahnhof führen, erscheinen nicht. Lässt sich keine Verbindung sicher prüfen (Zwischenhalte fehlen oder alle führen über die Sperrung), steht „Alternative ungeprüft, bitte auf bahn.de nachsehen“ mit dem QR-Code zur Verbindungssuche der Bahn. (Plan B)
+- Im Nachtbild steht ein Hinweis („Köln Hbf gesperrt · morgen RE 5 8:04 betroffen“), wenn am nächsten Tag ein Zug mit Sperrung geplant ist. (Nachtbild)
+- Neue Einstellung „Bekannte Sperrung (Rückfall)“: Bahnhof und Zeitraum von Hand, falls die Sperrung nie im Feed erscheint; der Eintrag läuft durch dieselben Filter. (Einstellungen → Zug)
+- Jede Entscheidung steht im Journal („Sperrung gezeigt, weil …“ / „Sperrung verworfen, weil …“, je Meldung und Grund einmal; Suchwort `Sperrung`).
+### DOKU
+- Neuer Test `dev/test_sperrung.py` (Filter mit Gegenprobe, Zeitfenster, fester Zug und Kalenderzug gleich, Rückfall, Journal, Aussortieren der Verbindungen); Mock-Szenario `--strecke sperrung` und `--planb sperrung|ungeprueft|vollsperr` für `dev/render.py`.
+### UPGRADE
+- Neue Checkbox „Sperrungen erkennen“ und neues Textfeld: `cfgVersion` 36. Ohne neu zu speichern gilt der Schalter als an (Standard), das Textfeld als leer. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+
 ## [1.92] – Höchstdauer für Radwege
 ### FEATURE
 - Neue Einstellung „Rad nur bis … min je Weg“ (Standard 30, 0 = ohne Grenze): Ist ein noch ausstehender Weg der Kette mit dem Rad länger, fährt die Anfahrt die ganze Kette mit Bus und Bahn, wie bei Regen. Der Grund steht nur im Log („Anfahrt: ÖPNV statt Rad – Radweg 5 h, Grenze 30 min“), nicht im Bild. Regen und Wind gehen vor. (Einstellungen → Anfahrt)

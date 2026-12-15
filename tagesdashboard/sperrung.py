@@ -30,8 +30,11 @@ Datenschutz: Das Journal nennt nur Meldungs-Nummern, Titel öffentlicher Meldung
 Adressen, keine Termintitel.
 """
 
+import json
 import logging
+import os
 import re
+import tempfile
 import time as _time
 from datetime import datetime, time, timedelta, timezone
 
@@ -461,3 +464,91 @@ def week_line(now, tz, start, train_cfg, trip_on, reise_cfg, known="", session=N
     except Exception:  # Zusatzfunktion: nie das ganze Bild gefährden
         logger.exception("Sperrung: Wochenvorschau fehlgeschlagen")
         return None
+
+
+# ----------------------------------------------------------------------
+# „Sperrung vorbei“ (seit 1.100): der Feed streicht abgelaufene Meldungen, darum merkt sich das Dashboard die zuletzt
+# gezeigte Sperrung in einer kleinen Datei neben device.json. Nach ihrem Ende steht am ersten Pendeltag eine grüne
+# Karte „Köln Hbf wieder offen“ (Leons Wahl, Variante A).
+# ----------------------------------------------------------------------
+STATE_FILE = "tagesdashboard_sperrung.json"
+
+
+def state_path(device_config):
+    """Datei neben InkyPis device.json; ohne InkyPi-Konfiguration im Temp-Ordner."""
+    cfg = getattr(device_config, "config_file", None)
+    base = os.path.dirname(cfg) if isinstance(cfg, str) and cfg else tempfile.gettempdir()
+    return os.path.join(base, STATE_FILE)
+
+
+def load_state(path):
+    """Gemerkte Sperrung {"stations", "end", "label"} oder None (fehlende/kaputte Datei, kein Ende bekannt)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        end = datetime.fromisoformat(raw["end"])
+        stations = [str(x) for x in raw["stations"]]
+        if end.tzinfo is None or not stations:
+            return None
+        return {"stations": stations, "end": end, "label": str(raw.get("label") or "")}
+    except Exception:
+        return None
+
+
+def remember(path, hit):
+    """Merkt sich die Sperrung eines Fundes von `find` (nur mit bekanntem Ende). Schreibt nur bei Änderung, atomar."""
+    try:
+        c = hit["closure"]
+        if not c.get("end"):
+            return
+        rec = {"v": 1, "stations": list(c["stations"]), "end": c["end"].astimezone(hit["dep"].tzinfo).isoformat(),
+               "label": hit["cfg"].get("label", "")}
+        old = load_state(path)
+        if old and old["stations"] == rec["stations"] and old["end"].isoformat() == rec["end"] \
+                and old["label"] == rec["label"]:
+            return
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+        os.replace(tmp, path)
+    except Exception:
+        logger.exception("Sperrung: Merken fehlgeschlagen")
+
+
+def _last_day(rec, now, train_days):
+    """Der erste Pendeltag nach dem Ende der Sperrung (Datum); ohne feste Wochentage der Tag danach."""
+    d = rec["end"].astimezone(now.tzinfo).date() + timedelta(days=1)
+    for _ in range(7):
+        if not train_days or d.weekday() in train_days:
+            return d
+        d += timedelta(days=1)
+    return d
+
+
+def over(path, now, train_days=None):
+    """Karte „Sperrung vorbei“ oder None. Sichtbar ab dem Vorabend (18 Uhr) des ersten Pendeltags nach dem Ende (frühestens zum Ende der Sperrung) bis
+    zum Ende dieses Tages;
+    danach wird die Datei geleert. Vorher (`visible` False) liefert sie nur die Zeiten für den Bild-Cache.
+    -> {"title", "sub", "start", "stop", "visible"}"""
+    rec = load_state(path)
+    if not rec:
+        return None
+    end = rec["end"].astimezone(now.tzinfo)
+    day = _last_day(rec, now, train_days)
+    stop = datetime.combine(day + timedelta(days=1), time(0), tzinfo=now.tzinfo)
+    # sichtbar erst ab dem Vorabend (18 Uhr) des ersten Pendeltags, nicht schon die ganze Woche davor
+    show = max(end, datetime.combine(day - timedelta(days=1), time(NOTICE_HOUR), tzinfo=now.tzinfo))
+    if now >= stop:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return None
+    names = " / ".join(strecke.short(x) if not x.endswith("Hbf") else x for x in rec["stations"])
+    sub = "Sperrung vorbei" + (f" · {rec['label']} wie geplant" if rec["label"] else "")
+    return {"title": f"{names} wieder offen", "sub": sub, "start": show, "stop": stop, "visible": now >= show}
+
+
+def over_boundaries(res):
+    """Zeiten für den Bild-Cache: Karte erscheint bzw. verschwindet."""
+    return [res["start"], res["stop"]] if res else []

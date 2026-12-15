@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.100] – Wetterumschwung und „Sperrung vorbei“
+### FEATURE
+- Wetterumschwung: Eine rot gerahmte Karte über den Terminen kündigt an, wenn das Wetter kippt – Temperatursprung von mindestens 6 Grad binnen drei Stunden (kälter oder wärmer) oder ein Böensprung auf mindestens 55 km/h. Sie erscheint erst etwa eine Stunde vorher („Umschwung ab 14 Uhr · 9° kälter · Böen bis 58“), heißt dann „Umschwung jetzt“ und verschwindet mit dem Ende des Sprungs; den Rest des Tages nimmt sie keinen Platz weg. Regen steht nur als Zusatz in der Zeile (Einstellungen → Wetter → Glätte, Fotowetter und Laufen).
+- Sperrung vorbei: Nach dem Ende einer erkannten Sperrung steht ab dem Vorabend (18 Uhr) des ersten Pendeltags eine grüne Karte „Musterstadt Hbf wieder offen · Sperrung vorbei · RE 1 wie geplant“, den Pendeltag über. Das Dashboard merkt sich dafür die zuletzt gezeigte Sperrung in einer kleinen Datei neben `device.json` (`tagesdashboard_sperrung.json`), weil der Feed abgelaufene Meldungen streicht. Gleicher Schalter wie die Sperrungs-Erkennung (Einstellungen → Zug).
+### UPGRADE
+- `cfgVersion` 38 (neuer Schalter `umschwungEnabled`, Standard an). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`; gespeicherte Einstellungen bleiben gültig, der neue Schalter gilt als an, bis die Einstellungen neu gespeichert werden.
+
+---
+
 ## [1.99] – Fernzüge heißen nach ihrer Zugnummer
 ### BUGFIX
 - Fernverkehr trägt in Plan B und im Journal die Zugnummer statt der Liniennummer: „ICE 822“ statt „40“ bei den Alternativverbindungen, „IC 5107“ statt „RE1“ bei einem IC, den OpenBoards unter einer Regionalverkehrs-Linie führt. Regionalzüge, Bus und Stadtbahn bleiben unverändert („RE 5“, „Bus 610“).

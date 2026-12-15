@@ -53,14 +53,14 @@ except Exception as exc:  # Plugin soll InkyPi beim Start nicht blockieren
 try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
-                   pegel, pizustand, advent, zielort, laufen, kurzraus, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
+                   pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
                    kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
-                                        zielort, laufen, kurzraus, glaette, polarlicht, nina, wochenlast,
+                                        zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
                                         planb, streckenlage, sperrung)
@@ -73,6 +73,17 @@ WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
              '<rect x="8" y="17.6" width="16" height="2.6" fill="#000"/></svg>')
 
 # Läufer (Lauf-Fenster, seit 1.37) und Eiskristall (Glätte-Hinweis, seit 1.37), 48er-ViewBox wie die Karten-Icons
+# Wetterumschwung (seit 1.100): Thermometer mit Pfeil nach unten und Böenstrich
+UMSCHWUNG_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
+                  '<path d="M16 6h8v24a8 8 0 1 1-8 0z" fill="#FFFFFF" stroke="#000" stroke-width="3" stroke-linejoin="round"/>'
+                  '<circle cx="20" cy="36" r="4.6" fill="#E3001B"/><path d="M20 34V16" stroke="#E3001B" stroke-width="3.4" '
+                  'stroke-linecap="round"/><path d="M34 12v22M28 28l6 7 6-7" fill="none" stroke="#0082C9" stroke-width="3.6" '
+                  'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+# Sperrung vorbei (seit 1.100): Haus mit Haken
+OFFEN_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
+              '<path d="M6 22 L24 6 L42 22 V42 H6 Z" fill="#FFFFFF" stroke="#000" stroke-width="3" stroke-linejoin="round"/>'
+              '<path d="M15 28 L22 35 L34 20" fill="none" stroke="#2E9E3F" stroke-width="5" stroke-linecap="round" '
+              'stroke-linejoin="round"/></svg>')
 # Kurz raus (seit 1.95): Sonne über einer Bank
 KURZ_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
              '<circle cx="24" cy="17" r="7" fill="#FFC400" stroke="#000" stroke-width="3"/>'
@@ -255,6 +266,7 @@ DEFAULTS = {
     # Lauf-Fenster, Glätte-Hinweis, Polarlicht im Nachtbild (seit cfgVersion 24)
     "runEnabled": "true", "runMinutes": str(laufen.DAUER),
     "kurzEnabled": "true",      # Kurz raus: Lücke zwischen zwei Terminen bei gutem Wetter (seit cfgVersion 37)
+    "umschwungEnabled": "true",  # Wetterumschwung-Karte eine Stunde vorher (seit cfgVersion 38)
     "iceEnabled": "true",
     "polarEnabled": "true",
     # Warnungen aus NINA, Wochenlast, Laufbuch, Monatsbild (seit cfgVersion 25)
@@ -309,8 +321,9 @@ SINCE_VERSION["trainPlanB"] = 34
 SINCE_VERSION["trainPlanBQr"] = 35
 SINCE_VERSION["trainClosure"] = 36
 SINCE_VERSION["kurzEnabled"] = 37
+SINCE_VERSION["umschwungEnabled"] = 38
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 37  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 38  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -796,6 +809,17 @@ class Tagesdashboard(BasePlugin):
                     params["pause"] = pause
                     params["pause_icon"] = KURZ_ICON.format(cls="lw-svg")
                     logger.info("Kurz raus: %s", pause["full"])
+        # ---- Wetterumschwung (seit 1.100, Variante A): Karte nur ab etwa einer Stunde vorher und solange er läuft ----
+        swing = None
+        if mode == "normal" and records and weather and flag("umschwungEnabled"):
+            try:
+                swing = umschwung.find(records, now)
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.exception("Umschwung konnte nicht bestimmt werden")
+            if swing and swing["visible"]:
+                params["swing"] = swing
+                params["swing_icon"] = UMSCHWUNG_ICON.format(cls="lw-svg")
+                logger.info("Umschwung: %s · %s", swing["text"], swing["sub"])
         # ---- Fotowetter (seit 1.78): eine Karte, wenn sich die Kamera lohnt (nur normale Ansicht) ----
         if mode == "normal" and records and weather and flag("fotoEnabled"):
             try:
@@ -891,6 +915,22 @@ class Tagesdashboard(BasePlugin):
         elif closure_hit and mode == "normal":
             # Vorabend oder früher Morgen, noch kein Zugfenster: nur die Karte zur Sperrung
             params["planb"] = self.closure_plan(closure_hit, now, tz, None, settings, flag, device_config)
+        # ---- Sperrung vorbei (seit 1.100): gemerkte Sperrung, grüne Karte am ersten Pendeltag danach ----
+        if flag("trainClosure") and mode == "normal":
+            try:
+                spath = sperrung.state_path(device_config)
+                if closure_hit:
+                    sperrung.remember(spath, closure_hit)
+                done = sperrung.over(spath, now, train_cfg["days"] if train_cfg else None)
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                done = None
+                logger.exception("Sperrung vorbei konnte nicht bestimmt werden")
+            if done:
+                params["closure_over_res"] = done
+                if done["visible"] and not params.get("planb"):
+                    params["closure_over"] = done
+                    params["closure_over_icon"] = OFFEN_ICON.format(cls="lw-svg")
+                    logger.info("Sperrung vorbei: %s", done["title"])
         # ---- Rhein auf echtem Pegel (seit 1.28, nur Nachtbild mit Silhouette); vor commit, damit ein
         # Ausfall des Pegels gezählt wird. Ohne Daten bleibt der Rhein wie bisher ----
         river_info = None
@@ -1115,6 +1155,8 @@ class Tagesdashboard(BasePlugin):
             edges += [params["ice"]["until"]] if params.get("ice") else []
             edges += [params["run"]["start"] - laufen.STEP, params["run"]["last_start"]] if params.get("run") else []
             edges += kurzraus.boundaries(params.get("pause"))  # Lücke beginnt („jetzt bis …“) bzw. ist zu kurz geworden (seit 1.95)
+            edges += umschwung.boundaries(swing) if flag("umschwungEnabled") and mode == "normal" else []  # seit 1.100
+            edges += sperrung.over_boundaries(params.get("closure_over_res"))  # Sperrung vorbei erscheint/verschwindet (seit 1.100)
             edges += [params["foto"]["end"]] if params.get("foto") else []  # Foto-Fenster geht zu Ende (seit 1.78)
             edges += schnee.boundaries(params.get("snow"), now)  # Schnee beginnt („ab“ → „bis etwa“) bzw. endet (seit 1.42)
             edges += festtage.boundaries(now, fest_cfg)  # Gruß und Festbild (u. a. Mitternacht an Silvester)

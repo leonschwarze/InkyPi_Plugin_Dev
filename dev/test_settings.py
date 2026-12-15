@@ -463,6 +463,13 @@ DB_CASES.update({
     "v37 Plan B: eigene Werte für den pünktlichen Zug": {**_V37, "planbRecoverMin": "30", "planbRecoverDelay": "8"},
 })
 
+# 1.100: Wetterumschwung (cfgVersion 38) – bei v37 unbekannt, also Standard an; bei v38 abgewählt = aus
+DB_CASES.update({
+    "v37 Umschwung noch unbekannt": dict(_V37),
+    "v38 Umschwung aus": {**_V37, "cfgVersion": "38", "umschwungEnabled": None},
+    "v38 Umschwung an": {**_V37, "cfgVersion": "38", "umschwungEnabled": "true"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

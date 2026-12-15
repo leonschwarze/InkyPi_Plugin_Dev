@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="37" />
+<input type="hidden" name="cfgVersion" value="38" />
 
 <div class="st">
 
@@ -170,6 +170,7 @@
         <div class="st-body">
             <label class="st-check"><input type="checkbox" class="db-check" name="iceEnabled" value="true" data-default="true" data-since="24"><span>Glätte-Hinweis fürs Rad <span class="st-note">morgens (5–10 Uhr) eine Karte über den Terminen, wenn Reif, überfrierende Nässe oder Schnee drohen; entfällt, wenn der DWD selbst vor Glätte warnt</span></span></label>
             <label class="st-check"><input type="checkbox" class="db-check" name="kurzEnabled" value="true" data-default="true" data-since="37"><span>Kurz raus <span class="st-note">eine Karte, wenn zwischen zwei Terminen mindestens 20 Minuten frei sind und es draußen hell und trocken ist (−3 bis 26 °C, nicht zu windig, nicht glatt); den Weg zum nächsten Termin kennt die Karte nicht</span></span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="umschwungEnabled" value="true" data-default="true" data-since="38"><span>Wetterumschwung <span class="st-note">eine Karte etwa eine Stunde vorher, wenn die Temperatur binnen drei Stunden um mindestens 6 Grad springt oder die Böen deutlich anziehen; sonst nicht</span></span></label>
             <label class="st-check"><input type="checkbox" class="db-check" name="fotoEnabled" value="true" data-default="true" data-since="32"><span>Fotowetter <span class="st-note">eine Karte, wenn sich die Kamera lohnt: Neuschnee, Nebel, Raureif am Morgen oder mögliches Abendrot (die Vorhersage kennt hohe Wolken nicht, deshalb „möglich“)</span></span></label>
             <label class="st-check"><input type="checkbox" class="db-check" name="runEnabled" value="true" data-default="true" data-since="24"><span>Lauf-Fenster <span class="st-note">eine Karte mit der besten Zeit für eine Runde draußen: hell, trocken, −3 bis 26 °C, nicht zu windig, nicht glatt und ohne Termin (30 min Puffer)</span></span></label>
             <div class="st-sub" data-parent="runEnabled">
@@ -296,7 +297,7 @@
                 <div class="st-hint">Gilt nur, wenn allein die Schätzung aus der Lage auf der Strecke für Plan B spricht. Ausfall, Verspätung ab dieser Grenze, rote Zugmeldung, gemeldete Streckenstörung und Sperrung lösen Plan B weiter aus.</div>
                 <div class="st-hint">Der Code führt zur Suche der Bahn ab dem Bahnhof, an dem du in den ersten Zug steigst, bis zum Ausstieg – nicht zu genau dieser Verbindung (deren Kennung vergibt nur die Bahn). Mit installiertem DB Navigator öffnet ihn das Handy dort, sonst im Browser.</div>
             </div>
-            <label class="st-check"><input type="checkbox" class="db-check" name="trainClosure" value="true" data-default="true" data-since="36"><span>Sperrungen auf dem Weg erkennen: ab 18 Uhr am Vorabend Plan B mit Aufbruchzeit, im Nachtbild ein Hinweis</span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="trainClosure" value="true" data-default="true" data-since="36"><span>Sperrungen auf dem Weg erkennen: ab 18 Uhr am Vorabend Plan B mit Aufbruchzeit, im Nachtbild ein Hinweis; nach dem Ende der Sperrung am ersten Pendeltag „wieder offen“</span></label>
             <div class="st-sub" data-parent="trainClosure">
                 <div class="st-field"><label for="trainClosureKnown">Bekannte Sperrung (Rückfall)</label><textarea id="trainClosureKnown" name="trainClosureKnown" class="form-input" rows="2" placeholder="Köln Hbf; 8.1.2027 21:00 – 19.1.2027 21:00"></textarea></div>
                 <div class="st-hint">Normalerweise findet das Dashboard Sperrungen selbst im Feed der Verbundauskunft – auch als „Vorankündigung“ und als Meldung der Bahn. Streng gefiltert: nur ein Bahnhof auf dem Weg des Zuges, nur Sperrung, Haltausfall, Umleitung oder Ersatzverkehr (kein Aufzug, keine Rolltreppe, kein einzelnes Gleis), nicht nur S-Bahn, nur an Tagen mit Zug (fester Pendelzug oder Zug aus dem Kalender, beide gleich). Steht eine Sperrung nie im Feed, trägst du sie hier ein: eine Zeile je Sperrung, „Bahnhof; von – bis“. Sie läuft durch dieselben Filter. Die Entscheidungen stehen im Journal (Suchwort „Sperrung“).</div>

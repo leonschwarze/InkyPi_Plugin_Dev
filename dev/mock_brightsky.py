@@ -51,6 +51,10 @@ def hourly(now, scenario="herbst", shift=None):
         else:
             base, amp = 8 - day * 0.3, 3.5
         temp = base + amp * math.sin((hour - 9) / 24 * 2 * math.pi) + shift.get(day, 0)
+        gust_extra = None
+        if scenario == "umschwung" and day == 0:  # seit 1.100: Kaltfront am Nachmittag (Temperatursprung, Böen)
+            temp -= min(9, max(0, hour - 14) * 3)
+            gust_extra = 24 if hour < 15 else 58 if 17 <= hour <= 20 else 38
         is_day = 7 <= hour < 17
         cloud, precip, prob, sunshine = 60, 0, 10, 0
         icon = "partly-cloudy-day" if is_day else "partly-cloudy-night"
@@ -131,7 +135,7 @@ def hourly(now, scenario="herbst", shift=None):
             "temperature": round(temp, 1),
             "visibility": 350 if scenario == "fotonebel" and icon == "fog" else 24000,
             "wind_direction": 230,
-            "wind_gust_speed": 38 if not (day == 0 and hour >= 17) else 45,
+            "wind_gust_speed": gust_extra if gust_extra is not None else (38 if not (day == 0 and hour >= 17) else 45),
             "wind_speed": wind,
         })
     return {"weather": recs, "sources": [

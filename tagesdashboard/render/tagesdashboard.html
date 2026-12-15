@@ -785,6 +785,24 @@
       </div>
     </div>
     {% endif %}
+    {% if swing %}
+    <div class="laundry swing-card">
+      <div class="lw-icon">{{ swing_icon | safe }}</div>
+      <div class="tr-main">
+        <div class="tr-top">{{ swing.text }}</div>
+        <div class="tr-sub">{{ swing.sub }}</div>
+      </div>
+    </div>
+    {% endif %}
+    {% if closure_over %}
+    <div class="laundry over-card">
+      <div class="lw-icon">{{ closure_over_icon | safe }}</div>
+      <div class="tr-main">
+        <div class="tr-top">{{ closure_over.title }}</div>
+        <div class="tr-sub">{{ closure_over.sub }}</div>
+      </div>
+    </div>
+    {% endif %}
     {% if foto %}
     <div class="laundry foto-card foto-{{ foto.kind }}{% if foto.kind == 'abendrot' %} foto-unsure{% endif %}">
       <div class="lw-icon">{{ foto_icon | safe }}</div>

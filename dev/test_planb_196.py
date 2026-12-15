@@ -187,6 +187,26 @@ check("   keine Warnung „unvollständig“", "unvollständig" in log, False)
 aus, log = render(["--set", "trainEnabled=false"])
 check("fester Zug aus: Bild wie mit festem Zug", aus == base, True)
 
+# ---- seit 1.99: Fernverkehr heißt nach der Zugnummer, nicht nach der Liniennummer ----
+import planb  # noqa: E402
+check("ICE mit Linie 40 und Zugnummer: „ICE 822“",
+      planb.train_name({"mode": "HIGHSPEED_RAIL", "routeShortName": "40", "tripShortName": "822"}), "ICE 822")
+check("IC mit Kategorie im Kurznamen: „IC 2216“",
+      planb.train_name({"mode": "LONG_DISTANCE", "routeShortName": "IC 2216", "tripShortName": "2216"}), "IC 2216")
+check("Regionalzug bleibt „RE 5“", planb.train_name({"mode": "REGIONAL_RAIL", "routeShortName": "RE5"}), "RE 5")
+check("Bus bleibt „Bus 610“", planb.train_name({"mode": "BUS", "routeShortName": "610"}), "Bus 610")
+check("Fernzug ohne Zugnummer: wie bisher über die Linie",
+      planb.train_name({"mode": "HIGHSPEED_RAIL", "routeShortName": "40"}), "Linie 40")
+import streckenlage as sl2  # noqa: E402
+tz = ZoneInfo("Europe/Berlin")
+e = {"timeSchedule": "2026-12-15T09:21:00+01:00", "time": "2026-12-15T09:33:17+01:00", "timeType": "REAL",
+     "journeyId": "x", "journeyInfo": {"destination": {"evaNumber": "8000085"}},
+     "transport": {"category": "IC", "journeyDescription": "IC 5107", "journeyNumber": 5107,
+                   "line": {"name": "RE1"}, "via": [{"evaNumber": "8000207"}]}}
+obs = sl2.observations_openboards([{"departures": [e]}], 8000085, datetime(2026, 12, 15, 9, 33, tzinfo=tz),
+                                  datetime(2026, 12, 15, 9, 30, tzinfo=tz), tz)
+check("OpenBoards: IC 5107 trägt nicht die Linie „RE1“", [o["line"] for o in obs], ["IC5107"])
+
 print()
 print("ALLES OK" if not fails else f"{fails} Prüfung(en) fehlgeschlagen")
 sys.exit(1 if fails else 0)

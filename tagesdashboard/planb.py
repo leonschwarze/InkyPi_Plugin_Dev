@@ -194,6 +194,21 @@ def _is_long(leg):
     return bool(cat) and cat.group(1).upper() in LONG_CATS
 
 
+def train_name(leg):
+    """Name der Fahrt für die Karte. Fernverkehr heißt nach der Zugnummer („ICE 822“), nicht nach der Liniennummer
+    („40“), die im Alltag kaum benutzt wird (seit 1.99); sonst wie bisher `anfahrt.line_name`."""
+    if not _is_long(leg):
+        return anfahrt.line_name(leg)
+    short = str(leg.get("routeShortName") or leg.get("displayName") or "").strip()
+    trip = re.sub(r"\D", "", str(leg.get("tripShortName") or ""))
+    cat = re.match(r"^\s*([A-Za-z]+)", short)
+    cat = cat.group(1).upper() if cat and cat.group(1).upper() in LONG_CATS else ""
+    if not cat:
+        cat = {"HIGHSPEED_RAIL": "ICE", "NIGHT_RAIL": "NJ"}.get(leg.get("mode"), "IC")
+    num = trip or (re.sub(r"\D", "", short) if len(re.sub(r"\D", "", short)) >= 3 else "")
+    return f"{cat} {num}" if num else anfahrt.line_name(leg)
+
+
 def parse_itineraries(data, tz, now, own_line, own_planned):
     """Transitous-Antwort -> Verbindungen [{go, arr, rides, first_stop, long, ...}], nach Ankunft sortiert.
 
@@ -236,7 +251,7 @@ def parse_itineraries(data, tz, now, own_line, own_planned):
         out.append({"go": go, "arr": arr, "eff": arr, "risk": 0, "lage": None,
                     "stops": ride_stops(rides), "stops_known": all("intermediateStops" in l for l in rides),
                     "board_rail": board.get("mode") in RAIL_MODES, "long": long_leg is not None,
-                    "line": anfahrt.line_name(board), "board_dep": board_dep,
+                    "line": train_name(board), "board_dep": board_dep,
                     "board": (board.get("from") or {}).get("name") or "",
                     "feeder": anfahrt.line_name(feeder) if feeder else "",
                     "feeder_stop": (feeder.get("from") or {}).get("name") if feeder else "",

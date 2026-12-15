@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.99] – Fernzüge heißen nach ihrer Zugnummer
+### BUGFIX
+- Fernverkehr trägt in Plan B und im Journal die Zugnummer statt der Liniennummer: „ICE 822“ statt „40“ bei den Alternativverbindungen, „IC 5107“ statt „RE1“ bei einem IC, den OpenBoards unter einer Regionalverkehrs-Linie führt. Regionalzüge, Bus und Stadtbahn bleiben unverändert („RE 5“, „Bus 610“).
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 37. Ordner `tagesdashboard/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.98] – Streckenlage zählt gekoppelte Züge einmal
 ### BUGFIX
 - Gekoppelte Fernzüge (zwei Zugnummern, gleiche Abfahrtsminute, gleiche Verspätung) zählen in der Streckenlage einmal statt doppelt.

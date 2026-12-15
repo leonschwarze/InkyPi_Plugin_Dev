@@ -210,6 +210,8 @@ def observations_openboards(boards, target_eva, planned_dt, now, tz):
             tr = e.get("transport") or {}
             cat = tr.get("category") or ""
             line = (tr.get("line") or {}).get("name") or tr.get("journeyDescription") or f"{cat}{tr.get('journeyNumber') or ''}"
+            if _is_long(cat) and tr.get("journeyDescription"):
+                line = tr["journeyDescription"]   # IC 5107 statt „RE1“, ICE 822 statt „40“ (seit 1.99)
             key = (e.get("journeyId") or line, p["planned"].strftime("%Y%m%d%H%M"))
             delay = 0 if p["cancelled"] else max(0, round((p["actual"] - p["planned"]).total_seconds() / 60))
             seen[key] = {"planned": p["planned"], "delay": delay, "cancelled": p["cancelled"],

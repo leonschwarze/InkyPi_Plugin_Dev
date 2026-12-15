@@ -28,6 +28,16 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.97] – Update wartet sichtbar, Streckenlage nennt ihre Züge
+### BUGFIX
+- Das Update (`inkypi-update` 1.3) sagt jetzt, worauf es nach dem Neustart von InkyPi wartet („Warte, bis das Ausschaltbild nach dem Start gezeichnet hat …“), und wartet bis zu 6 statt 5 Minuten. Vorher blieb die Ausgabe bis zu fünf Minuten stumm und sah wie ein Hänger aus.
+### ÄNDERUNG
+- Das Journal nennt bei jeder Streckenlage die betroffenen Züge („Streckenlage: betroffen IC2216 7:52 +105 (OpenBoards)“), damit Werte wie „Prognose +84“ nachvollziehbar sind. Abruf: `journalctl -u inkypi.service | grep "Streckenlage: betroffen"`.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 37. Ordner `tagesdashboard/` und `aktualisierung/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.96] – Plan B nachvollziehbar und weniger voreilig
 ### BUGFIX
 - „Streckenweit“ (Lage auf der Strecke) gilt erst ab drei betroffenen Zügen oder ab zwei betroffenen Zügen auf zwei verschiedenen Linien. Vorher genügten zwei verspätete Züge, auch derselben Linie, bei nur drei beobachteten Zügen; ein einzelner sehr später Zug löste so Plan B aus, obwohl der eigene Zug pünktlich war.

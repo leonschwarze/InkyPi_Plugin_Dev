@@ -43,7 +43,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-PROGRAMM_VERSION = "1.2"
+PROGRAMM_VERSION = "1.3"
 
 # Feste Einstellungen. Bewusst keine Datei, die man nebenbei ändern könnte: Woher Updates kommen und wem
 # vertraut wird, steht hier und in allowed_signers (nur root). --konfig gibt es nur für die Tests.
@@ -384,14 +384,18 @@ def dashboard_instanz(lauf):
     return None
 
 
-def ausschaltbild_start_abwarten():
+def ausschaltbild_start_abwarten(log=None):
     """Das Ausschaltbild zeichnet nach jedem Start selbst neu – erst danach zeichnen wir, sonst kreuzen sich
-    die beiden Aufträge in InkyPi."""
-    for _ in range(150):
+    die beiden Aufträge in InkyPi. Wartet höchstens 6 Minuten (seit 1.97, vorher 5) und sagt, worauf."""
+    gemeldet = False
+    for _ in range(180):
         r = subprocess.run(["systemctl", "is-active", "inkypi-ausschaltbild-start.service"],
                            capture_output=True, text=True)
         if r.stdout.strip() not in ("active", "activating"):
             return
+        if log and not gemeldet:
+            log("  Warte, bis das Ausschaltbild nach dem Start gezeichnet hat (höchstens 6 Minuten, bitte nicht abbrechen) …")
+            gemeldet = True
         time.sleep(2)
 
 
@@ -407,7 +411,7 @@ def dashboard_zeichnen(lauf):
     if not instanz:
         return True, "InkyPi läuft (keine Dashboard-Instanz in der Playlist, Bild nicht geprüft)"
     if shutil.which("systemctl"):
-        ausschaltbild_start_abwarten()
+        ausschaltbild_start_abwarten(lauf.log)
     meldung = ""
     for versuch in range(1, lauf.cfg["zeichnen_versuche"] + 1):
         anfrage = urllib.request.Request(lauf.cfg["web"] + "/display_plugin_instance",

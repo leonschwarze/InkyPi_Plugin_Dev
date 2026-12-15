@@ -327,6 +327,11 @@ def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None)
                    "cancelled": train.get("state") in ("cancelled", "partial")}
         res = assess(others, own_key, planned_dt, own)
         status.ok(NAME)
+        # seit 1.97: welche Züge zählen? (Verspätete und ausgefallene, damit ein Wert wie +84 nachvollziehbar ist)
+        for o in sorted(others, key=lambda x: x["planned"]):
+            if o["cancelled"] or o["delay"] >= AFFECTED_MIN:
+                logger.info("Streckenlage: betroffen %s %s %s (%s)", o["line"], f"{o['planned']:%H:%M}",
+                            "fällt aus" if o["cancelled"] else f"+{o['delay']}", o["source"])
         logger.info("Streckenlage: %s (%d Züge, %d betroffen, Prognose +%d)", res["verdict"], res["n"],
                     res["affected"], res["expected"])
         return res

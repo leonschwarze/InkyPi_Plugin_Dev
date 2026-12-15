@@ -28,6 +28,17 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.98] – Streckenlage zählt gekoppelte Züge einmal
+### BUGFIX
+- Gekoppelte Fernzüge (zwei Zugnummern, gleiche Abfahrtsminute, gleiche Verspätung) zählen in der Streckenlage einmal statt doppelt.
+- Die Regel „zwei betroffene Züge auf zwei Linien“ zählt nur noch Nahverkehr: Ein später Fernzug plus ein leicht verspäteter Regionalzug einer anderen Linie (zum Beispiel ICE +68 und RE 1 +12) ergibt keine „Streckenlage“ und damit kein Plan B mehr aus der Lage allein.
+### ÄNDERUNG
+- Die Journalzeile „Streckenlage: betroffen …“ nennt zusätzlich die Tafel (Startbahnhof), aus der der Zug stammt.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 37. Ordner `tagesdashboard/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.97] – Update wartet sichtbar, Streckenlage nennt ihre Züge
 ### BUGFIX
 - Das Update (`inkypi-update` 1.3) sagt jetzt, worauf es nach dem Neustart von InkyPi wartet („Warte, bis das Ausschaltbild nach dem Start gezeichnet hat …“), und wartet bis zu 6 statt 5 Minuten. Vorher blieb die Ausgabe bis zu fünf Minuten stumm und sah wie ein Hänger aus.

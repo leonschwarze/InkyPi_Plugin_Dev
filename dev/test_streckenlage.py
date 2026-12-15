@@ -272,5 +272,17 @@ lage = sl.assess([ob(4), ob(19), ob(34)], "RE5", PT)
 check("Gegenprobe: ruhige Lage, pünktlicher Zug: nichts", planb.reasons(tr(), lage), [])
 check("Gegenprobe: ohne Lage nichts", planb.reasons(tr(), None), [])
 
+# ---- seit 1.98: gekoppelte Fernzüge zählen einmal, Fernzug + leicht später Regionalzug ist keine Streckenlage ----
+unb = [ob(30, 0, "RE1"), ob(40, 0, "RE5")]
+r = verdict(unb + [ob(46, 68, "ICE1022", long=True), ob(46, 68, "ICE2812", long=True), ob(21, 12, "RE1")])
+check("gekoppelte ICE (gleiche Minute, gleiche Verspätung) zählen einmal", r["n"], 4)
+check("ICE + RE 1 +12: nicht streckenweit", r["verdict"], "einzelzug")
+r = verdict(unb + [ob(46, 68, "ICE1022", long=True), ob(46, 68, "ICE2812", long=True)])
+check("Gegenprobe: zwei Regionalzüge auf zwei Linien bleiben streckenweit",
+      verdict([ob(20, 30, "RE1"), ob(30, 30, "RB27"), ob(40, 0, "RE5")])["verdict"], "streckenweit")
+check("gekoppelte RE (nicht Fernverkehr) werden nicht zusammengelegt",
+      verdict([ob(30, 20, "RE1"), ob(30, 20, "RE9"), ob(40, 0, "RE5")])["affected"], 2)
+
+
 print("\nAlles in Ordnung" if not fails else f"\n{fails} Prüfung(en) fehlgeschlagen")
 sys.exit(1 if fails else 0)

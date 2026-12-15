@@ -118,11 +118,27 @@ def _wmedian(items):
     return items[-1][0] if items else 0
 
 
+def _merge_coupled(items):
+    """Gekoppelte Fernzüge (zwei Zugnummern, gleiche Abfahrtsminute, gleiche Verspätung/gleicher Ausfall) zählen einmal
+    (seit 1.98: ICE 1022 und ICE 2812 waren ein Zug und wurden doppelt gezählt)."""
+    seen, out = set(), []
+    for o in items:
+        if not o["long"]:
+            out.append(o)
+            continue
+        k = (o["planned"].strftime("%Y%m%d%H%M"), o["delay"], bool(o["cancelled"]), bool(o["long"]))
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(o)
+    return out
+
+
 def assess(obs, own_line, planned_dt, own=None):
     """Urteil über die Lage. `obs`: Beobachtungen ANDERER Züge; `own_line`: Linie des Pendelzuges („RE5“);
     `own`: {"delay": min, "cancelled": bool} des Pendelzuges, wenn bekannt (nur für das Etikett)."""
     own_key = _norm(own_line)
-    known = [o for o in obs if o["known"]]
+    known = _merge_coupled([o for o in obs if o["known"]])
     n = len(known)
     own_hit = bool(own) and (own.get("cancelled") or own.get("delay", 0) >= AFFECTED_MIN)
     if n < MIN_OBS:
@@ -138,9 +154,11 @@ def assess(obs, own_line, planned_dt, own=None):
     w_aff = sum(_weight(o, planned_dt, own_key) for o in aff)
     share = w_aff / w_all if w_all else 0
     lines = {o["line"] for o in aff}
+    # „zwei Linien“ zählt nur für Nahverkehr: ein Fernzug plus ein leicht verspäteter Regionalzug ist keine Streckenlage
+    local_lines = {o["line"] for o in aff if not o["long"]}
     out["median"] = round(_wmedian([(_eff(o), _weight(o, planned_dt, own_key)) for o in aff]))
     out["lines"] = sorted(str(x) for x in lines)
-    if (len(aff) >= MIN_AFFECTED and share >= SHARE_SYSTEM) or (len(aff) >= 2 and len(lines) >= MIN_LINES):
+    if (len(aff) >= MIN_AFFECTED and share >= SHARE_SYSTEM) or (len(aff) >= 2 and len(local_lines) >= MIN_LINES):
         out["verdict"] = "streckenweit"
         out["expected"] = round(out["median"] * CARRY_STRECKE)
         out["tag"] = "Strecke betroffen"
@@ -330,8 +348,8 @@ def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None)
         # seit 1.97: welche Züge zählen? (Verspätete und ausgefallene, damit ein Wert wie +84 nachvollziehbar ist)
         for o in sorted(others, key=lambda x: x["planned"]):
             if o["cancelled"] or o["delay"] >= AFFECTED_MIN:
-                logger.info("Streckenlage: betroffen %s %s %s (%s)", o["line"], f"{o['planned']:%H:%M}",
-                            "fällt aus" if o["cancelled"] else f"+{o['delay']}", o["source"])
+                logger.info("Streckenlage: betroffen %s %s %s (%s, Tafel %s)", o["line"], f"{o['planned']:%H:%M}",
+                            "fällt aus" if o["cancelled"] else f"+{o['delay']}", o["source"], cfg.get("station"))
         logger.info("Streckenlage: %s (%d Züge, %d betroffen, Prognose +%d)", res["verdict"], res["n"],
                     res["affected"], res["expected"])
         return res

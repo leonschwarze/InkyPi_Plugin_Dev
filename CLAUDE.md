@@ -23,7 +23,7 @@ nextcloud_kalender/    Termine per CalDAV aus Nextcloud
 tagesdashboard/        Wetter + Kalender auf einem Bild, eigenständig installierbar
   tagesdashboard.py      Fokus-Tag, Tageskurve, Kleidungsfenster, Regen an Terminen
   kleidung.py            Regeln und SVG-Symbole der Kleidungsempfehlung, Vergleich mit dem Vortag (seit 1.22)
-  bahn.py                Live-Daten eines Pendelzuges (seit 1.61 zuerst OpenBoards, Rückfall IRIS)
+  bahn.py                Live-Daten eines Pendelzuges (seit 1.61 zuerst OpenBoards, Rückfall IRIS; seit 1.101 `followers`: die nächsten zwei Züge derselben Linie/Richtung aus plan/fchg, „danach 8:34 · 9:04“ in der Zugkarte, Fehler = leere Liste; Mock `DEV_FOLGE=ok|spaet|ausfall`)
   streckenlage.py        Modell „Einzelzug oder Strecke?“ (seit 1.84): Beobachtungen aus OpenBoards/IRIS, Urteil, Prognose für Plan B
   planb.py               Plan B für den Pendelzug (seit 1.83): Auslöser, Transitous-Abfrage von zu Hause, Auswahl ICE/schnellste, Vergleich mit der planmäßigen Ankunft
   sperrung.py            Sperrungen auf dem Weg des Zuges (seit 1.93): liest den VRR-Feed nach Sperr-Meldungen (auch Vorankündigung und DBProd), strenge Filter, Zusammenlegen, Journal; wählt den Zug (fest und Kalender gleich), Vorabend ab 18 Uhr
@@ -117,6 +117,7 @@ dev/                   Testwerkzeuge (nicht Teil der Plugins)
   test_reise_takt.py     Kalenderfahrten im Betrieb nachgespielt (seit 1.79; wie test_takt.py: Karte erscheint zum Fensterbeginn mitten im Ruhetakt, Gegenproben)
   test_reise_chip.py     Chip der Kalenderfahrt im Nachtbild/in der Wochenvorschau ohne Rendern (seit 1.81; reise.first_on, ansichten.train_line, night/week mit trip_on)
   test_reise_regional.py Regionalzüge aus dem Kalender und Plan B an der Kalenderfahrt (seit 1.85; Format „Zug:/Abfahrt:/Ankunft:“, Parser-Varianten, bahn.load mit RB 48, Plan B mit Köln als Ausstieg)
+  test_folgezug.py       Folgezüge ohne Rendern (seit 1.101; Richtung, Verspätung, Ausfall, schon abgefahren, Fehler, Mock DEV_FOLGE)
   test_umschwung.py      Wetterumschwung und „Sperrung vorbei“ ohne Rendern (seit 1.100; Schwellen mit Gegenproben, sichtbar erst 60 min vorher, Böen, Regen nur als Zusatz, Merken/Datei/Vorabend-Beginn)
   test_kurzraus.py       Kurz raus ohne Rendern (seit 1.95; Lücken, Mindest-/Höchstlänge, Wetter und Licht mit Gegenproben, „jetzt bis“, Lauf-Fenster, Cache-Grenzen) und mit echtem generate_image
   test_laufen.py         Lauf-Fenster und Glätte-Hinweis ohne Rendern (seit 1.37; Regeln, Puffer, „jetzt bis“, Szenario reif)

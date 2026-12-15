@@ -612,6 +612,13 @@
             {%- else %}an {{ arr.name }} {% if arr.delay >= 5 %}<span class="tr-new">{{ arr.actual }}</span>{% else %}{{ arr.actual }}{% endif %}{% if arr.delay and arr.delay < 5 %} (+{{ arr.delay }}){% endif %}{% if arr.platform_changed %} · <span class="tr-pl changed">Gleis {{ arr.platform }}</span>{% endif %}{% endif -%}
           </div>
           {% endif %}
+          {# Folgezüge (seit 1.101): die nächsten Züge derselben Linie, rot bei Verspätung ab 5 Minuten #}
+          {% if train.followers %}
+          <div class="tr-sub tr-next">danach {% for f in train.followers %}{% if not loop.first %} · {% endif %}
+            {%- if f.cancelled %}<s class="tr-gone">{{ f.time }}</s>
+            {%- elif f.delay >= 5 %}<span class="tr-new">{{ f.time }} +{{ f.delay }}</span>
+            {%- else %}{{ f.time }}{% if f.delay %} +{{ f.delay }}{% endif %}{% endif %}{% endfor %}</div>
+          {% endif %}
         </div>
         <div class="tr-badge">{{ train.badge }}</div>
       </div>

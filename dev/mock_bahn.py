@@ -62,6 +62,29 @@ def _rb48_bonn(d):
             f' <dp pt="{d}0854" pp="2" l="48" ppth="Roisdorf|Brühl|Köln Hbf|Solingen Hbf|Wuppertal-Oberbarmen"/></s>\n')
 
 
+def _folge_plan(d):
+    """Folgezüge des RE 5 (seit 1.101), nur mit DEV_FOLGE, damit alle übrigen Bilder und Tests gleich bleiben."""
+    if not os.environ.get("DEV_FOLGE"):
+        return ""
+    return (f'<s id="-6661-{d}0834-6"><tl f="N" t="p" o="X1" c="RE" n="10420"/>\n'
+            f' <dp pt="{d}0834" pp="1" l="5" ppth="{NORD}"/></s>\n'
+            f'<s id="-6662-{d}0904-6"><tl f="N" t="p" o="X1" c="RE" n="10422"/>\n'
+            f' <dp pt="{d}0904" pp="1" l="5" ppth="{NORD}"/></s>\n'
+            f'<s id="-6663-{d}0934-6"><tl f="N" t="p" o="X1" c="RE" n="10424"/>\n'
+            f' <dp pt="{d}0934" pp="1" l="5" ppth="{NORD}"/></s>\n')
+
+
+def _folge_changes(d):
+    """DEV_FOLGE=ok: alle pünktlich; spaet: 8:34 +3, 9:04 +9; ausfall: 8:34 fällt aus."""
+    mode = os.environ.get("DEV_FOLGE", "")
+    if mode == "spaet":
+        return (f'<s id="-6661-{d}0834-6" eva="8000044"><dp ct="{d}0837"/></s>\n'
+                f'<s id="-6662-{d}0904-6" eva="8000044"><dp ct="{d}0913"/></s>\n')
+    if mode == "ausfall":
+        return f'<s id="-6661-{d}0834-6" eva="8000044"><dp cs="c"/></s>\n'
+    return ""
+
+
 def _plan(day):
     d = day.strftime("%y%m%d")
     return f"""<?xml version='1.0' encoding='UTF-8'?>
@@ -83,7 +106,7 @@ def _plan(day):
  <dp pt="{d}0834" pp="2" l="1" ppth="{NORD}"/></s>
 <s id="-7771-{d}0804-9"><tl f="N" t="p" o="800337" c="RB" n="11433"/>
  <dp pt="{d}0804" pp="2" l="48" ppth="Roisdorf|Brühl|Köln Hbf|Solingen Hbf|Wuppertal-Oberbarmen"/></s>
-{_rb48_bonn(d)}<s id="-8881-{d}0857-6"><tl f="N" t="p" o="X1" c="RE" n="10421"/>
+{_folge_plan(d)}{_rb48_bonn(d)}<s id="-8881-{d}0857-6"><tl f="N" t="p" o="X1" c="RE" n="10421"/>
  <dp pt="{d}0857" pp="3" l="5" ppth="Bonn UN Campus|Bonn-Bad Godesberg|Remagen|Andernach|Koblenz Hbf"/></s>
 </timetable>"""
 
@@ -166,7 +189,7 @@ def _changes(day, scenario):
     return f"""<?xml version='1.0' encoding='UTF-8'?>
 <timetable station='Bonn Hbf' eva='8000044'>
 {_rb48_aenderung(d, scenario, "bonn")}<s id="-7771-{d}0804-9" eva="8000044"><dp ct="{d}0809"/></s>
-{_nachbarn(d, scenario)}
+{_nachbarn(d, scenario)}{_folge_changes(d)}
 <s id="-5551-{d}0804-6" eva="8000044">
   <m id="r2" t="h" pr="3" cat="Information" ts="{d}0500"/>
   <m id="r3" t="h" pr="2" cat="Bauarbeiten" from="{d}0000" to="{d}0600" ext="Nächtliche Bauarbeiten zwischen Bonn und Köln (abgelaufen)"/>

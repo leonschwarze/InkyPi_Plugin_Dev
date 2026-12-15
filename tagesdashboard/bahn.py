@@ -467,6 +467,75 @@ def arrival(root, name, stop, path, tz):
             "platform_changed": bool(ch.get("cp")) and ch["cp"] != stop["platform"]}
 
 
+# ----------------------------------------------------------------------
+# Folgezüge (seit 1.101)
+# ----------------------------------------------------------------------
+FOLLOW_COUNT = 2           # so viele Züge nach dem eigenen werden gezeigt
+FOLLOW_HOURS = 3           # so viele Stunden des Sollfahrplans werden dafür gelesen (die eigene eingeschlossen)
+
+
+def _same_direction(path, cfg, dest):
+    """Fährt dieser Zug in dieselbe Richtung wie der eigene? Mit bekanntem Ausstieg: er steht im Laufweg.
+    Sonst: gleiches Endziel wie der eigene Zug."""
+    names = [short_name(p).lower() for p in path]
+    if cfg.get("target"):
+        return short_name(cfg["target"]).lower() in names
+    return bool(dest) and bool(names) and names[-1] == short_name(dest).lower()
+
+
+def followers(session, srcs, cfg, eva, planned_dt, now, tz, dest="", first_xml=None, root=None):
+    """Die nächsten Züge derselben Linie in dieselbe Richtung nach dem eigenen (Sollfahrplan + Änderungen):
+    [{"time": "8:34", "delay": 0, "cancelled": False}, …]. Fehler machen die Liste leer; das ist nur eine
+    Zusatzangabe und darf weder das Bild noch die Statusanzeige stören."""
+    try:
+        found, seen = [], set()
+        for k in range(FOLLOW_HOURS):
+            t = planned_dt + timedelta(hours=k)
+            try:
+                xml = first_xml if (k == 0 and first_xml is not None) else \
+                    fetch(session, srcs, f"plan/{eva}/{t.strftime('%y%m%d')}/{t.strftime('%H')}")
+                tree = ET.fromstring(xml)
+            except RuntimeError:
+                break  # Bahn-API nicht erreichbar: nicht noch zweimal warten
+            except ET.ParseError:
+                continue
+            for st in tree.iter("s"):
+                dp, tl = st.find("dp"), st.find("tl")
+                if dp is None or tl is None or not dp.get("pt") or st.get("id") in seen:
+                    continue
+                line_ok = f"{cfg['cat']}{cfg['num']}".upper() == (dp.get("l") or "").replace(" ", "").upper()
+                if not line_ok and not ((tl.get("c") or "").upper() == cfg["cat"] and cfg["num"] in (dp.get("l"), tl.get("n"))):
+                    continue  # gleiche Regel wie in find_planned
+                pt = iris_time(dp.get("pt"), tz)
+                if pt <= planned_dt or not _same_direction([p for p in (dp.get("ppth") or "").split("|") if p], cfg, dest):
+                    continue
+                seen.add(st.get("id"))
+                found.append((pt, st.get("id")))
+        found.sort()
+        if not found:
+            return []
+        if root is None:
+            try:
+                root = ET.fromstring(fetch(session, srcs, f"fchg/{eva}"))
+            except (RuntimeError, ET.ParseError):
+                root = None
+        out = []
+        for pt, sid in found:
+            ch = _attrs(_stop(root, sid).find("dp")) if root is not None and _stop(root, sid) is not None \
+                and _stop(root, sid).find("dp") is not None else {}
+            actual = iris_time(ch["ct"], tz) if ch.get("ct") else pt
+            if actual < now - timedelta(minutes=1) and ch.get("cs") != "c":
+                continue  # schon abgefahren
+            out.append({"time": hm(pt), "delay": max(0, round((actual - pt).total_seconds() / 60)),
+                        "cancelled": ch.get("cs") == "c"})
+            if len(out) >= FOLLOW_COUNT:
+                break
+        return out
+    except Exception as exc:  # noqa: BLE001 – Zusatzangabe, nie ein Grund für Fehler
+        logger.info("Folgezüge nicht ermittelt: %s", exc)
+        return []
+
+
 def _load_iris(cfg, now, tz, session=None):
     """Live-Status des Zuges aus den Einstellungen. Wirft keine Fehler: Bei Problemen
     kommt ein Eintrag mit state "unknown" zurück, damit das Dashboard trotzdem erscheint.
@@ -499,6 +568,8 @@ def _load_iris(cfg, now, tz, session=None):
             anzeige.fail(NAME, f"Änderungen: {exc}")
             root, changes, live = None, {}, False
         out = dict(base, **status(plan, changes, planned_dt, now, tz))
+        out["followers"] = followers(session, srcs, cfg, eva, planned_dt, now, tz, dest=(plan["path"] or [""])[-1],
+                                     first_xml=plan_xml, root=root)
         if not live:
             out.update(state="unknown", badge="ohne Live-Daten")
         msgs = find_messages(root, plan["id"]) + find_messages(ET.fromstring(plan_xml), plan["id"])
@@ -578,6 +649,7 @@ def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
     if p["diverted"] and p["new_dest"]:
         changes["cpth"] = p["new_dest"]
     out = dict(base, **status(plan, changes, planned_dt, now, tz))
+    out["followers"] = followers(session, srcs, cfg, eva, planned_dt, now, tz, dest=p["dest"])
     msgs = openboards.messages(entry, data.get("messages"))
     until = planned_dt + timedelta(hours=2)
     if cfg.get("target") and short_name(cfg["target"]).lower() != short_name(cfg["station"]).lower():

@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.101] – Folgezüge in der Zugkarte
+### FEATURE
+- Die Zugkarte nennt unter der Ankunft die nächsten zwei Züge derselben Linie in dieselbe Richtung („danach 8:34 · 9:04“). Ein Folgezug mit mindestens 5 Minuten Verspätung steht rot mit Verspätung („9:04 +9“), kleinere Verspätungen nüchtern („8:34 +3“), ein ausfallender Zug durchgestrichen. Wer den Zug verpasst oder er ausfällt, sieht sofort, was als Nächstes fährt, ohne den Navigator zu öffnen. Die Angabe stammt aus der öffentlichen Fahrplantafel des Startbahnhofs; ist sie nicht erreichbar, fehlt nur diese Zeile. Gilt auch für Fahrten aus dem Kalender; bei Plan B entfällt die Zugkarte wie bisher.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 38. Ordner `tagesdashboard/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.100] – Wetterumschwung und „Sperrung vorbei“
 ### FEATURE
 - Wetterumschwung: Eine rot gerahmte Karte über den Terminen kündigt an, wenn das Wetter kippt – Temperatursprung von mindestens 6 Grad binnen drei Stunden (kälter oder wärmer) oder ein Böensprung auf mindestens 55 km/h. Sie erscheint erst etwa eine Stunde vorher („Umschwung ab 14 Uhr · 9° kälter · Böen bis 58“), heißt dann „Umschwung jetzt“ und verschwindet mit dem Ende des Sprungs; den Rest des Tages nimmt sie keinen Platz weg. Regen steht nur als Zusatz in der Zeile (Einstellungen → Wetter → Glätte, Fotowetter und Laufen).

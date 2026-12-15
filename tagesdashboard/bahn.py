@@ -140,8 +140,25 @@ def when_text(planned_dt, now):
 # ----------------------------------------------------------------------
 # Einstellungen und Zeitfenster
 # ----------------------------------------------------------------------
-def read_config(opt, flag):
-    """Liest die Zug-Einstellungen. None, wenn ausgeschaltet oder unvollständig."""
+_WARN_EVERY_S = 3600       # „Einstellungen unvollständig“ höchstens einmal je Stunde ins Journal (seit 1.96)
+_warned_at = [None]
+
+
+def _warn_incomplete(now_s=None):
+    """Warnt höchstens einmal je Stunde (jede Runde die Zeile zu schreiben füllte das Journal)."""
+    import time
+    now_s = time.monotonic() if now_s is None else now_s
+    if _warned_at[0] is not None and now_s - _warned_at[0] < _WARN_EVERY_S:
+        return False
+    _warned_at[0] = now_s
+    return True
+
+
+def read_config(opt, flag, calendar_only=False):
+    """Liest die Zug-Einstellungen. None, wenn ausgeschaltet oder unvollständig.
+
+    `calendar_only` (seit 1.96): Zugfahrten aus dem Kalender sind eingeschaltet. Ein unvollständiger fester Zug ist
+    dann gewollt (es gibt keinen festen Pendelzug), also keine Warnung."""
     if not flag("trainEnabled"):
         return None
     line = split_line(opt("trainLine"))
@@ -150,7 +167,8 @@ def read_config(opt, flag):
     days = [i for i, key in enumerate(WEEKDAY_KEYS) if flag(key)]
     station = (opt("trainStation") or "").strip()
     if not (line and dep and start and end and days and station):
-        logger.warning("Zug-Anzeige: Einstellungen unvollständig (Linie, Abfahrt, Zeitfenster, Wochentage, Bahnhof)")
+        if not calendar_only and _warn_incomplete():
+            logger.warning("Zug-Anzeige: Einstellungen unvollständig (Linie, Abfahrt, Zeitfenster, Wochentage, Bahnhof)")
         return None
     return {"station": station, "cat": line[0], "num": line[1], "label": f"{line[0]} {line[1]}",
             "dep": dep, "start": start, "end": end, "days": days,

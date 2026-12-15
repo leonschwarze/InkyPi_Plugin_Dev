@@ -117,7 +117,7 @@ check("Gegenprobe: zwei RE-5-Züge, Rest läuft: kein streckenweit (nur eine Lin
 r = verdict([ob(4, 0), ob(34, 30, "RE5", cancelled=True), ob(19, 0, "ICE523", long=True), ob(50, 25, "RE1")])
 check("ein ausgefallener Zug zählt wie +30", (r["verdict"], r["affected"]), ("streckenweit", 2))
 # Gewichtung: der Zug dicht am Pendelzug entscheidet mehr als einer weit weg
-near = verdict([ob(4, 0, hour=6), ob(34, 40, "RE1", hour=7), ob(40, 40, "RE1"), ob(20, 0, "ICE523", long=True, hour=6)])
+near = verdict([ob(4, 0, hour=6), ob(34, 40, "RE1", hour=7), ob(40, 40, "RE1"), ob(25, 40, "RE1"), ob(20, 0, "ICE523", long=True, hour=6)])
 check("Gewicht: nahe betroffene Züge heben den Anteil", near["verdict"], "streckenweit")
 
 # ---- der Abend vom 10.12.2026 (IRIS, Bonn -> Düsseldorf) -----------------------------

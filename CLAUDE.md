@@ -332,6 +332,7 @@ python dev/test_streckenlage.py                                     # Streckenla
 python dev/test_planb_risiko.py   # Risikozuschlag + Kalibrierlog (seit 1.88)
 python dev/test_planb_kopf.py                                      # Kopf der Plan-B-Karte (seit 1.87): Überschrift, Kopfzeile, Lage-Zeile
 python dev/test_planb_qr.py                                        # QR-Code der Plan-B-Karte (seit 1.86): Link, Größe, Rücklesen, Fehlerfälle
+python dev/test_planb_196.py                                       # Plan B seit 1.96: Schwelle „streckenweit“, pünktlicher Zug überstimmt die Lage, Journalzeile, Warnung 1×/Stunde, Kalenderzug ohne festen Zug
 python dev/test_sperrung.py                                         # Sperrungen (seit 1.93): Filter, Vorabend, fester Zug = Kalenderzug, Rückfall, Journal, ungeprüfte Alternative
 python dev/test_planb.py                                           # Plan B ohne Rendern (seit 1.83): Auslöser, Vorgänger, Auswahl, Fehlerfall, Gegenprobe ohne Anlass
 python3 dev/iris_pruefen.py                                         # AM MAC/Pi: IRIS-Tafel des Startbahnhofs mit Verspätungen in Richtung Ziel (Vorgänger-Auslöser von Plan B prüfen, seit 1.83)

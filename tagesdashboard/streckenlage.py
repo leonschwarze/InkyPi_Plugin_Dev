@@ -61,6 +61,8 @@ CANCEL_AS = 30              # ein ausgefallener Zug zählt wie so viele Minuten 
 HALF_LIFE_MIN = 45          # ein Zug 45 min vom Pendelzug entfernt zählt halb so viel wie einer direkt davor
 SAME_LINE_BOOST = 1.5       # Züge der eigenen Linie zählen mehr (gleiche Fahrzeuge, gleiche Fahrweise)
 LONG_WEIGHT = 0.6           # Fernverkehr zählt weniger (andere Fahrweise, eigene Ursachen)
+MIN_AFFECTED = 3            # „streckenweit“ ab so vielen betroffenen Zügen ... (seit 1.96)
+MIN_LINES = 2               # ... oder ab zwei betroffenen Zügen auf so vielen verschiedenen Linien
 MIN_OBS = 2                 # weniger bekannte Züge: „unklar“
 SHARE_SYSTEM = 0.5          # Anteil betroffener Züge, ab dem die Lage „streckenweit“ ist
 CARRY_STRECKE = 0.8         # so viel der Streckenverspätung bekommt der Pendelzug ab
@@ -137,7 +139,8 @@ def assess(obs, own_line, planned_dt, own=None):
     share = w_aff / w_all if w_all else 0
     lines = {o["line"] for o in aff}
     out["median"] = round(_wmedian([(_eff(o), _weight(o, planned_dt, own_key)) for o in aff]))
-    if len(aff) >= 2 and (share >= SHARE_SYSTEM or len(lines) >= 2):
+    out["lines"] = sorted(str(x) for x in lines)
+    if (len(aff) >= MIN_AFFECTED and share >= SHARE_SYSTEM) or (len(aff) >= 2 and len(lines) >= MIN_LINES):
         out["verdict"] = "streckenweit"
         out["expected"] = round(out["median"] * CARRY_STRECKE)
         out["tag"] = "Strecke betroffen"

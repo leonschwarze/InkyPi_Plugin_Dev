@@ -473,7 +473,7 @@ class Tagesdashboard(BasePlugin):
         # und lässt das Display dann in Ruhe (kein Flackern, keine unnötigen Abrufe).
         opt = lambda k: self._opt(settings, k)  # noqa: E731
         is_bonn = ort.is_bonn(*self.home_position(settings))
-        train_cfg = bahn.read_config(opt, flag)
+        train_cfg = bahn.read_config(opt, flag, calendar_only=flag("reiseEnabled"))
         train_now = bool(train_cfg) and bahn.in_window(now, train_cfg)
         # Zugfahrten aus dem Kalender (seit 1.79, reise.py): erkannt beim letzten vollen Lauf, hier nur nachgesehen,
         # ob ein Fenster offen ist (der Kalender selbst wird erst nach der Cache-Entscheidung geladen)

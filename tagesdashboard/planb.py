@@ -59,6 +59,8 @@ QR_PRE_MIN = 1             # Suche beginnt so viele Minuten vor der planmäßige
 RISK_MIN = 5               # ab so vielen Minuten Risikozuschlag zeigt die Zeile ein Risiko (seit 1.88)
 RATE_STATIONS = 2          # so viele weitere Einstiegsbahnhöfe wertet Plan B zusätzlich aus (je ein Streckenlage-Lauf)
 RATE_OPTIONS = 6           # nur die ersten Verbindungen nach Ankunft bekommen eine Lage für ihren Einstieg
+RECOVER_MIN = 20           # ab so vielen Minuten vor der Abfahrt zählt der Live-Wert des eigenen Zuges mehr als die Lage (1.96)
+RECOVER_DELAY = 5          # „pünktlich“ für diese Regel: unter so vielen Minuten Verspätung am Start und am Ausstieg
 
 
 def read_config(flag):
@@ -99,6 +101,20 @@ def reasons(train, lage=None):
     if lage and lage.get("trigger") and lage.get("text"):
         out.append(lage["text"])
     return out
+
+
+def confirmed_on_time(train, planned_dt, now):
+    """Fährt der eigene Zug laut Live-Daten pünktlich und steht die Abfahrt kurz bevor? (seit 1.96)
+
+    Dann zählt sein eigener Wert mehr als die Schätzung aus der Lage auf der Strecke: Die Lage rechnet mit der
+    Verspätung anderer Züge, der eigene Zug hat kurz vor der Abfahrt aber meist schon seine echte Zeit. Voraussetzung:
+    Live-Daten vorhanden (Zustand „pünktlich“ oder „leicht“, nicht „unbekannt“), unter RECOVER_DELAY Minuten
+    Verspätung am Start und, wenn bekannt, am Ausstieg, und die Abfahrt liegt höchstens RECOVER_MIN Minuten voraus."""
+    if not train or planned_dt is None or train.get("state") not in ("ok", "slight"):
+        return False
+    if train.get("delay", 0) >= RECOVER_DELAY or (train.get("arrival") or {}).get("delay", 0) >= RECOVER_DELAY:
+        return False
+    return (planned_dt - now) <= timedelta(minutes=RECOVER_MIN)
 
 
 def expected_delay(train):
@@ -435,9 +451,29 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     closure (seit 1.93, sperrung.card_info): eine Sperrung auf dem Weg des Zuges löst Plan B für sich allein aus. Titel
     und Anlass kommen von dort, `now` ist dann die Zeit, ab der die Verbindungen gesucht werden (am Vorabend: kurz vor
     der Abfahrt am nächsten Morgen), und Verbindungen über den gesperrten Bahnhof werden aussortiert."""
+    try:
+        planned_head = bahn.planned_time(cfg, now, tz)
+    except Exception:
+        planned_head = None
     why = reasons(train, lage)
     if closure and closure.get("text"):
         why = [closure["text"]] + why
+    if lage and lage.get("trigger") and not closure and why == [lage.get("text")] \
+            and confirmed_on_time(train, planned_head, now):
+        # Nur die Schätzung aus der Lage spricht für Plan B, der eigene Zug fährt aber live pünktlich: Der geplante Zug
+        # ist wieder die Empfehlung (die normale Zugkarte steht dann wieder da)
+        logger.info("Plan B: Lage (+%d, %s) übergangen – %s live pünktlich, Abfahrt in %d min",
+                    lage.get("expected", 0), lage.get("verdict"), train.get("label") or "Zug",
+                    max(0, round((planned_head - now).total_seconds() / 60)))
+        return None
+    if why or closure:
+        a = train.get("arrival") or {} if train else {}
+        logger.info("Plan B: Anlass = %s | Zug %s (Start +%s, Ausstieg +%s) | Lage %s (%s Züge, %s betroffen, Linien %s, "
+                    "Prognose +%s)%s",
+                    "; ".join(why) or "Sperrung", (train or {}).get("state", "-"), (train or {}).get("delay", "-"),
+                    a.get("delay", "-"), (lage or {}).get("verdict", "-"), (lage or {}).get("n", "-"),
+                    (lage or {}).get("affected", "-"), ",".join((lage or {}).get("lines") or []) or "-",
+                    (lage or {}).get("expected", "-"), " | Sperrung" if closure else "")
     if not why and not closure:
         return None
     if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
@@ -446,10 +482,6 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     guarantee = not closure and (expected_delay(train) >= GUARANTEE_MIN
                                  or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN))
     title = closure["title"] if closure else head_title(train, lage)
-    try:
-        planned_head = bahn.planned_time(cfg, now, tz)
-    except Exception:
-        planned_head = None
     card = {"why": why, "guarantee": guarantee, "rows": [], "problem": "", "qr": None, "title": title,
             "plan": head_plan(train, planned_head), "detail": detail_text(why, train, title),
             "evening": bool(closure and closure.get("evening")), "closure": bool(closure)}

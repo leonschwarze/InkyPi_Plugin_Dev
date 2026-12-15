@@ -67,6 +67,15 @@ def read_config(flag):
     return bool(flag("trainPlanB"))
 
 
+def read_recover(opt):
+    """Werte der Regel „pünktlicher Zug überstimmt die Lage“ (seit 1.96): (Minuten vor Abfahrt, Verspätungsgrenze).
+    Einstellungen `planbRecoverMin` (0–120, Standard 20) und `planbRecoverDelay` (1–30, Standard 5); Unsinn = Standard."""
+    def num(key, default, lo, hi):
+        text = str(opt(key) or "").strip()
+        return min(max(int(text), lo), hi) if text.isdigit() else default
+    return (num("planbRecoverMin", RECOVER_MIN, 0, 120), num("planbRecoverDelay", RECOVER_DELAY, 1, 30))
+
+
 def read_qr(flag):
     """QR-Code unter den Plan-B-Zeilen (seit 1.86)."""
     return bool(flag("trainPlanBQr"))
@@ -103,7 +112,7 @@ def reasons(train, lage=None):
     return out
 
 
-def confirmed_on_time(train, planned_dt, now):
+def confirmed_on_time(train, planned_dt, now, recover_min=RECOVER_MIN, recover_delay=RECOVER_DELAY):
     """Fährt der eigene Zug laut Live-Daten pünktlich und steht die Abfahrt kurz bevor? (seit 1.96)
 
     Dann zählt sein eigener Wert mehr als die Schätzung aus der Lage auf der Strecke: Die Lage rechnet mit der
@@ -112,9 +121,9 @@ def confirmed_on_time(train, planned_dt, now):
     Verspätung am Start und, wenn bekannt, am Ausstieg, und die Abfahrt liegt höchstens RECOVER_MIN Minuten voraus."""
     if not train or planned_dt is None or train.get("state") not in ("ok", "slight"):
         return False
-    if train.get("delay", 0) >= RECOVER_DELAY or (train.get("arrival") or {}).get("delay", 0) >= RECOVER_DELAY:
+    if train.get("delay", 0) >= recover_delay or (train.get("arrival") or {}).get("delay", 0) >= recover_delay:
         return False
-    return (planned_dt - now) <= timedelta(minutes=RECOVER_MIN)
+    return (planned_dt - now) <= timedelta(minutes=recover_min)
 
 
 def expected_delay(train):
@@ -442,7 +451,8 @@ def planned_arrival(train, now, tz):
     return dt
 
 
-def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_id=None, api_key=None, closure=None):
+def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_id=None, api_key=None, closure=None,
+          recover=None):
     """Plan-B-Karte für `train` oder None (kein Anlass). Wirft nie einen Fehler.
 
     cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts,
@@ -450,7 +460,9 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     client_id, api_key: OpenBoards-Schlüssel für die Lage ab den anderen Einstiegsbahnhöfen (rate_options).
     closure (seit 1.93, sperrung.card_info): eine Sperrung auf dem Weg des Zuges löst Plan B für sich allein aus. Titel
     und Anlass kommen von dort, `now` ist dann die Zeit, ab der die Verbindungen gesucht werden (am Vorabend: kurz vor
-    der Abfahrt am nächsten Morgen), und Verbindungen über den gesperrten Bahnhof werden aussortiert."""
+    der Abfahrt am nächsten Morgen), und Verbindungen über den gesperrten Bahnhof werden aussortiert.
+    recover (seit 1.96): (Minuten, Verspätung) aus read_recover; ohne Angabe die Standardwerte."""
+    rec_min, rec_delay = recover or (RECOVER_MIN, RECOVER_DELAY)
     try:
         planned_head = bahn.planned_time(cfg, now, tz)
     except Exception:
@@ -459,7 +471,7 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     if closure and closure.get("text"):
         why = [closure["text"]] + why
     if lage and lage.get("trigger") and not closure and why == [lage.get("text")] \
-            and confirmed_on_time(train, planned_head, now):
+            and confirmed_on_time(train, planned_head, now, rec_min, rec_delay):
         # Nur die Schätzung aus der Lage spricht für Plan B, der eigene Zug fährt aber live pünktlich: Der geplante Zug
         # ist wieder die Empfehlung (die normale Zugkarte steht dann wieder da)
         logger.info("Plan B: Lage (+%d, %s) übergangen – %s live pünktlich, Abfahrt in %d min",

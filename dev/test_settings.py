@@ -457,6 +457,12 @@ DB_CASES.update({
     "v37 Kurz raus an": {**_V36, "cfgVersion": "37", "kurzEnabled": "true"},
 })
 
+# 1.96: Plan B – pünktlicher Zug überstimmt die Lage (zwei Textfelder, keine neue cfgVersion): eigene Werte bleiben erhalten
+_V37 = {**DB_CASES["v37 Kurz raus an"]}
+DB_CASES.update({
+    "v37 Plan B: eigene Werte für den pünktlichen Zug": {**_V37, "planbRecoverMin": "30", "planbRecoverDelay": "8"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

@@ -159,6 +159,7 @@ DEFAULTS = {
     "trainAlerts": "true",
     "trainRoute": "true",       # Streckenmeldungen der VRR-Auskunft (seit cfgVersion 12)
     "trainPlanB": "true",       # Plan B bei Störung oder Verspätung (seit cfgVersion 34)
+    "planbRecoverMin": "20", "planbRecoverDelay": "5",   # pünktlicher Zug überstimmt die Lage (seit 1.96)
     "trainPlanBQr": "true",     # QR-Code zur Verbindungssuche der Bahn unter Plan B (seit cfgVersion 35)
     "trainClosure": "true",     # Sperrung auf dem Weg erkennen, Vorabend-Karte und Nachtbild-Hinweis (seit cfgVersion 36)
     "trainClosureKnown": "",    # eigene Sperrung als Rückfall: „Köln Hbf; 8.1.2027 21:00 – 19.1.2027 21:00“ (leer erlaubt)
@@ -884,7 +885,7 @@ class Tagesdashboard(BasePlugin):
                 streckenlage.log_record(streckenlage.log_path(device_config), plan_cfg,
                                         bahn.planned_time(plan_cfg, now, tz), now, tz, lage, params["train"])
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
-                                              lage=lage, qr=planb.read_qr(flag),
+                                              lage=lage, qr=planb.read_qr(flag), recover=planb.read_recover(opt),
                                               client_id=device_config.load_env_key("DB_CLIENT_ID"),
                                               api_key=device_config.load_env_key("DB_API_KEY"))
         elif closure_hit and mode == "normal":

@@ -104,6 +104,20 @@ check("Gegenprobe: Sperrung (closure): Plan B",
       card(train(), close, closure={"text": "Köln Hbf gesperrt", "title": "X", "stations": ["Köln Hbf"]}) is not None, True)
 check("Gegenprobe: ohne Lage und ohne Anlass: nichts", card(train(), close, lage=None), None)
 
+# Einstellungen: eigene Werte, Unsinn fällt auf den Standard zurück, Grenzen
+vals = lambda **kw: (lambda k: kw.get(k, ""))  # noqa: E731
+check("Einstellung: Standard", planb.read_recover(vals()), (20, 5))
+check("Einstellung: eigene Werte", planb.read_recover(vals(planbRecoverMin="30", planbRecoverDelay="8")), (30, 8))
+check("Einstellung: Unsinn = Standard", planb.read_recover(vals(planbRecoverMin="abc", planbRecoverDelay="-3")), (20, 5))
+check("Einstellung: Obergrenzen", planb.read_recover(vals(planbRecoverMin="9999", planbRecoverDelay="9999")), (120, 30))
+check("Einstellung: 0 min = erst zur Abfahrt, Verspätung mindestens 1", planb.read_recover(vals(planbRecoverMin="0", planbRecoverDelay="0")), (0, 1))
+check("eigene Werte: 40 min vorher reicht bei 45", card_ok := planb.build(train(), CFG, PT - timedelta(minutes=40), TZ, None,
+      lage=LAGE, recover=(45, 5)), None)
+check("eigene Werte: Gegenprobe 30 min bei Grenze 15: Plan B", planb.build(train(), CFG, PT - timedelta(minutes=30), TZ, None,
+      lage=LAGE, recover=(15, 5)) is not None, True)
+check("eigene Werte: +4 bei Grenze 3: Plan B", planb.build(train(delay=4, state="slight"), CFG, close, TZ, None,
+      lage=LAGE, recover=(20, 3)) is not None, True)
+
 # ---- (3) Journalzeilen ---------------------------------------------------------------
 records = []
 

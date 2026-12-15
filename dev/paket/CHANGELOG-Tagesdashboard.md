@@ -33,12 +33,12 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 - „Streckenweit“ (Lage auf der Strecke) gilt erst ab drei betroffenen Zügen oder ab zwei betroffenen Zügen auf zwei verschiedenen Linien. Vorher genügten zwei verspätete Züge, auch derselben Linie, bei nur drei beobachteten Zügen; ein einzelner sehr später Zug löste so Plan B aus, obwohl der eigene Zug pünktlich war.
 - Die Warnung „Zug-Anzeige: Einstellungen unvollständig“ steht höchstens einmal je Stunde im Journal (vorher in jeder Runde) und entfällt ganz, wenn Zugfahrten aus dem Kalender eingeschaltet sind: Ohne festen Pendelzug ist das gewollt. Kalenderzüge funktionieren damit auch mit leerem oder ausgeschaltetem festen Zug; das Bild ist gleich.
 ### ÄNDERUNG
-- Der geplante Zug kommt zurück: Spricht nur die Schätzung aus der Lage für Plan B, der eigene Zug fährt laut Live-Daten aber pünktlich (unter 5 Minuten am Start und am Ausstieg) und die Abfahrt liegt höchstens 20 Minuten voraus, steht wieder die normale Zugkarte statt Plan B. Ausfall, Verspätung ab 5 Minuten, rote Zugmeldung, gemeldete Streckenstörung und Sperrung lösen Plan B weiterhin aus. (keine Einstellung)
+- Der geplante Zug kommt zurück: Spricht nur die Schätzung aus der Lage für Plan B, der eigene Zug fährt laut Live-Daten aber pünktlich (unter 5 Minuten am Start und am Ausstieg) und die Abfahrt liegt höchstens 20 Minuten voraus, steht wieder die normale Zugkarte statt Plan B. Ausfall, Verspätung ab der Grenze, rote Zugmeldung, gemeldete Streckenstörung und Sperrung lösen Plan B weiterhin aus. Beide Werte (20 Minuten vor der Abfahrt, 5 Minuten Verspätung) sind einstellbar. (Einstellungen → Zug → Plan B)
 - Das Journal erklärt Plan B: „Plan B: Anlass = …“ nennt Grund, Zugzustand, Lage (Urteil, Zahl der Züge, betroffene Linien, Prognose) und Sperrung; „Plan B: Lage … übergangen“ sagt, wann der pünktliche Zug die Lage überstimmt hat. Abruf: `journalctl -u inkypi.service | grep "Plan B"`.
 ### DOKU
-- Neuer Test `dev/test_planb_196.py`; `dev/test_streckenlage.py` an die neue Schwelle angepasst.
+- Neuer Test `dev/test_planb_196.py`; `dev/test_streckenlage.py` an die neue Schwelle angepasst, `dev/test_settings.py` um einen Fall für die beiden Felder erweitert.
 ### UPGRADE
-- Keine neue Einstellung (`cfgVersion` bleibt 37). Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
+- Zwei neue Textfelder unter Plan B (`planbRecoverMin`, `planbRecoverDelay`; ohne Eintrag gelten die Standardwerte, neu speichern ist nicht nötig). `cfgVersion` bleibt 37. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`.
 
 ---
 

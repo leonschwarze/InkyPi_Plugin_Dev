@@ -10,6 +10,13 @@ Auslöser (jeder einzelne genügt, Schwelle TRIGGER_MIN = 15 Minuten):
     um den RE 5 aus (OpenBoards, ergänzend IRIS), unterscheidet „ein einzelner Zug hängt“ von „streckenweite
     Störung“ und schätzt daraus die Verspätung des RE 5; ab 15 min Prognose löst Plan B aus
 
+Zwei Stufen (seit 1.102): Bei „weichen“ Auslösern (Verspätung am Zug oder Prognose der Streckenlage, ohne Ausfall, Teilausfall,
+gemeldete Streckenstörung oder Sperrung) zeigt Plan B früh nur eine Vorwarnung (kleine Zeile neben der Zugkarte). Zum
+Entscheidungszeitpunkt – 30 min vor der planmäßigen Abfahrt oder 5 min vor „spätestens los“ der sicheren Alternative,
+je nachdem, was früher liegt – entscheidet die erwartete Verspätung: ab 20 min (Mobilitätsgarantie) erscheint die volle
+Plan-B-Karte, darunter die Empfehlung „Zug nehmen“. Der Trend (steigt, stabil, sinkt) kommt aus den Werten der letzten
+Läufe und steht in beiden Texten. Harte Auslöser zeigen Plan B wie bisher sofort.
+
 Verbindungen: eine einzige Abfrage bei Transitous von zu Hause zum Ausstieg ab jetzt. Weil sie von zu Hause
 startet, enthält jede Verbindung schon den Weg zum Bahnhof (Stadtbahn/Bus) – so steht „spätestens los um …“
 fest, auch wenn der ICE in Siegburg/Bonn statt in Bonn Hbf abfährt. Aus den Verbindungen werden bis zu zwei
@@ -31,8 +38,11 @@ Start ist der Bahnhof, an dem man in den ersten Zug steigt (nicht das Zuhause), 
 Fehlt eine Bahnhofsnummer (EVA), entfällt der Code still – die Karte bleibt wie bisher.
 """
 
+import json
 import logging
+import os
 import re
+import time
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -61,6 +71,16 @@ RATE_STATIONS = 2          # so viele weitere Einstiegsbahnhöfe wertet Plan B z
 RATE_OPTIONS = 6           # nur die ersten Verbindungen nach Ankunft bekommen eine Lage für ihren Einstieg
 RECOVER_MIN = 20           # ab so vielen Minuten vor der Abfahrt zählt der Live-Wert des eigenen Zuges mehr als die Lage (1.96)
 RECOVER_DELAY = 5          # „pünktlich“ für diese Regel: unter so vielen Minuten Verspätung am Start und am Ausstieg
+
+
+DECIDE_MIN = 30            # Entscheidungszeitpunkt: so viele Minuten vor der planmäßigen Abfahrt (seit 1.102) ...
+DECIDE_BEFORE_GO = 5       # ... oder so viele Minuten vor „spätestens los“ der sicheren Alternative, wenn das früher liegt
+TREND_STEP = 3             # ab so vielen Minuten Unterschied zum Wert vor ca. 15 min steigt oder sinkt die Verspätung
+TREND_BACK = (8, 30)       # Vergleichswert: mindestens so alt und höchstens so alt (Minuten), möglichst ca. 15 min
+VERLAUF_FILE = "tagesdashboard_verlauf.jsonl"   # Verlauf je Lauf für spätere Auswertung (seit 1.102), neben device.json
+VERLAUF_MAX = 1_500_000    # Bytes; darüber werden die ältesten Zeilen verworfen
+
+_HIST = {}                 # Zug (Datum, Abfahrt, Linie) -> [(Zeit, erwartete Verspätung)], nur im Speicher
 
 
 def read_config(flag):
@@ -124,6 +144,138 @@ def confirmed_on_time(train, planned_dt, now, recover_min=RECOVER_MIN, recover_d
     if train.get("delay", 0) >= recover_delay or (train.get("arrival") or {}).get("delay", 0) >= recover_delay:
         return False
     return (planned_dt - now) <= timedelta(minutes=recover_min)
+
+
+def alert_kind(train):
+    """Gemeldete Streckenstörung („route“) oder rote Zugmeldung („train“) am Zug, sonst None (seit 1.102)."""
+    for a in (train or {}).get("alerts") or []:
+        if a.get("source") == "route" and a.get("kind") == "acute":
+            return "route"
+        if a.get("level") == "high" and a.get("source") == "train":
+            return "train"
+    return None
+
+
+def is_hard(train, closure=None):
+    """Harte Auslöser zeigen Plan B sofort (seit 1.102): jede Sperrung, Ausfall und Teilausfall. Alles andere ist
+    „weich“ und läuft zweistufig: Verspätung, Prognose der Lage und (auf Leons Wunsch) auch eine gemeldete
+    Streckenstörung bzw. rote Zugmeldung, die zuerst nur als Vorwarnung erscheint."""
+    if closure:
+        return True
+    return (train or {}).get("state") in ("cancelled", "partial")
+
+
+def effective_delay(train, lage=None):
+    """Erwartete Verspätung am Ziel in Minuten aus Zug und Streckenlage (ohne den Wert 999 für Ausfälle)."""
+    train = train or {}
+    arr = train.get("arrival") or {}
+    value = max(train.get("delay", 0), arr.get("delay", 0))
+    if lage and lage.get("trigger"):
+        value = max(value, lage.get("expected", 0))
+    return value
+
+
+def remember_value(key, now, value):
+    """Merkt den Wert dieses Laufs für den Trend (höchstens 3 Stunden, nur im Speicher)."""
+    hist = _HIST.setdefault(key, [])
+    if hist and abs((now - hist[-1][0]).total_seconds()) < 60:
+        hist[-1] = (now, value)
+    else:
+        hist.append((now, value))
+    cut = now - timedelta(hours=3)
+    _HIST[key] = [h for h in hist if h[0] >= cut]
+    if len(_HIST) > 20:   # alte Züge vergessen
+        for k in sorted(_HIST, key=lambda k: _HIST[k][-1][0])[:-10]:
+            _HIST.pop(k, None)
+
+
+def trend(key, now, value):
+    """(Wort, Vorwert): „steigt“, „stabil“ oder „sinkt“ gegenüber dem Lauf vor ca. 15 min; (None, None) ohne
+    Vergleichswert. Vorwert ist die erwartete Verspätung damals."""
+    lo, hi = TREND_BACK
+    old = [(abs((now - t).total_seconds() / 60 - 15), v) for t, v in _HIST.get(key, [])
+           if lo <= (now - t).total_seconds() / 60 <= hi]
+    if not old:
+        return None, None
+    prev = min(old)[1]
+    if value - prev >= TREND_STEP:
+        return "steigt", prev
+    if prev - value >= TREND_STEP:
+        return "sinkt", prev
+    return "stabil", prev
+
+
+def decision_time(planned_dt, go):
+    """Entscheidungszeitpunkt: 30 min vor der Abfahrt oder 5 min vor „spätestens los“ der Alternative (früherer Wert)."""
+    t = planned_dt - timedelta(minutes=DECIDE_MIN)
+    if go is not None:
+        t = min(t, go - timedelta(minutes=DECIDE_BEFORE_GO))
+    return t
+
+
+def note_card(stage, train, planned_dt, value, trend_word, prev, decision, go, lage=None):
+    """Kleine Karte der Stufen „Vorwarnung“ (warn) und „Zug nehmen“ (take), steht neben der Zugkarte (seit 1.102).
+    Kurze Zeilen (die Spalte ist bei 800×480 nur ~36 Zeichen breit); der Zug steht schon in der Zugkarte darüber."""
+    if stage == "warn":
+        lead = "Strecke wackelt" if (lage and lage.get("trigger") and value == lage.get("expected")) else "Verspätung"
+        kind = alert_kind(train)
+        if kind:
+            first = "Streckenstörung gemeldet" if kind == "route" else "Störung gemeldet"
+            first += f" · bisher +{value}" if value else ""
+        else:
+            first = f"{lead}: Prognose +{value}"
+        lines = [first, f"Trend {trend_word}" if trend_word else "Trend noch offen"]
+        lines[1] += f" · Entscheidung {bahn.hm(decision)}"
+        if go is not None:
+            lines.append(f"Alternative: spätestens los {bahn.hm(go)}")
+        return {"stage": "warn", "badge": "Vorwarnung", "head": "Plan B bereit halten", "lines": lines}
+    if trend_word == "sinkt" and prev is not None:
+        trend_line = f"Verspätung sinkt (zuvor +{prev})"
+    elif trend_word == "steigt" and prev is not None:
+        trend_line = f"Verspätung steigt (zuvor +{prev})"
+    elif value < TRIGGER_MIN and alert_kind(train):
+        trend_line = "Meldung, Zug aber ohne Verspätung" if not value else f"Meldung, Zug nur +{value}"
+    else:
+        trend_line = "Verspätung stabil" if trend_word else f"Verspätung +{value}"
+    return {"stage": "take", "badge": "Zug nehmen", "head": "Umsteigen lohnt nicht",
+            "lines": [trend_line, f"Garantie erst ab {GUARANTEE_MIN} min"]}
+
+
+def verlauf_path(device_config):
+    cfg = getattr(device_config, "config_file", None)
+    if isinstance(cfg, str) and cfg:
+        return os.path.join(os.path.dirname(cfg), VERLAUF_FILE)
+    return None
+
+
+def record_run(path, train, cfg, planned_dt, now, lage=None, stage=None, trend_word=None):
+    """Hängt eine Zeile je Lauf an (JSON, eine Zeile): Verspätungen, Lage, Meldungsarten und Stufe. Grundlage für eine
+    spätere Auswertung (z. B. ob die Prognose zur echten Ankunft passt). Wirft nie; ohne Pfad passiert nichts."""
+    if not path or not train:
+        return False
+    try:
+        arr = train.get("arrival") or {}
+        row = {"t": now.strftime("%Y-%m-%d %H:%M"), "zug": f"{cfg.get('cat', '')}{cfg.get('num', '')}",
+               "ab": planned_dt.strftime("%H:%M"), "min_vor": round((planned_dt - now).total_seconds() / 60),
+               "zustand": train.get("state"), "d_start": train.get("delay", 0), "d_ziel": arr.get("delay", 0),
+               "lage": (lage or {}).get("verdict"), "prognose": (lage or {}).get("expected"),
+               "n": (lage or {}).get("n"), "betroffen": (lage or {}).get("affected"),
+               "wert": effective_delay(train, lage), "trend": trend_word, "stufe": stage,
+               "meldungen": [f"{a.get('source')}/{a.get('kind')}/{a.get('level')}" for a in (train.get("alerts") or [])][:6]}
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if os.path.getsize(path) > VERLAUF_MAX:
+            with open(path, encoding="utf-8") as f:
+                lines = f.readlines()
+            keep = lines[len(lines) * 2 // 5:]
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.writelines(keep)
+            os.replace(tmp, path)
+        return True
+    except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
+        logger.info("Plan-B-Verlauf nicht geschrieben (%s)", type(exc).__name__)
+        return False
 
 
 def expected_delay(train):
@@ -467,7 +619,7 @@ def planned_arrival(train, now, tz):
 
 
 def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_id=None, api_key=None, closure=None,
-          recover=None):
+          recover=None, verlauf=None):
     """Plan-B-Karte für `train` oder None (kein Anlass). Wirft nie einen Fehler.
 
     cfg: Zugeinstellung (bahn.read_config oder reise.bahn_config), home: (lat, lon) des Wetterorts,
@@ -476,7 +628,12 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     closure (seit 1.93, sperrung.card_info): eine Sperrung auf dem Weg des Zuges löst Plan B für sich allein aus. Titel
     und Anlass kommen von dort, `now` ist dann die Zeit, ab der die Verbindungen gesucht werden (am Vorabend: kurz vor
     der Abfahrt am nächsten Morgen), und Verbindungen über den gesperrten Bahnhof werden aussortiert.
-    recover (seit 1.96): (Minuten, Verspätung) aus read_recover; ohne Angabe die Standardwerte."""
+    recover (seit 1.96): (Minuten, Verspätung) aus read_recover; ohne Angabe die Standardwerte.
+    verlauf (seit 1.102): Pfad der Verlaufsdatei (verlauf_path) oder None.
+
+    Ergebnis (seit 1.102): bei „weichen“ Auslösern kann statt der vollen Karte eine kleine Notiz kommen (`card["note"]`,
+    Stufen „warn“ = Vorwarnung, „take“ = Zug nehmen); der Aufrufer zeigt sie dann neben der Zugkarte, ohne sie zu
+    verdrängen. Sonst die volle Karte wie bisher."""
     rec_min, rec_delay = recover or (RECOVER_MIN, RECOVER_DELAY)
     try:
         planned_head = bahn.planned_time(cfg, now, tz)
@@ -485,6 +642,12 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     why = reasons(train, lage)
     if closure and closure.get("text"):
         why = [closure["text"]] + why
+    value = effective_delay(train, lage)
+    tkey = f"{planned_head:%Y-%m-%d %H:%M} {cfg.get('cat', '')}{cfg.get('num', '')}" if planned_head else None
+    trend_word, prev = (trend(tkey, now, value) if tkey and not closure else (None, None))
+    if tkey and not closure:
+        remember_value(tkey, now, value)
+    soft = bool(why) and not is_hard(train, closure) and planned_head is not None
     if lage and lage.get("trigger") and not closure and why == [lage.get("text")] \
             and confirmed_on_time(train, planned_head, now, rec_min, rec_delay):
         # Nur die Schätzung aus der Lage spricht für Plan B, der eigene Zug fährt aber live pünktlich: Der geplante Zug
@@ -502,12 +665,17 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
                     (lage or {}).get("affected", "-"), ",".join((lage or {}).get("lines") or []) or "-",
                     (lage or {}).get("expected", "-"), " | Sperrung" if closure else "")
     if not why and not closure:
+        record_run(verlauf, train, cfg, planned_head, now, lage, None, trend_word) if planned_head else None
         return None
+    if soft and value < TRIGGER_MIN and not alert_kind(train):
+        soft = False   # nur ein Etikett o. Ä. ohne Verspätungswert: wie bisher behandeln
     if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
         why = why + [lage["tag"]]  # Etikett („Einzelfall“); löst die Lage selbst aus, steht sie schon da
     # Geplante Baumaßnahmen (Sperrungs-Karte) sind von der Mobilitätsgarantie ausgenommen: nie „Garantie greift“ (seit 1.94)
     guarantee = not closure and (expected_delay(train) >= GUARANTEE_MIN
                                  or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN))
+    if soft and trend_word and prev is not None:
+        why = why + [f"Verspätung {trend_word} (zuvor +{prev})" if trend_word != "stabil" else "Verspätung stabil"]
     title = closure["title"] if closure else head_title(train, lage)
     card = {"why": why, "guarantee": guarantee, "rows": [], "problem": "", "qr": None, "title": title,
             "plan": head_plan(train, planned_head), "detail": detail_text(why, train, title),
@@ -531,6 +699,18 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
         data = anfahrt._plan(sess, params)
         planned_dt = bahn.planned_time(cfg, now, tz)
         options = parse_itineraries(data, tz, now, f"{cfg['cat']}{cfg['num']}", planned_dt)
+        if soft:
+            first = choose(options)
+            go = first[0]["go"] if first else None
+            decision = decision_time(planned_dt, go)
+            if now < decision or value < GUARANTEE_MIN:
+                stage = "warn" if now < decision else "take"
+                card["note"] = note_card(stage, train, planned_dt, value, trend_word, prev, decision, go, lage)
+                logger.info("Plan B: Stufe %s (Wert +%d, Trend %s, Entscheidung %s, los %s)", stage, value,
+                            trend_word or "offen", bahn.hm(decision), bahn.hm(go) if go else "-")
+                record_run(verlauf, train, cfg, planned_head, now, lage, stage, trend_word)
+                anzeige.ok(NAME)
+                return card
         if closure:
             before = len(options)
             options = avoid_closed(options, closure["stations"])
@@ -559,5 +739,14 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
         logger.warning("Plan B: Verbindungen nicht abrufbar (%s)", type(exc).__name__)
         anzeige.fail(NAME, type(exc).__name__)
+        if soft and (now < planned_head - timedelta(minutes=DECIDE_MIN) or value < GUARANTEE_MIN):
+            # ohne Verbindungen gilt nur die feste Regel: früh Vorwarnung, später (unter 20 min) Zug nehmen
+            stage = "warn" if now < planned_head - timedelta(minutes=DECIDE_MIN) else "take"
+            card["note"] = note_card(stage, train, planned_head, value, trend_word, prev,
+                                     decision_time(planned_head, None), None, lage)
+            record_run(verlauf, train, cfg, planned_head, now, lage, stage, trend_word)
+            return card
         card["problem"] = "Verbindungen nicht abrufbar"
+    record_run(verlauf, train, cfg, planned_head, now, lage, "plan" if not closure else "sperrung", trend_word) \
+        if planned_head else None
     return card

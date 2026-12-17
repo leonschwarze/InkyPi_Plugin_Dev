@@ -12,6 +12,7 @@ Szenarien (render.py --train ...):
   sev      Streckensperrung hinter Köln, Ersatzverkehr, Düsseldorf entfällt (drei Meldungen)
   ohnelive Sollfahrplan da, Änderungen nicht abrufbar
   down     Bahn-API gar nicht erreichbar
+  mittel   +17 (seit 1.102: unter der Garantie, Plan B sagt „Zug nehmen“)
   stark    +22 (Plan B, seit 1.83); vorgaenger: RE 5 pünktlich, aber der Zug 7:34 (Linie RE 5) fährt mit +22
   strecke  (seit 1.84) RE 5 pünktlich, aber vier Züge davor und danach (RE 5, ICE, RE 1) hängen mit +18 bis +30:
            die Streckenlage ist „streckenweit“
@@ -30,7 +31,7 @@ import os
 import requests
 
 SCENARIOS = ["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger",
-             "strecke", "einzel"]
+             "strecke", "einzel", "mittel"]
 
 NORD = "Brühl|Köln Süd|Köln Hbf|Köln Messe/Deutz|Düsseldorf Hbf|Düsseldorf Flughafen|Duisburg Hbf|Oberhausen Hbf|Wesel"
 
@@ -174,6 +175,7 @@ def _changes(day, scenario):
         "kurz": f'ct="{d}0816" cpth="Brühl|Köln Süd|Köln Hbf"',
         "stoerung": f'ct="{d}0813"',
         "stark": f'ct="{d}0826"',
+        "mittel": f'ct="{d}0821"',
         "einzel": f'ct="{d}0826"',
         "sev": f'cpth="Brühl|Köln Süd|Köln Hbf"',
     }.get(scenario, "")
@@ -216,7 +218,7 @@ def _changes_dus(day, scenario):
     d = day.strftime("%y%m%d")
     ar = {
         "leicht": f'ct="{d}0901"', "spaet": f'ct="{d}0906"', "ausfall": 'cs="c"',
-        "gleis": f'ct="{d}0900"', "kurz": 'cs="c"', "sev": 'cs="c"', "stark": f'ct="{d}0920"', "einzel": f'ct="{d}0920"',
+        "gleis": f'ct="{d}0900"', "kurz": 'cs="c"', "sev": 'cs="c"', "stark": f'ct="{d}0920"', "mittel": f'ct="{d}0915"', "einzel": f'ct="{d}0920"',
         "stoerung": f'ct="{d}0911" cp="18"',
     }.get(scenario, "")
     extra = ""

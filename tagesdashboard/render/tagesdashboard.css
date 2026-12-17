@@ -351,6 +351,17 @@
   stroke-width: 1.6; stroke-linecap: butt; }
 .train.has-alerts:has(.lv-high) { border-color: #E3001B; }
 /* ---------------- Plan B für den Pendelzug (seit 1.83) ---------------- */
+/* Notiz der Stufen „Vorwarnung“ (gelb, gestrichelt = unsicher) und „Zug nehmen“ (grün), seit 1.102 */
+.pbn { flex: 0 0 auto; margin-bottom: calc(var(--u) * 0.9); padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
+  border: calc(var(--u) * 0.3) solid #FFC400; border-radius: calc(var(--u) * 1); display: flex; flex-direction: column;
+  gap: calc(var(--u) * 0.2); }
+.pbn-warn { border-style: dashed; }
+.pbn-take { border-color: #2E9E3F; }
+.pbn-head { display: flex; align-items: center; gap: calc(var(--u) * 0.8); }
+.pbn-badge { margin-left: auto; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); }
+.pbn-warn .pbn-badge { background: #FFC400; color: #000; }
+.pbn-take .pbn-badge { background: #2E9E3F; color: #fff; }
+.mono .pbn { border-color: currentColor; }
 .planb { flex: 0 0 auto; margin-bottom: calc(var(--u) * 0.9); padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
   border: calc(var(--u) * 0.3) solid #E3001B; border-radius: calc(var(--u) * 1); display: flex; flex-direction: column;
   gap: calc(var(--u) * 0.35); }

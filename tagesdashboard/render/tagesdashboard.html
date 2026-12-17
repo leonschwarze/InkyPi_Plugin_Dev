@@ -633,6 +633,13 @@
       {% endif %}
     </div>
     {% endif %}
+    {% if planb_note %}
+    <!-- Plan B, Stufen Vorwarnung und „Zug nehmen“ (seit 1.102): kleine Notiz, die Zugkarte bleibt stehen -->
+    <div class="pbn pbn-{{ planb_note.stage }}">
+      <div class="tr-top pbn-head">{{ planb_note.head }}<span class="tr-badge pbn-badge">{{ planb_note.badge }}</span></div>
+      {% for line in planb_note.lines %}<div class="tr-sub pbn-line">{{ line }}</div>{% endfor %}
+    </div>
+    {% endif %}
     {% if planb %}
     <!-- Plan B (seit 1.83): Ausweichverbindung, wenn der Pendelzug wackelt -->
     <div class="planb{% if planb.qr %} pb-has-qr pb-right{{ '' if orientation == 'portrait' else ' pb-narrow' }}{% endif %}">

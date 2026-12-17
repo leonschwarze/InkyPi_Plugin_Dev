@@ -28,6 +28,18 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.102] – Plan B in zwei Stufen
+### FEATURE
+- Plan B warnt zuerst nur vorsichtig und entscheidet erst kurz vor der Abfahrt. Bei einer Verspätung des Zuges oder einer Prognose der Streckenlage zeigt neben der Zugkarte eine kleine gelbe, gestrichelte Karte „Vorwarnung“: Prognose, Trend (steigt, stabil, sinkt) und der Zeitpunkt der Entscheidung samt „spätestens los“ der Alternative. Zum Entscheidungszeitpunkt – 30 Minuten vor der Abfahrt oder 5 Minuten vor „spätestens los“ der Alternative, je nachdem, was früher liegt – erscheint bei mindestens 20 Minuten erwarteter Verspätung (Mobilitätsgarantie) die volle Plan-B-Karte mit Verbindungen. Darunter zeigt eine grüne Karte „Zug nehmen · Umsteigen lohnt nicht“ mit dem Trend („Verspätung sinkt (zuvor +24)“). Die volle Karte nennt den Trend ebenfalls.
+- Ausfall, Teilausfall und Sperrungen zeigen Plan B wie bisher sofort. Eine gemeldete Streckenstörung oder rote Zugmeldung erscheint zuerst als Vorwarnung und wird zum Entscheidungszeitpunkt bewertet.
+- Das Dashboard schreibt je Lauf eine Zeile in `tagesdashboard_verlauf.jsonl` neben `device.json` (Verspätungen, Lage, Prognose, Stufe, Meldungsarten; keine Orte), als Grundlage für eine spätere Auswertung der Prognosen. Die Datei bleibt unter 1,5 MB.
+### ÄNDERUNG
+- Die Regel „pünktlicher Zug überstimmt die Lage“ (1.96) bleibt; die Plan-B-Karte erscheint bei reiner Verspätung nicht mehr unter 20 Minuten.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 38. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.101] – Folgezüge in der Zugkarte
 ### FEATURE
 - Die Zugkarte nennt unter der Ankunft die nächsten zwei Züge derselben Linie in dieselbe Richtung („danach 8:34 · 9:04“). Ein Folgezug mit mindestens 5 Minuten Verspätung steht rot mit Verspätung („9:04 +9“), kleinere Verspätungen nüchtern („8:34 +3“), ein ausfallender Zug durchgestrichen. Wer den Zug verpasst oder er ausfällt, sieht sofort, was als Nächstes fährt, ohne den Navigator zu öffnen. Die Angabe stammt aus der öffentlichen Fahrplantafel des Startbahnhofs; ist sie nicht erreichbar, fehlt nur diese Zeile. Gilt auch für Fahrten aus dem Kalender; bei Plan B entfällt die Zugkarte wie bisher.

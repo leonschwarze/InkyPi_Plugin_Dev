@@ -911,7 +911,12 @@ class Tagesdashboard(BasePlugin):
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
                                               lage=lage, qr=planb.read_qr(flag), recover=planb.read_recover(opt),
                                               client_id=device_config.load_env_key("DB_CLIENT_ID"),
-                                              api_key=device_config.load_env_key("DB_API_KEY"))
+                                              api_key=device_config.load_env_key("DB_API_KEY"),
+                                              verlauf=planb.verlauf_path(device_config))
+                if params["planb"] and params["planb"].get("note"):
+                    # Stufe „Vorwarnung“ oder „Zug nehmen“ (seit 1.102): kleine Notiz neben der Zugkarte, keine Plan-B-Karte
+                    params["planb_note"] = params["planb"]["note"]
+                    params["planb"] = None
         elif closure_hit and mode == "normal":
             # Vorabend oder früher Morgen, noch kein Zugfenster: nur die Karte zur Sperrung
             params["planb"] = self.closure_plan(closure_hit, now, tz, None, settings, flag, device_config)

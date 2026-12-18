@@ -281,7 +281,7 @@ with tempfile.TemporaryDirectory() as tmp:
 logging.getLogger("plugins").removeHandler(handler)
 ziel = [r for r in records if r.startswith("Zielort:") and "→" in r]
 check(f"Zielort-Zeilen da ({len(ziel)})", len(ziel) >= 1, "\n       ".join(records[-15:]))
-titled = [r for r in records if "Ausschuss Heimat" in r or "Bürgersprechstunde" in r]
+titled = [r for r in records if "Ausschuss Heimat" in r or "Sprechstunde" in r]
 check("kein Termintitel im Log", not titled, "\n       ".join(titled))
 check("Ort und Entfernung bleiben (für die Prüfung auf dem Pi)", any("Düsseldorf" in r and "km" in r for r in ziel),
       "\n       ".join(ziel))

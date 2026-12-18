@@ -187,17 +187,17 @@ def seed(home, base):
         # Feierabend (seit 1.47): heute drei Termine, der letzte endet um 17:30
         put("personal", ev("Frühstück mit Anna", f"{d(0)}T080000", f"{d(0)}T090000", "Café Müller"))
         put("personal", ev("Zahnarzt Dr. Weber", f"{d(0)}T130000", f"{d(0)}T134500", "Poppelsdorfer Allee 12"))
-        put("arbeit", ev("Ausschusssitzung", f"{d(0)}T150000", f"{d(0)}T173000", "Stadthaus"))
+        put("arbeit", ev("Projektsitzung", f"{d(0)}T150000", f"{d(0)}T173000", "Stadthaus"))
     elif "pause" in os.environ.get("DEV_PROTO", ""):
         # Kurz raus (seit 1.95): drei Lücken zwischen Terminen (9–9:45, 11–11:30, 12:15–13:15)
         put("personal", ev("Frühstück mit Anna", f"{d(0)}T080000", f"{d(0)}T090000", "Café Müller"))
-        put("arbeit", ev("Besprechung Fraktion", f"{d(0)}T094500", f"{d(0)}T110000", "Stadthaus"))
+        put("arbeit", ev("Besprechung Team", f"{d(0)}T094500", f"{d(0)}T110000", "Stadthaus"))
         put("personal", ev("Zahnarzt Dr. Weber", f"{d(0)}T113000", f"{d(0)}T121500", "Poppelsdorfer Allee 12"))
-        put("arbeit", ev("Ausschusssitzung", f"{d(0)}T131500", f"{d(0)}T150000", "Stadthaus"))
+        put("arbeit", ev("Projektsitzung", f"{d(0)}T131500", f"{d(0)}T150000", "Stadthaus"))
     elif "frei" not in os.environ.get("DEV_PROTO", ""):
         put("personal", ev("Frühstück mit Anna", f"{d(0)}T080000", f"{d(0)}T090000", "Café Müller"))
         put("personal", ev("Zahnarzt Dr. Weber", f"{d(0)}T163000", f"{d(0)}T171500", "Poppelsdorfer Allee 12"))
-        put("arbeit", ev("Ausschusssitzung", f"{d(0)}T180000", f"{d(0)}T203000", "Stadthaus"))
+        put("arbeit", ev("Projektsitzung", f"{d(0)}T180000", f"{d(0)}T203000", "Stadthaus"))
     else:
         put("personal", ev("Frühstück mit Anna", f"{d(0)}T100000", f"{d(0)}T113000", "Café Müller"))
     put("familie", ev("Müllabfuhr: Papiertonne", d(1), d(2), allday=True))
@@ -235,7 +235,7 @@ def seed(home, base):
     put("personal", ev("Nachtzug nach Wien", f"{d(2)}T221500", f"{d(3)}T073000", "Köln Hbf"))
     put("familie", ev("Wochenende in Wien", d(3), d(6), allday=True))
     put("arbeit", ev("Abgesagt: Planungsrunde", f"{d(1)}T140000", f"{d(1)}T150000", extra="\nSTATUS:CANCELLED"))
-    put("arbeit", ev("Bürgersprechstunde", f"{d(6)}T160000", f"{d(6)}T180000", "Bürgerbüro"))
+    put("arbeit", ev("Sprechstunde", f"{d(6)}T160000", f"{d(6)}T180000", "Bürgerbüro"))
     put("personal", ev("Konzert Beethovenhalle", f"{d(7)}T200000", f"{d(7)}T223000", "Beethovenhalle"))
     bday = base + timedelta(days=4)
     bday = date(bday.year - 80, bday.month, min(bday.day, 28))  # jährliche Serie, vor 80 Jahren begonnen
@@ -254,7 +254,7 @@ def seed(home, base):
                        extra=org + "\nATTENDEE;PARTSTAT=DECLINED:MAILTO:Leon@Example.ORG"))
     if "einladung" in proto:
         # Gegenproben (DEV_PROTO=einladung): Diese Termine müssen erscheinen …
-        put("arbeit", ev("Einladung zugesagt: Fraktion", f"{d(0)}T113000", f"{d(0)}T123000", "Rathaus",
+        put("arbeit", ev("Einladung zugesagt: Team", f"{d(0)}T113000", f"{d(0)}T123000", "Rathaus",
                          extra=org + f"\nATTENDEE;PARTSTAT=ACCEPTED:{MAILTO}"
                          + "\nATTENDEE;PARTSTAT=DECLINED:mailto:anna@example.org"))   # nur Anna sagt ab
         put("arbeit", ev("Einladung offen: Stammtisch", f"{d(1)}T193000", f"{d(1)}T210000", "Brauhaus",
@@ -277,19 +277,19 @@ def seed(home, base):
             m = monday - timedelta(days=7 * back)
             def at(day, hh, mm=0):
                 return (m + timedelta(days=day)).strftime("%Y%m%d") + f"T{hh:02d}{mm:02d}00"
-            put("arbeit", ev("Fraktionssitzung", at(0, 17), at(0, 20), "Stadthaus"))
+            put("arbeit", ev("Teamsitzung", at(0, 17), at(0, 20), "Stadthaus"))
             put("arbeit", ev("Jour fixe Team", at(1, 10), at(1, 11), "Videokonferenz"))
             put("arbeit", ev("Landtag Büro", at(2, 9), at(2, 13 + back % 3), "Düsseldorf"))
             if back % 2:
-                put("arbeit", ev("Schulausschuss", at(3, 17), at(3, 20), "Stadthaus"))
+                put("arbeit", ev("Planungsrunde", at(3, 17), at(3, 20), "Stadthaus"))
             if back in (2, 5):
                 put("arbeit", ev("Infostand", at(5, 10), at(5, 13), "Bonner Markt"))
         # kommende Woche (ab Montag nach base) bewusst voll: 19 h statt etwa 12 h
         nxt = monday + timedelta(days=7)
         def at2(day, hh, mm=0):
             return (nxt + timedelta(days=day)).strftime("%Y%m%d") + f"T{hh:02d}{mm:02d}00"
-        put("arbeit", ev("Fraktionssitzung", at2(0, 17), at2(0, 20), "Stadthaus"))
-        put("arbeit", ev("Finanzausschuss", at2(2, 16), at2(2, 19, 30), "Stadthaus"))
+        put("arbeit", ev("Teamsitzung", at2(0, 17), at2(0, 20), "Stadthaus"))
+        put("arbeit", ev("Budgetrunde", at2(2, 16), at2(2, 19, 30), "Stadthaus"))
     if "monat" in proto:  # Monatsbild (seit 1.38): ein typischer Monat ab base
         first = base.replace(day=1)
         def at3(day, hh, mm=0):
@@ -300,14 +300,14 @@ def seed(home, base):
         for d0 in range(1, (nxt_month - first).days + 1):
             wd = (first + timedelta(days=d0 - 1)).weekday()
             if wd == 0 and d0 < 22:
-                put("arbeit", ev("Fraktionssitzung", at3(d0, 17), at3(d0, 20), "Stadthaus"))
+                put("arbeit", ev("Teamsitzung", at3(d0, 17), at3(d0, 20), "Stadthaus"))
             if wd == 1 and d0 < 22:
                 put("arbeit", ev("Jour fixe Team", at3(d0, 10), at3(d0, 11), "Videokonferenz"))
             if wd == 2 and d0 < 20:
                 put("arbeit", ev("Landtag Büro", at3(d0, 9), at3(d0, 15), "Düsseldorf"))
-        put("arbeit", ev("Schulausschuss", at3(3, 17), at3(3, 20), "Stadthaus"))
+        put("arbeit", ev("Planungsrunde", at3(3, 17), at3(3, 20), "Stadthaus"))
         put("arbeit", ev("Ratssitzung", at3(10, 17), at3(10, 22), "Stadthaus, Ratssaal"))
-        put("arbeit", ev("Finanzausschuss", at3(15, 16), at3(15, 19), "Stadthaus"))
+        put("arbeit", ev("Budgetrunde", at3(15, 16), at3(15, 19), "Stadthaus"))
         put("arbeit", ev("Weihnachtsfeier SPD Bonn", at3(12, 18), at3(12, 23), "Parteibüro"))
         put("personal", ev("Weihnachtsmarkt mit Anna", at3(5, 16), at3(5, 19), "Münsterplatz"))
         put("personal", ev("Friseur", at3(18, 9), at3(18, 10)))
@@ -322,7 +322,7 @@ def seed(home, base):
     if "ziel" in proto:  # Wetter am Zielort (seit 1.30): heute Landtag Düsseldorf, morgen Eschweiler
         put("arbeit", ev("Ausschuss Heimat und Kommunales", f"{d(0)}T130000", f"{d(0)}T163000",
                          r"Landtag NRW\, Platz des Landtags 1\, 40221 Düsseldorf"))
-        put("arbeit", ev("Bürgersprechstunde", f"{d(1)}T190000", f"{d(1)}T210000", r"Rathaus\, Eschweiler"))
+        put("arbeit", ev("Sprechstunde", f"{d(1)}T190000", f"{d(1)}T210000", r"Rathaus\, Eschweiler"))
     if "wahl" in proto:
         put("arbeit", ev("Haustürwahlkampf Beuel", f"{d(0)}T150000", f"{d(0)}T180000", "Beuel-Mitte, Treffpunkt Rathaus"))
         put("arbeit", ev("Infostand Marktplatz", f"{d(1)}T100000", f"{d(1)}T130000", "Bonner Markt"))

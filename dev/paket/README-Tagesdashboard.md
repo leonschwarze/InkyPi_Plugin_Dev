@@ -1,8 +1,14 @@
 # Tagesdashboard für InkyPi
 
-Wetter, Termine und Tagesinfos auf einen Blick: ein Plugin für [InkyPi](https://github.com/fatihak/InkyPi) und das **Inky Impression 7,3″** (Spectra 6, 800×480; hochkant und 1600×1200 werden ebenfalls unterstützt).
+**Der Blick im Vorbeigehen:** Wetter, Termine, Zug und Tagesinfos auf einem E-Ink-Display, das ohne Strom für die Anzeige auskommt und im Flur hängt. Ein Plugin für [InkyPi](https://github.com/fatihak/InkyPi) und das **Inky Impression 7,3″** (Spectra 6, 800×480; hochkant und 1600×1200 werden ebenfalls unterstützt).
 
 ![Tagesdashboard](docs/entschlackt_800x480.png)
+
+- **Eine Quelle für alles Wichtige:** DWD-Wetter, Nextcloud-Kalender, Pendelzug, Anfahrt und Nachrichten in einem Bild.
+- **Zeigt nur, was gerade zählt:** Regen, Schnee, Glätte, Zugstörungen oder Warnungen erscheinen als Karte, sobald sie relevant sind, sonst bleibt das Bild ruhig.
+- **Gebaut für E-Ink:** eigene Symbole, satte Displayfarben, scharfe Schrift (kein Grau, keine Pünktchen).
+- **Sicher aktualisiert:** Updates kommen nur als signierte Version auf den Pi.
+- **Alles abschaltbar**, alle Texte deutsch, alle Datenquellen kostenlos.
 
 Aktuelle Version: siehe `tagesdashboard/plugin-info.json`. Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md).
 
@@ -19,6 +25,31 @@ Aktuelle Version: siehe `tagesdashboard/plugin-info.json`. Alle Änderungen steh
 9. [Screenshots](#screenshots)
 
 ## Funktionen im Überblick
+
+### Die Highlights
+
+<table>
+<tr>
+<td width="50%"><img src="docs/dashboard_zug.png" alt="Zugkarte mit Störungsmonitor"><br><b>Pendelzug live</b><br>Verspätung, Gleis, Folgezüge und Störungsmeldungen zur Strecke.</td>
+<td width="50%"><img src="docs/planb_vorwarnung_800x480.png" alt="Vorwarnung Plan B"><br><b>Plan B in zwei Stufen</b><br>Erst eine Vorwarnung, kurz vor der Abfahrt die Entscheidung.</td>
+</tr>
+<tr>
+<td><img src="docs/planb_800x480.png" alt="Plan B mit QR-Code"><br><b>Ausweichverbindung</b><br>Spätester Aufbruch, ICE hervorgehoben, QR-Code zur Bahn-Suche.</td>
+<td><img src="docs/anfahrt-bus_800x480.png" alt="Anfahrt zu Terminen"><br><b>Anfahrt</b><br>Wann man losmuss, Rad bei trockenem Wetter, sonst Bus und Bahn.</td>
+</tr>
+<tr>
+<td><img src="docs/radar_800x480.png" alt="Regenradar"><br><b>Wetterkarten nach Bedarf</b><br>Regenradar, Schnee, Luft, Pollen, Glätte, Lauf-Fenster.</td>
+<td><img src="docs/katze_anlass_800x480.png" alt="Katze beim Zeitunglesen"><br><b>Die Katze</b><br>Sitzt jedes Mal woanders und passt sich Wetter und Anlass an.</td>
+</tr>
+<tr>
+<td><img src="docs/abende_800x480.png" alt="Wochenvorschau"><br><b>Wochenvorschau</b><br>Sonntagabend: die Woche mit Wetter, freien Abenden und Auslastung.</td>
+<td><img src="docs/stadt_800x480.png" alt="Nachtbild"><br><b>Nachtbild</b><br>Silhouette mit lebender Stadt, Mond, Sternschnuppen und mehr.</td>
+</tr>
+</table>
+
+Hochkant geht auch:
+
+<img src="docs/entschlackt_480x800.png" alt="Hochkant" width="240"> <img src="docs/wetter-gross_480x800.png" alt="Wetterseite hochkant" width="240"> <img src="docs/radar_480x800.png" alt="Regenradar hochkant" width="240">
 
 Fast alles lässt sich in den Plugin-Einstellungen einzeln ein- und ausschalten. „Standard“ nennt den Zustand nach der Installation.
 
@@ -164,6 +195,8 @@ Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), das Hilfsbil
 
 ## Datenquellen und Lizenzen
 
+**Lizenz dieses Projekts:** [MIT](LICENSE). Die Datenquellen unten haben jeweils eigene Bedingungen.
+
 | Zweck | Quelle | Schlüssel nötig |
 |---|---|---|
 | Wetter, Radar, Stundenwerte | DWD über [Bright Sky](https://brightsky.dev) | nein |
@@ -203,6 +236,13 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 
 **Zustandsdateien** (neben InkyPis `device.json`): `tasten_zustand.json`, `tagesdashboard_klima.json`, `tagesdashboard_pi.json`, `tagesdashboard_apt.json`, `nextcloud_pin.json`; Ordner `kartenkacheln/` (Kartenkacheln der Abfahrtsseite, darf gelöscht werden).
 
+### Hilfe, Fehler melden und Mitmachen
+
+- **Fehler oder Frage:** Eröffne ein [Issue](../../issues). Hilfreich sind die Version (`tagesdashboard/plugin-info.json`), ein Screenshot und die passenden Zeilen aus `journalctl -u inkypi.service` (ohne Passwörter und Termintitel).
+- **Verbesserungen:** Vorschläge und Pull Requests sind willkommen. Bitte vorher kurz ein Issue anlegen. Texte auf dem Display und in den Einstellungen bleiben deutsch, das Bild muss auf dem 7,3″-Display (Spectra 6) lesbar bleiben: Schrift Jost in 600, kein grauer Text, nur Displayfarben.
+- **Sicherheitslücken:** Bitte nicht öffentlich melden, sondern über „Report a vulnerability“ im Reiter „Security“ des Repos (falls dort noch nicht aktiviert: Issue ohne Details anlegen und um einen privaten Weg bitten). Besonders sensibel sind das Nextcloud-Passwort und der Update-Weg.
+- **Dank:** an [InkyPi](https://github.com/fatihak/InkyPi), an Pimoroni für das Inky Impression und an alle Anbieter offener Daten in der Tabelle oben.
+
 ## Screenshots
 
 Alle Bilder in `docs/` entstehen mit simulierten Daten (Beispieltermine, Beispielverbindungen).
@@ -210,6 +250,7 @@ Alle Bilder in `docs/` entstehen mit simulierten Daten (Beispieltermine, Beispie
 | Bild | Zeigt |
 |---|---|
 | `entschlackt_*` | Normale Ansicht, quer und hochkant |
+| `planb_*` | Plan B beim Zug: Vorwarnung und Ausweichverbindung |
 | `rand_*` | Schmaler Rand, Kleidungsempfehlung |
 | `feierabend_*` | Feierabend-Zeile |
 | `radar_*`, `schnee_*`, `luft_*`, `strecke_*` | Regenradar, Schnee, Luftqualität, Streckenmeldungen |

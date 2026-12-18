@@ -173,7 +173,7 @@ else:
             titles += [ev["title"] for ev in helper.parse_events(ics, cal, TZ, s, e, client.own_addresses)]
     check("Testserver: keine abgelehnten Termine", [t for t in titles if t.startswith("Abgelehnt")], [])
     check("Testserver: zwei ausgeblendet", helper.declined_hidden, 2)
-    check("Testserver: übrige Termine da", "Ausschusssitzung" in titles and "Jour fixe Team" in titles, True)
+    check("Testserver: übrige Termine da", "Projektsitzung" in titles and "Jour fixe Team" in titles, True)
 
 print("Alles in Ordnung." if not fails else f"{fails} Fehler.")
 sys.exit(1 if fails else 0)

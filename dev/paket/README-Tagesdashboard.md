@@ -195,6 +195,8 @@ Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), das Hilfsbil
 
 ## Datenquellen und Lizenzen
 
+**Lizenz dieses Projekts:** [MIT](LICENSE). Die Datenquellen unten haben jeweils eigene Bedingungen.
+
 | Zweck | Quelle | Schlüssel nötig |
 |---|---|---|
 | Wetter, Radar, Stundenwerte | DWD über [Bright Sky](https://brightsky.dev) | nein |

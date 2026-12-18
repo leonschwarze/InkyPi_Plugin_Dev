@@ -34,7 +34,7 @@ W = livestream.DEFAULT_WORDS
 # ---------------------------------------------------------------- Stichwörter
 check("Ratssitzung passt", livestream.matches("Ratssitzung", W))
 check("Groß/klein egal, Teil des Titels genügt", livestream.matches("RATSSITZUNG (Haushalt 2027)", W))
-check("Anderer Termin passt nicht", not livestream.matches("Ausschusssitzung", W))
+check("Anderer Termin passt nicht", not livestream.matches("Projektsitzung", W))
 check("Mehrere Stichwörter mit Komma", livestream.matches("Bezirksvertretung Beuel", "Ratssitzung, Bezirksvertretung"))
 check("Leere Stichwörter passen nie", not livestream.matches("Ratssitzung", " , "))
 check("Leerer Titel passt nie", not livestream.matches(None, W))

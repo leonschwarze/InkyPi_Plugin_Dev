@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.103] – Anfahrt: richtiger Ort bei Name und Adresse
+### BUGFIX
+- Steht im Ortsfeld eines Termins zuerst ein Name und in der nächsten Zeile die Adresse („Nova Mowa“ / „Paulstraße 5, 53111 Bonn“), sucht die Anfahrt zuerst die Adresszeile und nicht mehr den ganzen Text. Vorher konnte der Name die Ortssuche auf eine gleichnamige Straße in einer anderen Stadt lenken, und die Anfahrt zeigte Wege über Stunden.
+- Nennt der Ort Bonn oder eine Bonner Postleitzahl und liegt kein Treffer im Umkreis von 40 km, gibt es keinen Ort statt eines weit entfernten falschen Treffers (Log „kein Treffer in 40 km um Zuhause“). Für diesen Termin steht dann keine Anfahrtszeile.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 38. Ordner `tagesdashboard/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.102] – Plan B in zwei Stufen
 ### FEATURE
 - Plan B warnt zuerst nur vorsichtig und entscheidet erst kurz vor der Abfahrt. Bei einer Verspätung des Zuges oder einer Prognose der Streckenlage zeigt neben der Zugkarte eine kleine gelbe, gestrichelte Karte „Vorwarnung“: Prognose, Trend (steigt, stabil, sinkt) und der Zeitpunkt der Entscheidung samt „spätestens los“ der Alternative. Zum Entscheidungszeitpunkt – 30 Minuten vor der Abfahrt oder 5 Minuten vor „spätestens los“ der Alternative, je nachdem, was früher liegt – erscheint bei mindestens 20 Minuten erwarteter Verspätung (Mobilitätsgarantie) die volle Plan-B-Karte mit Verbindungen. Darunter zeigt eine grüne Karte „Zug nehmen · Umsteigen lohnt nicht“ mit dem Trend („Verspätung sinkt (zuvor +24)“). Die volle Karte nennt den Trend ebenfalls.

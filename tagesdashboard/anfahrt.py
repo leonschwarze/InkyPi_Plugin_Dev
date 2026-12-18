@@ -211,12 +211,16 @@ def resolve(session, location, cfg):
     hit = _GEO.get(key)
     if hit is not None and (hit[0] is not None or hit[1] > _time.time()):
         return hit[0]
-    params = {"text": text, "language": "de", "numResults": GEO_CANDIDATES}
+    base = {"language": "de", "numResults": GEO_CANDIDATES}
     if cfg.get("home"):
-        params["place"] = f"{cfg['home'][0]},{cfg['home'][1]}"
+        base["place"] = f"{cfg['home'][0]},{cfg['home'][1]}"
+    pos = None
     try:
-        found = _get(session, "/api/v1/geocode", params)
-        pos = pick_nearby(found, text, cfg.get("home"))
+        for query in search_texts(text):
+            found = _get(session, "/api/v1/geocode", dict(base, text=query))
+            pos = pick_nearby(found, query, cfg.get("home"))
+            if pos is not None:
+                break
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
         logger.warning("Anfahrt: Ort %r nicht gefunden: %s", text, exc)
         status.fail(NAME, f"Ort: {exc}")
@@ -224,6 +228,30 @@ def resolve(session, location, cfg):
     status.ok(NAME)  # auch ohne Treffer: Transitous hat geantwortet
     _GEO[key] = (pos, _time.time() + GEO_FAIL_TTL)
     return pos
+
+
+def is_local(text):
+    """Nennt der Ort Bonn oder eine Bonner Postleitzahl (53xxx)?"""
+    return bool(re.search(r"\bbonn\b|\b53\d{3}\b", (text or "").lower()))
+
+
+def search_texts(text):
+    """Suchtexte für die Ortssuche, bester zuerst.
+
+    Das Ortsfeld enthält oft zuerst einen Namen und in der nächsten Zeile die Adresse („Nova Mowa\\nPaulstraße 5,
+    53111 Bonn, Deutschland“). Der Name stört die Suche: Mit ihm landete Leons Termin bei einer „Paulstraße 5“ in
+    Thüringen. Deshalb zuerst die Adresszeile ohne „Deutschland“, dann der ganze Text in einer Zeile."""
+    lines = [ln.strip() for ln in re.split(r"[\r\n]+", text) if ln.strip()]
+    flat = ", ".join(lines)
+    out = []
+    for ln in lines:
+        if re.search(r"\b\d{5}\b", ln):
+            addr = re.sub(r",?\s*Deutschland\s*$", "", ln, flags=re.I).strip()
+            if addr and addr not in out:
+                out.append(addr)
+    if flat not in out:
+        out.append(flat)
+    return out
 
 
 def pick_nearby(found, text, home):
@@ -241,13 +269,17 @@ def pick_nearby(found, text, home):
             continue
     if not cands:
         return None
-    if home and re.search(r"\bbonn\b|\b53\d{3}\b", text.lower()):
+    if home and is_local(text):
         near = [c for c in cands if distance_km(home, c) <= NEARBY_KM]
         if near:
             if near[0] != cands[0]:
                 logger.warning("Anfahrt: Ort %r – erster Treffer %.0f km von Zuhause, nehme den näheren", text,
                                distance_km(home, cands[0]))
             return near[0]
+        # Ein Treffer weit weg wäre eine Fahrt über Stunden zu einem falschen Ort: lieber keiner
+        logger.warning("Anfahrt: Ort %r – kein Treffer in %d km um Zuhause (erster Treffer %.0f km entfernt)",
+                       text, NEARBY_KM, distance_km(home, cands[0]))
+        return None
     return cands[0]
 
 

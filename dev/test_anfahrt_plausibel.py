@@ -74,11 +74,30 @@ reset()
 check("Ort mit PLZ 53xxx ohne Stadt: ebenso", anfahrt.resolve(None, "Flemingstraße 20, 53123", cfg), NAH)
 reset()
 anfahrt._get = fake([HAMBURG], 20)
-check("Ort mit Bonn, aber nur ferner Treffer: der bleibt", anfahrt.resolve(None, "Flemingstraße 20, 53123 Bonn", cfg), HAMBURG)
+check("Ort mit Bonn, aber nur ferner Treffer: lieber kein Ort als ein falscher (seit 1.103)", anfahrt.resolve(None, "Flemingstraße 20, 53123 Bonn", cfg), None)
 reset()
 anfahrt._get = fake([HAMBURG, NAH], 20)
 check("Ort ohne Bonn-Bezug: erster Treffer bleibt (Düsseldorf, Hamburg …)", anfahrt.resolve(None, "Flemingstraße 20, Hamburg", cfg), HAMBURG)
+
+# Ortsfeld mit Namen und Adresse in zwei Zeilen (Leons Termine vom 18.12.): Der Name stört die Suche, die Adresse trifft.
+THUERINGEN = (50.949, 10.705)
+def fake_geo(path, params):
+    if params["text"].startswith("Paulstraße 5, 53111 Bonn"):
+        return [{"lat": NAH[0], "lon": NAH[1]}]
+    return [{"lat": THUERINGEN[0], "lon": THUERINGEN[1]}]
+anfahrt._get = lambda session, path, params: fake_geo(path, params)
 reset()
+check("Name + Adresse: die Adresszeile wird zuerst gesucht", anfahrt.resolve(None, "Nova Mowa\nPaulstraße 5, 53111 Bonn, Deutschland", cfg), NAH)
+check("search_texts: Adresse ohne Deutschland, dann alles in einer Zeile",
+      anfahrt.search_texts("Nova Mowa\nPaulstraße 5, 53111 Bonn, Deutschland"),
+      ["Paulstraße 5, 53111 Bonn", "Nova Mowa, Paulstraße 5, 53111 Bonn, Deutschland"])
+check("search_texts: einzeiliger Text bleibt", anfahrt.search_texts("Rathaus Düsseldorf"), ["Rathaus Düsseldorf"])
+reset()
+anfahrt._get = lambda session, path, params: [{"lat": THUERINGEN[0], "lon": THUERINGEN[1]}]
+check("Name + Adresse, alle Treffer in Thüringen: kein Ort statt 5-Stunden-Weg",
+      anfahrt.resolve(None, "Nova Mowa\nPaulstraße 5, 53111 Bonn, Deutschland", cfg), None)
+reset()
+anfahrt._get = fake([HAMBURG, NAH], 20)
 check("Ort mit Bonn ohne Zuhause-Angabe: erster Treffer", anfahrt.resolve(None, "Flemingstraße 20, Bonn", dict(cfg, home=None)), HAMBURG)
 
 # ---------------------------------------------------------------- Auskunft

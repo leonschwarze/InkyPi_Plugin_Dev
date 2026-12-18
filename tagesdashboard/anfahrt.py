@@ -533,6 +533,12 @@ def plan(events, records, now, tz, cfg, session=None):
         first = legs[0]
         if "depart" not in first:
             continue
+        # Eine Zeile je Kette (seit 1.104): ohne sie bliebe die Radfahrt im Journal unsichtbar. Keine Titel, keine Orte.
+        shown = [lg for lg in legs if "depart" in lg]
+        logger.info("Anfahrt: Kette mit %d Termin(en), %s%s, erster Aufbruch %s, längster Weg %s", len(shown),
+                    "Rad" if mode == "bike" else "ÖPNV", f" ({reason['kind']})" if reason and reason.get("kind") else "",
+                    hm(first["depart"]),
+                    duration_text(max(int((lg["arrive"] - lg["depart"]).total_seconds() // 60) for lg in shown)))
         out["edges"] += [first["depart"] - timedelta(minutes=cfg["lead"]), first["depart"] + timedelta(minutes=10)]
         if first["depart"] - timedelta(minutes=cfg["lead"]) <= now <= first["depart"] + timedelta(minutes=5):
             cards.append(card(first, legs, mode, reason, now, home_leg, cfg))

@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.104] – Anfahrt im Journal
+### ÄNDERUNG
+- Die Anfahrt schreibt je Terminkette eine Zeile ins Journal („Anfahrt: Kette mit 2 Termin(en), Rad, erster Aufbruch 17:40, längster Weg 22 min“, bei Bus und Bahn mit Grund, etwa „ÖPNV (regen)“). Bisher blieb eine Radfahrt ohne Spur. Ohne Titel und Orte; auf dem Bild ändert sich nichts.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 38. Ordner `tagesdashboard/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.103] – Anfahrt: richtiger Ort bei Name und Adresse
 ### BUGFIX
 - Steht im Ortsfeld eines Termins zuerst ein Name und in der nächsten Zeile die Adresse („Nova Mowa“ / „Paulstraße 5, 53111 Bonn“), sucht die Anfahrt zuerst die Adresszeile und nicht mehr den ganzen Text. Vorher konnte der Name die Ortssuche auf eine gleichnamige Straße in einer anderen Stadt lenken, und die Anfahrt zeigte Wege über Stunden.

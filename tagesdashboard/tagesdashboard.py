@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb, streckenlage, sperrung)
+                                        planb, streckenlage, sperrung, protokoll)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -267,6 +267,7 @@ DEFAULTS = {
     "runEnabled": "true", "runMinutes": str(laufen.DAUER),
     "kurzEnabled": "true",      # Kurz raus: Lücke zwischen zwei Terminen bei gutem Wetter (seit cfgVersion 37)
     "umschwungEnabled": "true",  # Wetterumschwung-Karte eine Stunde vorher (seit cfgVersion 38)
+    "verboseLog": "false",       # ausführliches Protokoll der Entscheidungen im Journal (seit cfgVersion 39)
     "iceEnabled": "true",
     "polarEnabled": "true",
     # Warnungen aus NINA, Wochenlast, Laufbuch, Monatsbild (seit cfgVersion 25)
@@ -323,7 +324,7 @@ SINCE_VERSION["trainClosure"] = 36
 SINCE_VERSION["kurzEnabled"] = 37
 SINCE_VERSION["umschwungEnabled"] = 38
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 38  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 39  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -467,6 +468,7 @@ class Tagesdashboard(BasePlugin):
         if IMPORT_ERROR is not None:
             raise RuntimeError(f"Plugin unvollständig – Ordner lib/ fehlt oder ist beschädigt ({IMPORT_ERROR}).")
         flag = lambda k: self._opt(settings, k) == "true"  # noqa: E731
+        protokoll.set_on(flag("verboseLog"))  # ausführliches Protokoll (seit 1.105)
 
         tz_name = device_config.get_config("timezone", default="Europe/Berlin") or "Europe/Berlin"
         try:
@@ -496,6 +498,8 @@ class Tagesdashboard(BasePlugin):
             reise.forget()
         fahrt = reise.active(now) if reise_cfg else None
         train_now = train_now or bool(fahrt)
+        protokoll.warum(logger, "Zug: Fenster %s (%s)", "aktiv" if train_now else "nicht aktiv",
+                        "Kalenderfahrt" if fahrt else ("fester Zug" if train_cfg else "kein Zug eingerichtet"))
         news_cfg = nachrichten.read_config(opt, flag, bahn.parse_hhmm, state=self.home_state(settings), bonn=is_bonn)
         news_now = bool(news_cfg) and nachrichten.in_window(now, news_cfg)
         laundry_win = None
@@ -1073,6 +1077,10 @@ class Tagesdashboard(BasePlugin):
                                              egg=egg["pose"] if egg else None)
                 logger.info("Katze: %s%s", params["cat"]["main"]["name"],
                             f" ({params['cat']['reason']})" if params["cat"]["reason"] else "")
+                protokoll.warum(logger, "Katze: Anlässe [%s], Egg %s, Wetter %s, gewählt %s%s", ", ".join(occasions) or "keine",
+                                egg["pose"] if egg else "keins", "an" if flag("catWeather") else "aus",
+                                params["cat"]["main"]["name"],
+                                f" wegen {params['cat']['reason']}" if params["cat"]["reason"] else " (Alltag)")
             except Exception:  # Katze ist Zusatz: nie das ganze Bild verlieren
                 logger.exception("Katze konnte nicht gewählt werden")
         if mode == "monat":  # Monatsbild (seit 1.38, Leons Wahl „C Raster + Liste“)
@@ -1125,6 +1133,7 @@ class Tagesdashboard(BasePlugin):
                     logger.info("Meilenstein (Nacht): %s", m["text"])
             except Exception:  # Zusatz: nie das ganze Bild verlieren
                 logger.exception("Meilenstein fürs Nachtbild konnte nicht bestimmt werden")
+        self.log_overview(params, mode, flag)
         zeichensatz.utf8_templates(self)  # sonst rät Chromium den Zeichensatz (Akzente → „Ã©“)
         image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:
@@ -1835,6 +1844,35 @@ class Tagesdashboard(BasePlugin):
             return ""
         kb = f", Seite {zeiten['kb']:.0f} kB" if "kb" in zeiten else ""
         return f" (bauen {zeiten.get('bauen', 0):.1f}, Chromium {zeiten['chromium']:.1f}{kb})"
+
+    # Karten der normalen Ansicht: Schlüssel in params, Name im Journal, Schalter in den Einstellungen (seit 1.105)
+    CARDS = (("trip", "Aufbruch", "tripEnabled"), ("nowcast", "Regenradar", "radarEnabled"), ("air", "Luft", "airEnabled"),
+             ("laundry", "Wäsche", "laundryEnabled"), ("train", "Zug", "trainEnabled"), ("planb", "Plan B", "trainPlanB"),
+             ("planb_note", "Plan-B-Vorwarnung", "trainPlanB"), ("ice", "Glätte", "iceEnabled"), ("run", "Laufen", "runEnabled"),
+             ("pause", "Kurz raus", "kurzEnabled"), ("swing", "Umschwung", "umschwungEnabled"), ("foto", "Foto", "fotoEnabled"),
+             ("snow", "Schnee", "snowCard"), ("clim_card", "Klima", "climCard"), ("mile", "Meilenstein", "mileEnabled"),
+             ("live", "Livestream", "liveEnabled"), ("wahl_card", "Wahlkampf", "wahlEnabled"), ("gruss", "Gruß", "grussEnabled"),
+             ("fb", "Feierabend", "fbEnabled"), ("comics", "Comic", "comicEnabled"), ("closure_over", "Sperrung vorbei", "trainClosure"),
+             ("warn", "Warnung", "ninaEnabled"))
+
+    def log_overview(self, params, mode, flag):
+        """Eine Zeile je gezeichnetem Bild: Ansicht, gezeigte Karten, Katze (immer). Mit ausführlichem Protokoll
+        zusätzlich, warum die übrigen Karten fehlen (aus: Schalter, sonst Bedingung nicht erfüllt)."""
+        try:
+            shown = [name for key, name, _ in self.CARDS if params.get(key)]
+            cat = (params.get("cat") or {}).get("main", {}).get("name")
+            logger.info("Bild: Ansicht %s · Karten: %s · Katze: %s", mode, ", ".join(shown) or "keine", cat or "keine")
+            if not protokoll.on():
+                return
+            if mode != "normal":
+                protokoll.warum(logger, "keine Karten: Die Ansicht %s zeigt nur ihr eigenes Bild.", mode)
+                return
+            off = [name for key, name, switch in self.CARDS if not params.get(key) and not flag(switch)]
+            idle = [name for key, name, switch in self.CARDS if not params.get(key) and flag(switch)]
+            protokoll.warum(logger, "fehlende Karten: aus in den Einstellungen: %s · keine Bedingung erfüllt: %s",
+                            ", ".join(off) or "–", ", ".join(idle) or "–")
+        except Exception:  # Protokoll ist Zusatz: nie das Bild verlieren
+            logger.exception("Übersichtszeile konnte nicht erstellt werden")
 
     def calendar_days(self, events, tz, now, today, settings, flag, records, trips=None):
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"}) if nc else None

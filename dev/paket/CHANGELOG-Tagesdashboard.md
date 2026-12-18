@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.105] – Ausführliches Protokoll
+### FEATURE
+- Neuer Schalter „Ausführlich protokollieren“ (Einstellungen → Erweitert, Standard aus). Mit ihm schreibt das Dashboard Begründungen der Entscheidungen ins Journal, jeweils als Zeile mit „Warum“: bei der Anfahrt, warum Rad oder ÖPNV (mit Grund und Radzeiten) und wie viele Ketten es gibt, bei der Katze die Anlässe und was gewonnen hat, beim Zug, ob das Fenster aktiv ist, und nach jedem Zeichnen, welche Karten fehlen (aus in den Einstellungen oder Bedingung nicht erfüllt). Suchen mit `journalctl -u inkypi.service | grep Warum`. Ohne Termintitel und Adressen.
+- Auch ohne den Schalter steht nach jedem gezeichneten Bild eine Übersichtszeile im Journal („Bild: Ansicht normal · Karten: Zug, Laufen · Katze: zeitung“). `grep "Bild:"`.
+### UPGRADE
+- `cfgVersion` 39. Einstellungen einmal öffnen und speichern, damit der neue Schalter in der gespeicherten Konfiguration steht; bis dahin gilt „aus“. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.104] – Anfahrt im Journal
 ### ÄNDERUNG
 - Die Anfahrt schreibt je Terminkette eine Zeile ins Journal („Anfahrt: Kette mit 2 Termin(en), Rad, erster Aufbruch 17:40, längster Weg 22 min“, bei Bus und Bahn mit Grund, etwa „ÖPNV (regen)“). Bisher blieb eine Radfahrt ohne Spur. Ohne Titel und Orte; auf dem Bild ändert sich nichts.

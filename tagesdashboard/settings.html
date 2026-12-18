@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="38" />
+<input type="hidden" name="cfgVersion" value="39" />
 
 <div class="st">
 
@@ -64,6 +64,7 @@
         <label class="st-check"><input type="checkbox" class="db-check" name="verifySSL" value="true" data-default="true"><span>SSL-Zertifikat prüfen</span></label>
         <div class="st-hint">Abschalten wirkt nur bei einer Nextcloud im Heimnetz (selbst signiertes Zertifikat). Im Internet wird immer geprüft.</div>
         <label class="st-check"><input type="checkbox" class="db-check" name="einkSnap" value="true" data-default="true"><span>Schärfer auf Inky-Displays (Farben einrasten statt rastern)</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="verboseLog" value="true" data-default="false" data-since="39"><span>Ausführlich protokollieren <span class="st-note">Begründungen der Entscheidungen im Journal (Zeilen mit „Warum“); ohne Titel und Adressen. Zum Suchen von Fehlern, im Alltag aus.</span></span></label>
     </details>
     </div>
 </details>

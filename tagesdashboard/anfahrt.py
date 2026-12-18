@@ -30,9 +30,10 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 try:
-    from . import status
+    from . import status, protokoll
 except ImportError:  # Tests importieren die Module ohne Paket
     import status
+    import protokoll
 
 logger = logging.getLogger(__name__)
 
@@ -226,6 +227,9 @@ def resolve(session, location, cfg):
         status.fail(NAME, f"Ort: {exc}")
         return None  # beim nächsten Mal wieder versuchen (kein Eintrag)
     status.ok(NAME)  # auch ohne Treffer: Transitous hat geantwortet
+    protokoll.warum(logger, "Anfahrt: Ort gesucht mit %d Suchtext(en): %s", len(search_texts(text)),
+                    f"Treffer {distance_km(cfg['home'], pos):.0f} km von Zuhause" if pos and cfg.get("home") else
+                    ("Treffer" if pos else "kein Treffer"))
     _GEO[key] = (pos, _time.time() + GEO_FAIL_TTL)
     return pos
 
@@ -456,7 +460,10 @@ def plan(events, records, now, tz, cfg, session=None):
         return out
     buffer = timedelta(minutes=cfg["buffer"])
     cards = []
-    for chain in build_chains(events, now, cfg, tz):
+    chains_all = build_chains(events, now, cfg, tz)
+    protokoll.warum(logger, "Anfahrt: %d Termine insgesamt, %d Ketten mit Ort (Pause bis %d min, Stichwörter zum Überspringen: %d)",
+                    len(events), len(chains_all), cfg["max_gap"], len(cfg["skip"]))
+    for chain in chains_all:
         stops = [(e, resolve(session, e["location"], cfg)) for e in chain]
         stops = [(e, p) for e, p in stops if p]
         if not stops or stops[-1][0]["end"] <= now:
@@ -496,6 +503,10 @@ def plan(events, records, now, tz, cfg, session=None):
             if p:
                 reason = dict(p, where=None, first=False, home=True)
         mode = "transit" if reason else "bike"
+        protokoll.warum(logger, "Anfahrt: %s – %s; Radwege %s min (Grenze %s)", "ÖPNV" if reason else "Rad",
+                        f"Grund {reason['kind']}: {reason['text']}" if reason else "kein Grund gegen das Rad gefunden "
+                        f"(Regen ab {cfg['rain_prob']} % Risiko, Böen ab {GUST_MAX} km/h, Glätte)",
+                        "/".join(str(lg["bike_min"]) for lg in legs), cfg["bike_max"] or "keine")
 
         for i, leg in enumerate(legs):
             e = leg["ev"]

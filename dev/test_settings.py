@@ -469,6 +469,12 @@ DB_CASES.update({
     "v38 Umschwung aus": {**_V37, "cfgVersion": "38", "umschwungEnabled": None},
     "v38 Umschwung an": {**_V37, "cfgVersion": "38", "umschwungEnabled": "true"},
 })
+_V38 = {**_V37, "cfgVersion": "38", "umschwungEnabled": "true"}
+DB_CASES.update({
+    "v38 ausführliches Protokoll noch unbekannt": dict(_V38),
+    "v39 ausführliches Protokoll an": {**_V38, "cfgVersion": "39", "verboseLog": "true"},
+    "v39 ausführliches Protokoll aus": {**_V38, "cfgVersion": "39", "verboseLog": None},
+})
 
 
 def clean(d):

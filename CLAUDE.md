@@ -25,7 +25,7 @@ tagesdashboard/        Wetter + Kalender auf einem Bild, eigenständig installie
   kleidung.py            Regeln und SVG-Symbole der Kleidungsempfehlung, Vergleich mit dem Vortag (seit 1.22)
   bahn.py                Live-Daten eines Pendelzuges (seit 1.61 zuerst OpenBoards, Rückfall IRIS; seit 1.101 `followers`: die nächsten zwei Züge derselben Linie/Richtung aus plan/fchg, „danach 8:34 · 9:04“ in der Zugkarte, Fehler = leere Liste; Mock `DEV_FOLGE=ok|spaet|ausfall`)
   streckenlage.py        Modell „Einzelzug oder Strecke?“ (seit 1.84): Beobachtungen aus OpenBoards/IRIS, Urteil, Prognose für Plan B
-  planb.py               Plan B für den Pendelzug (seit 1.83; seit 1.102 zweistufig: Vorwarnung → Entscheidung 30 min vor Abfahrt oder 5 min vor „spätestens los“ → ab 20 min volle Karte, darunter „Zug nehmen“; Trend aus `_HIST`, Verlauf in `tagesdashboard_verlauf.jsonl`): Auslöser, Transitous-Abfrage von zu Hause, Auswahl ICE/schnellste, Vergleich mit der planmäßigen Ankunft
+  planb.py               Plan B für den Pendelzug (seit 1.83; seit 1.106 bis zu drei Verbindungen und Block „Was jetzt gilt“ (`rights`, `own_kind`: Regional = Mobilitätsgarantie, Fernverkehr = Zugbindung aufgehoben; nie bei Sperrung), Terminliste weicht bei voller Karte (CSS `:has(> .planb) > .cal-list`), QR hochkant neben den Verbindungen (`pb-port`); seit 1.102 zweistufig: Vorwarnung → Entscheidung 30 min vor Abfahrt oder 5 min vor „spätestens los“ → ab 20 min volle Karte, darunter „Zug nehmen“; Trend aus `_HIST`, Verlauf in `tagesdashboard_verlauf.jsonl`): Auslöser, Transitous-Abfrage von zu Hause, Auswahl ICE/schnellste, Vergleich mit der planmäßigen Ankunft
   protokoll.py           Ausführliches Protokoll (seit 1.105, Schalter `verboseLog`, cfgVersion 39): `protokoll.warum(logger, …)` schreibt Zeilen „Warum …“ nur bei eingeschaltetem Schalter; Übersichtszeile „Bild: …“ immer (`log_overview` in tagesdashboard.py); dev/test_protokoll.py
   sperrung.py            Sperrungen auf dem Weg des Zuges (seit 1.93): liest den VRR-Feed nach Sperr-Meldungen (auch Vorankündigung und DBProd), strenge Filter, Zusammenlegen, Journal; wählt den Zug (fest und Kalender gleich), Vorabend ab 18 Uhr
   openboards.py          DB OpenBoards-API: Abfahrts-/Ankunftstafel abrufen, Eintrag finden, in Zugwerte und Meldungen übersetzen (seit 1.61)
@@ -118,6 +118,7 @@ dev/                   Testwerkzeuge (nicht Teil der Plugins)
   test_reise_takt.py     Kalenderfahrten im Betrieb nachgespielt (seit 1.79; wie test_takt.py: Karte erscheint zum Fensterbeginn mitten im Ruhetakt, Gegenproben)
   test_reise_chip.py     Chip der Kalenderfahrt im Nachtbild/in der Wochenvorschau ohne Rendern (seit 1.81; reise.first_on, ansichten.train_line, night/week mit trip_on)
   test_reise_regional.py Regionalzüge aus dem Kalender und Plan B an der Kalenderfahrt (seit 1.85; Format „Zug:/Abfahrt:/Ankunft:“, Parser-Varianten, bahn.load mit RB 48, Plan B mit Köln als Ausstieg)
+  test_planb_rechte.py   Block „Was jetzt gilt“ ohne Rendern (seit 1.106; Gattung, 20-min-Grenze, Ausfall, Sperrung, Hinweis „Zug nehmen“)
   test_planb_zweistufig.py  Plan B in zwei Stufen ohne Rendern (seit 1.102; Stufen, Entscheidungszeitpunkt, harte Auslöser, Trend, Transitous-Fehler, Verlaufsdatei; Mock `--train mittel` = +17)
   test_folgezug.py       Folgezüge ohne Rendern (seit 1.101; Richtung, Verspätung, Ausfall, schon abgefahren, Fehler, Mock DEV_FOLGE)
   test_umschwung.py      Wetterumschwung und „Sperrung vorbei“ ohne Rendern (seit 1.100; Schwellen mit Gegenproben, sichtbar erst 60 min vorher, Böen, Regen nur als Zusatz, Merken/Datei/Vorabend-Beginn)
@@ -337,6 +338,7 @@ python dev/test_streckenlage.py                                     # Streckenla
 python dev/test_planb_risiko.py   # Risikozuschlag + Kalibrierlog (seit 1.88)
 python dev/test_planb_kopf.py                                      # Kopf der Plan-B-Karte (seit 1.87): Überschrift, Kopfzeile, Lage-Zeile
 python dev/test_planb_qr.py                                        # QR-Code der Plan-B-Karte (seit 1.86): Link, Größe, Rücklesen, Fehlerfälle
+python dev/test_planb_rechte.py                                    # Plan B seit 1.106: Regional = Mobilitätsgarantie, Fernverkehr = Zugbindung aufgehoben
 python dev/test_planb_196.py                                       # Plan B seit 1.96: Schwelle „streckenweit“, pünktlicher Zug überstimmt die Lage, Journalzeile, Warnung 1×/Stunde, Kalenderzug ohne festen Zug
 python dev/test_sperrung.py                                         # Sperrungen (seit 1.93): Filter, Vorabend, fester Zug = Kalenderzug, Rückfall, Journal, ungeprüfte Alternative
 python dev/test_planb.py                                           # Plan B ohne Rendern (seit 1.83): Auslöser, Vorgänger, Auswahl, Fehlerfall, Gegenprobe ohne Anlass

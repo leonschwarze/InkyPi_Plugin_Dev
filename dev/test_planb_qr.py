@@ -113,7 +113,7 @@ check("Link: Start ist der Einstiegsbahnhof des ICE, nicht Zuhause", "L%3D800555
 check("Link: Abfahrt = planmäßige Abfahrt − 1 min (8:21 → 8:20)", parse_qs(urlsplit(qr["href"]).fragment)["hd"], ["2026-11-10T08:20:00"])
 check("Größe: 57 Module einschließlich Ruhezone", qr["n"], 57)
 check("Karte ohne Schalter: kein Code, Zeilen unverändert", (planb.build(train(), cfg, NOW, TZ, home, Sess())["qr"],
-                                                              len(planb.build(train(), cfg, NOW, TZ, home, Sess())["rows"])), (None, 2))
+                                                              len(planb.build(train(), cfg, NOW, TZ, home, Sess())["rows"])), (None, 3))
 
 # Verspätung des Zuges: gesucht wird nach der PLANMÄSSIGEN Zeit (die Bahn sortiert die Suche danach)
 late = copy.deepcopy(mock_transitous._plan_dus(NOW, "beide"))
@@ -148,7 +148,7 @@ def unknown(*args, **kwargs):
 bahn.station = unknown
 try:
     card2 = planb.build(train(), cfg, NOW, TZ, home, Sess(), qr=True)
-    check("Bahnhofssuche scheitert: Karte bleibt mit zwei Zeilen, ohne Code", (len(card2["rows"]), card2["qr"], card2["problem"]), (2, None, ""))
+    check("Bahnhofssuche scheitert: Karte bleibt mit drei Zeilen, ohne Code", (len(card2["rows"]), card2["qr"], card2["problem"]), (3, None, ""))
 finally:
     bahn.station = original
 

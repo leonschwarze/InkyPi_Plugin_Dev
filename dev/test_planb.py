@@ -82,13 +82,16 @@ check("ICE: Einstieg Siegburg/Bonn, Zubringer Bahn 66", (ice["board"], ice["line
 fast = opts[0]
 check("schnellste Verbindung: Einstieg ist der Zug, Bus 62 ist Zubringer", (fast["line"], fast["feeder"]), ("RB 48", "Bus 62"))
 rows = planb.choose(opts)
-check("ICE zuerst, schnellste dazu (4 min früher)", [r["kind"] for r in rows], ["ice", "fast"])
-check("schnellste nur 2 min früher: nur der ICE",
-      [r["kind"] for r in planb.choose([dict(opts[0], arr=ice["arr"] - timedelta(minutes=2)), ice])], ["ice"])
-check("ohne ICE nur die schnellste", [r["kind"] for r in planb.choose([o for o in opts if not o["long"]])], ["fast"])
+check("ICE zuerst, schnellste dazu (4 min früher), dritte Verbindung seit 1.103", [r["kind"] for r in rows], ["ice", "fast", "fast"])
+check("schnellste nur 2 min früher: ICE zuerst, die andere folgt als weitere Verbindung",
+      [r["kind"] for r in planb.choose([dict(opts[0], arr=ice["arr"] - timedelta(minutes=2)), ice])], ["ice", "fast"])
+check("ohne ICE: die schnellste und die nächste", [r["kind"] for r in planb.choose([o for o in opts if not o["long"]])], ["fast", "fast"])
+check("höchstens drei Verbindungen", len(planb.choose(opts + [dict(opts[0], line="RE 9", board_dep=opts[0]["board_dep"] + timedelta(minutes=5))])), 3)
+check("Verbindung, die über 45 min später ankommt, zählt nicht",
+      len(planb.choose([ice, dict(opts[0], arr=ice["arr"] + timedelta(minutes=50))])), 1 + 0)
 check("keine Verbindung", planb.choose([]), [])
 view = planb.rows_view(rows, datetime(2026, 11, 10, 8, 58, tzinfo=TZ), NOW)
-check("Abstand zur planmäßigen Ankunft 8:58", [r["diff_text"] for r in view], ["+9", "+5"])
+check("Abstand zur planmäßigen Ankunft 8:58", [r["diff_text"] for r in view], ["+9", "+5", "+31"])
 check("früher als planmäßig = negativ", planb.rows_view(rows, datetime(2026, 11, 10, 9, 10, tzinfo=TZ), NOW)[0]["diff_text"], "-3")
 check("Zeiten der Zeile", (view[0]["go"], view[0]["dep"], view[0]["arr"], view[0]["how"]), ("7:52", "8:21", "9:07", "Bahn 66 ab Rosental"))
 check("Wartezeit bis „los“", view[0]["wait"], 10)
@@ -109,7 +112,7 @@ card = planb.build(train(delay=22, arrival={"name": "Düsseldorf", "planned": "8
                                             "cancelled": False}), cfg, NOW, TZ, (50.7358, 7.0990), Sess())
 check("Karte: Gründe", card["why"], ["RE 5 +22"])
 check("Karte: Garantie greift bei +22", card["guarantee"], True)
-check("Karte: zwei Zeilen", [r["kind"] for r in card["rows"]], ["ice", "fast"])
+check("Karte: drei Zeilen", [r["kind"] for r in card["rows"]], ["ice", "fast", "fast"])
 check("Karte: Abstand", card["rows"][0]["diff_text"], "+9")
 check("Gegenprobe: ohne Anlass keine Karte", planb.build(train(state="ok"), cfg, NOW, TZ, (50.7358, 7.0990), Sess()), None)
 check("Garantie erst ab 20 (+17: nein)", planb.build(train(delay=17, arrival={"name": "D", "planned": "8:58", "actual": "9:15",

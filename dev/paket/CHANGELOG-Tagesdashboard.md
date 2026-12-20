@@ -28,6 +28,17 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.106] – Plan B: „Was jetzt gilt“ und drei Verbindungen
+### FEATURE
+- Die volle Plan-B-Karte zeigt bis zu drei Verbindungen (statt zwei) und darüber den Block „Was jetzt gilt“: Bei Regionalzügen „Mobilitätsgarantie greift“ (IC/ICE ohne Aufpreis nutzbar), bei Fernzügen „Zugbindung aufgehoben“ (das Ticket gilt in allen Fernzügen der Strecke), jeweils ab 20 Minuten Verspätung am Ziel oder bei Ausfall. Bei geplanten Sperrungen steht kein Block, weil dort keine Garantie gilt.
+### ÄNDERUNG
+- Während die volle Plan-B-Karte steht, blendet die normale Ansicht die Terminliste aus; Vorwarnung und „Zug nehmen“ lassen sie stehen. Die Karte ist neu aufgebaut: Rechte-Block zuerst, dann die Verbindungen, unten spätester Aufbruch und QR-Code (quadratisch, ganze Pixel je Modul); hochkant steht der Code neben den Verbindungen. Die Unterschrift unter dem QR-Code entfällt.
+- Der Hinweis „Zug nehmen“ nennt bei Fernzügen „Zugbindung erst ab 20 min“ statt „Garantie“.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Ordner `tagesdashboard/` ersetzen; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.105] – Ausführliches Protokoll
 ### FEATURE
 - Neuer Schalter „Ausführlich protokollieren“ (Einstellungen → Erweitert, Standard aus). Mit ihm schreibt das Dashboard Begründungen der Entscheidungen ins Journal, jeweils als Zeile mit „Warum“: bei der Anfahrt, warum Rad oder ÖPNV (mit Grund und Radzeiten) und wie viele Ketten es gibt, bei der Katze die Anlässe und was gewonnen hat, beim Zug, ob das Fenster aktiv ist, und nach jedem Zeichnen, welche Karten fehlen (aus in den Einstellungen oder Bedingung nicht erfüllt). Suchen mit `journalctl -u inkypi.service | grep Warum`. Ohne Termintitel und Adressen.

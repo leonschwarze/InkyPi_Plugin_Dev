@@ -63,6 +63,8 @@ GUARANTEE_MIN = 20         # Mobilitätsgarantie der Bahn
 LONG_MODES = {"HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL"}
 RAIL_MODES = {"RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "SUBURBAN"}
 LONG_CATS = {"ICE", "IC", "EC", "ECE", "TGV", "RJ", "RJX", "NJ"}
+MAX_ROWS = 3               # so viele Verbindungen zeigt die volle Karte höchstens (seit 1.103)
+THIRD_WITHIN_MIN = 45      # die dritte Verbindung kommt höchstens so viele Minuten nach der ersten an (seit 1.103)
 MAX_WAIT_H = 3             # Verbindungen, die später als so viele Stunden ab jetzt starten, zählen nicht
 BAHN_SUCHE = "https://www.bahn.de/buchung/fahrplan/suche"   # Verbindungssuche; Start, Ziel und Zeit stehen im Fragment
 QR_PRE_MIN = 1             # Suche beginnt so viele Minuten vor der planmäßigen Abfahrt, damit der Zug sicher dabei ist
@@ -238,7 +240,8 @@ def note_card(stage, train, planned_dt, value, trend_word, prev, decision, go, l
     else:
         trend_line = "Verspätung stabil" if trend_word else f"Verspätung +{value}"
     return {"stage": "take", "badge": "Zug nehmen", "head": "Umsteigen lohnt nicht",
-            "lines": [trend_line, f"Garantie erst ab {GUARANTEE_MIN} min"]}
+            "lines": [trend_line, (f"Zugbindung erst ab {GUARANTEE_MIN} min" if own_kind(train) == "long"
+                                  else f"Garantie erst ab {GUARANTEE_MIN} min")]}
 
 
 def verlauf_path(device_config):
@@ -319,6 +322,33 @@ def head_plan(train, planned_dt):
         return text + f" · jetzt +{delay}"
     arr_delay = (train.get("arrival") or {}).get("delay", 0)
     return text + (f" · Ankunft +{arr_delay}" if arr_delay > 0 else "")
+
+
+def own_kind(train, cfg=None):
+    """„long“ (Fernverkehr: ICE, IC, EC …) oder „regional“ für den eigenen Zug, nach der Gattung in der Zugzeile (seit 1.103).
+    Im Fernverkehr gibt es die Mobilitätsgarantie nicht, dort wird ab 20 min nur die Zugbindung aufgehoben."""
+    text = str((train or {}).get("label") or (cfg or {}).get("cat") or "")
+    cat = re.match(r"^\s*([A-Za-z]+)", text)
+    return "long" if cat and cat.group(1).upper() in LONG_CATS else "regional"
+
+
+def rights(train, lage, closure, cfg=None):
+    """Block „Was jetzt gilt“ der vollen Karte (seit 1.103) oder None.
+
+    Er steht nur, wenn am Ziel mindestens GUARANTEE_MIN min Verspätung zu erwarten sind oder der Zug ausfällt, und nie bei
+    geplanten Sperrungen (Baumaßnahmen sind ausgenommen). Fernverkehr: Zugbindung aufgehoben, das Ticket gilt in allen
+    Fernzügen der Strecke. Regionalverkehr: Mobilitätsgarantie, IC/ICE ohne Aufpreis. Zeilen als (vorher, fett, nachher)."""
+    if closure:
+        return None
+    if not (expected_delay(train) >= GUARANTEE_MIN or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN)):
+        return None
+    state = (train or {}).get("state")
+    when = " (Zug fällt aus)" if state == "cancelled" else (" (Teilausfall)" if state == "partial" else f" (ab {GUARANTEE_MIN} min)")
+    if own_kind(train, cfg) == "long":
+        return {"kind": "long", "lines": [("", "Zugbindung aufgehoben", when),
+                                           ("Ticket gilt in ", "allen Fernzügen", " der Strecke")]}
+    return {"kind": "regional", "lines": [("", "Mobilitätsgarantie greift", when),
+                                           ("", "IC/ICE", " ohne Aufpreis nutzbar")]}
 
 
 def detail_text(why, train, title):
@@ -467,6 +497,18 @@ def choose(options):
     if risky and len(rows) == 1 and nominal is not rows[0] and nominal.get("risk", 0) >= RISK_MIN \
             and (nominal["line"], nominal["go"]) != (rows[0]["line"], rows[0]["go"]):
         rows.append(dict(nominal, kind="fast"))
+    # Dritte Verbindung (seit 1.103): die nächstbeste, die nicht schon dabei ist (gleicher Zug = gleiche Linie und
+    # gleiche Abfahrt am Einstieg) und nicht viel später ankommt
+    taken = {(r["line"], r["board_dep"]) for r in rows}
+    limit = timedelta(minutes=THIRD_WITHIN_MIN)
+    base = eff(rows[0])
+    for o in sorted(options, key=lambda o: (eff(o), o["go"])):
+        if len(rows) >= MAX_ROWS or eff(o) - base > limit:
+            break
+        if (o["line"], o["board_dep"]) in taken:
+            continue
+        taken.add((o["line"], o["board_dep"]))
+        rows.append(dict(o, kind="fast"))
     return rows
 
 
@@ -672,12 +714,12 @@ def build(train, cfg, now, tz, home, session=None, lage=None, qr=False, client_i
     if lage and lage.get("tag") and not (lage.get("trigger") and lage.get("text") in why):
         why = why + [lage["tag"]]  # Etikett („Einzelfall“); löst die Lage selbst aus, steht sie schon da
     # Geplante Baumaßnahmen (Sperrungs-Karte) sind von der Mobilitätsgarantie ausgenommen: nie „Garantie greift“ (seit 1.94)
-    guarantee = not closure and (expected_delay(train) >= GUARANTEE_MIN
-                                 or (bool(lage) and lage.get("expected", 0) >= GUARANTEE_MIN))
+    block = rights(train, lage, closure, cfg)
+    guarantee = block is not None
     if soft and trend_word and prev is not None:
         why = why + [f"Verspätung {trend_word} (zuvor +{prev})" if trend_word != "stabil" else "Verspätung stabil"]
     title = closure["title"] if closure else head_title(train, lage)
-    card = {"why": why, "guarantee": guarantee, "rows": [], "problem": "", "qr": None, "title": title,
+    card = {"why": why, "guarantee": guarantee, "rights": block, "rows": [], "problem": "", "qr": None, "title": title,
             "plan": head_plan(train, planned_head), "detail": detail_text(why, train, title),
             "evening": bool(closure and closure.get("evening")), "closure": bool(closure)}
     if not home or home[0] is None or not cfg.get("target"):

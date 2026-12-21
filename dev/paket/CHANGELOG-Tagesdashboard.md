@@ -28,6 +28,16 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.107] – Debug-Modus im Bereich System
+### FEATURE
+- Im Debug-Modus lässt sich das Journal herunterladen (2 Stunden, 24 Stunden, 3 Tage), über den vorhandenen Download von InkyPi.
+### ÄNDERUNG
+- Der Schalter „Ausführlich protokollieren“ heißt jetzt „Debug-Modus“ und steht als eigene Karte im Bereich „System“ (vorher unter Nextcloud → Erweitert). Schlüssel und Wirkung sind unverändert.
+### UPGRADE
+- `cfgVersion` bleibt 39, neu speichern ist nicht nötig; die gespeicherte Einstellung gilt weiter. Nur Ordner `tagesdashboard/` ersetzen (Oberfläche, kein Neustart nötig); Updates laufen über das signierte Tag.
+
+---
+
 ## [1.106] – Plan B: „Was jetzt gilt“ und drei Verbindungen
 ### FEATURE
 - Die volle Plan-B-Karte zeigt bis zu drei Verbindungen (statt zwei) und darüber den Block „Was jetzt gilt“: Bei Regionalzügen „Mobilitätsgarantie greift“ (IC/ICE ohne Aufpreis nutzbar), bei Fernzügen „Zugbindung aufgehoben“ (das Ticket gilt in allen Fernzügen der Strecke), jeweils ab 20 Minuten Verspätung am Ziel oder bei Ausfall. Bei geplanten Sperrungen steht kein Block, weil dort keine Garantie gilt.

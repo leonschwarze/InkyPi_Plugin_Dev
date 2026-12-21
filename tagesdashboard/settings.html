@@ -64,7 +64,6 @@
         <label class="st-check"><input type="checkbox" class="db-check" name="verifySSL" value="true" data-default="true"><span>SSL-Zertifikat prüfen</span></label>
         <div class="st-hint">Abschalten wirkt nur bei einer Nextcloud im Heimnetz (selbst signiertes Zertifikat). Im Internet wird immer geprüft.</div>
         <label class="st-check"><input type="checkbox" class="db-check" name="einkSnap" value="true" data-default="true"><span>Schärfer auf Inky-Displays (Farben einrasten statt rastern)</span></label>
-        <label class="st-check"><input type="checkbox" class="db-check" name="verboseLog" value="true" data-default="false" data-since="39"><span>Ausführlich protokollieren <span class="st-note">Begründungen der Entscheidungen im Journal (Zeilen mit „Warum“); ohne Titel und Adressen. Zum Suchen von Fehlern, im Alltag aus.</span></span></label>
     </details>
     </div>
 </details>
@@ -541,6 +540,20 @@
     <div class="st-body">
         <div class="st-line"><span>Alle</span><input type="number" min="5" max="180" step="5" id="quietMinutes" name="quietMinutes" class="form-input st-num" /><span>min neu zeichnen</span></div>
         <div class="st-hint">Gilt immer – nur im Zeitfenster des Zugs zeichnet das Dashboard bei jedem Wechsel von InkyPi neu. Nachrichten, Wäsche, Nachtbild und Co. erscheinen trotzdem pünktlich. Ist das Wechselintervall von InkyPi (<b>Einstellungen</b> → Plugin Cycle Interval) länger, gilt dieses.</div>
+    </div>
+</details>
+
+<details class="st-fold" data-fold="debug" data-stat="debug">
+    <summary><span class="st-ftt"><span class="st-ft">Debug-Modus</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
+    <div class="st-body">
+        <label class="st-check"><input type="checkbox" class="db-check" name="verboseLog" value="true" data-default="false" data-since="39"><span>Debug-Modus (ausführlich protokollieren)</span></label>
+        <div class="st-hint">Schreibt die Begründungen der Entscheidungen ins Journal (Zeilen mit „Warum“), ohne Titel und Adressen. Zum Suchen von Fehlern; im Alltag aus.</div>
+        <div class="st-line"><span>Journal herunterladen:</span>
+            <a class="action-button compact" style="text-decoration:none" href="/download-logs?hours=2" download>2 Stunden</a>
+            <a class="action-button compact" style="text-decoration:none" href="/download-logs?hours=24" download>24 Stunden</a>
+            <a class="action-button compact" style="text-decoration:none" href="/download-logs?hours=72" download>3 Tage</a>
+        </div>
+        <div class="st-hint">Das ist das gesamte InkyPi-Journal des Zeitraums (Dashboard und InkyPi selbst). Die „Warum“-Zeilen stehen nur darin, wenn der Debug-Modus an war. Es kann Ortsnamen und Haltestellen enthalten – bitte vor dem Weitergeben ansehen.</div>
     </div>
 </details>
 
@@ -1123,6 +1136,7 @@
         if (k === 'ort') { const t = val('customTitle'); return { t: t || (val('latitude') ? val('latitude') + ', ' + val('longitude') : 'noch kein Ort gewählt') }; }
         if (k === 'nc') { const u = val('nextcloudUrl'); return { t: u ? u.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : 'noch nicht eingerichtet' }; }
         if (k === 'takt') { const q = val('quietMinutes'); return { t: q ? 'alle ' + q + ' min neu zeichnen' : '' }; }
+        if (k === 'debug') { const c = document.querySelector('input[name="verboseLog"]'); return { t: c && c.checked ? 'an' : 'aus', on: !!(c && c.checked) }; }
         if (k === 'abf') return { t: 'Taste C am Display' };
         if (k === 'upd') return { t: 'Version prüfen und installieren' };
         const cbs = $$('input.db-check', d).filter(c => !c.closest('.st-sub, .st-grid, .st-days, details.st-more'));

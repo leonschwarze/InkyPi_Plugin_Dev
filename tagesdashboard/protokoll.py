@@ -1,5 +1,5 @@
 """Ausführliches Protokoll (seit 1.105): Begründungen der Entscheidungen im Journal, wenn es in den Einstellungen
-(Erweitert → „Ausführlich protokollieren“) eingeschaltet ist.
+(System → „Debug-Modus“) eingeschaltet ist.
 
 Ohne Schalter bleibt das Journal wie bisher. Die Zeilen beginnen mit „Warum“, damit sie sich mit
 `journalctl -u inkypi.service | grep Warum` herausfiltern lassen. Es stehen nie Termintitel, Adressen oder

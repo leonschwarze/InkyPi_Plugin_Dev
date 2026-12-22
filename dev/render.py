@@ -122,7 +122,7 @@ def main():
     ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger", "strecke", "einzel", "mittel"],
                     help="Tagesdashboard: Zuganzeige einschalten und Bahn-Daten simulieren (Zeit im Zugfenster wählen)")
     ap.add_argument("--trip", choices=["ok", "trocken"], help="Tagesdashboard: Anfahrt einschalten, Verbindungen simulieren "
-                    "(ok = eine Verbindung, trocken = mit früheren Verbindungen für „Trocken ankommen“, seit 1.112)")
+                    "(ok = eine Verbindung, trocken = mit früheren Verbindungen für „Trocken ankommen“, seit 1.113)")
     ap.add_argument("--alt-lage", choices=["ruhig", "strecke"], default="ruhig",
                     help="Tagesdashboard mit --planb: Lage ab Siegburg/Bonn für den Risikozuschlag der Alternativen (seit 1.88; "
                          "ruhig = dort läuft alles, strecke = wie in Bonn Hbf)")

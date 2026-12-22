@@ -28,12 +28,20 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
-## [1.112] – Trocken ankommen
+## [1.113] – Trocken ankommen
 ### FEATURE
 - Die Aufbruch-Karte nennt eine frühere Zeit, wenn der geplante Weg laut Regenradar im Regen läge und ein früherer Aufbruch trocken bleibt: „Geh 7:44“ mit der durchgestrichenen geplanten Zeit, darunter der Weg und der Regenbeginn. Bei Bus und Bahn zählen Fußweg und Warten an der Haltestelle sowie der Fußweg am Ziel, die frühere Verbindung kommt aus derselben Auskunft; beim Rad der ganze Weg. Der Hinweis erscheint nur, wenn der Weg mindestens 3 Minuten nass wäre und höchstens 25 Minuten früher reicht (Einstellungen → Anfahrt → „Trocken ankommen“).
 - Die Zeile am Termin zeigt dieselbe frühere Zeit.
 ### UPGRADE
 - `cfgVersion` 40 (neuer Schalter, Standard an). Neu speichern ist nicht nötig. Braucht Anfahrt und Regenradar. Updates laufen über das signierte Tag.
+
+---
+
+## [1.112] – Zugbilanz sammelt still mit
+### FEATURE
+- Das Dashboard schreibt im Zugfenster mit, wie pünktlich dein Zug war: Verspätung am Start und am Ausstieg, Ausfall, Gründe der Meldungen. Zusätzlich merkt es sich die Züge in dieselbe Richtung (Linie, Verspätung, Ausfall). Die Daten bleiben auf dem Gerät. Eine Anzeige gibt es noch nicht; sie folgt, wenn genug Tage gesammelt sind.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Das Bild bleibt unverändert. Updates laufen über das signierte Tag.
 
 ---
 

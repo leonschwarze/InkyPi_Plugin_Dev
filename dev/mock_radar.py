@@ -5,7 +5,7 @@ Regenzellen ziehen mit 30 km/h von Südwest nach Nordost; geliefert wird der ang
 (distance → (2·distance/1000 + 1)² Bildpunkte, Ort in der Mitte).
 Szenarien (render.py --radar ...):
   schauer   ein Schauer erreicht den Ort in ~25 min, dauert ~25 min; ab ~90 min eine Regenfront
-  kurz      ein kurzer Schauer (~10 min), trifft den Ort in ~26 min (seit 1.112: „Trocken ankommen“)
+  kurz      ein kurzer Schauer (~10 min), trifft den Ort in ~26 min (seit 1.113: „Trocken ankommen“)
   jetzt     es regnet gerade, Ende in ~35 min, danach trocken
   dauer     Landregen, hält über zwei Stunden an
   trocken   Zellen ziehen vorbei, der Ort bleibt trocken

@@ -406,7 +406,7 @@ def transit(session, a, b, arrive, tz, now):
             continue
         if first.get("cancelled"):
             continue
-        after = legs[legs.index(rides[-1]) + 1:]  # Fußweg vom letzten Halt zum Ziel (seit 1.112, für „Trocken ankommen“)
+        after = legs[legs.index(rides[-1]) + 1:]  # Fußweg vom letzten Halt zum Ziel (seit 1.113, für „Trocken ankommen“)
         walk_end = round(sum(float(l.get("duration") or 0) for l in after if l.get("mode") == "WALK") / 60)
         options.append({
             "depart": start, "arrive": end, "walk": False, "transfers": int(it.get("transfers") or 0), "walk_end": walk_end,

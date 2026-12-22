@@ -1,4 +1,4 @@
-"""Trocken ankommen (seit 1.112): Radar und Anfahrt zusammen.
+"""Trocken ankommen (seit 1.113): Radar und Anfahrt zusammen.
 
 Das Regenradar kennt den Regen der nächsten zwei Stunden im 5-Minuten-Takt, die Anfahrt kennt die Wege (Rad oder
 Bus/Bahn mit Fußweg zur Haltestelle). Liegt der geplante Aufbruch im Regen, aber ein früherer Aufbruch wäre trocken,

@@ -1,4 +1,4 @@
-"""Trocken ankommen (seit 1.112) ohne Rendern: Regen-Spannen aus dem Radar, Hinweis für Rad und Bus/Bahn mit Gegenproben.
+"""Trocken ankommen (seit 1.113) ohne Rendern: Regen-Spannen aus dem Radar, Hinweis für Rad und Bus/Bahn mit Gegenproben.
 Aufruf: python dev/test_trocken.py"""
 import os
 import sys

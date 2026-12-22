@@ -173,7 +173,7 @@ def install(now, anfahrt, fail=None):
         if params.get("arriveBy") == "true":
             arrive = base.fromisoformat(params["time"].replace("Z", "+00:00"))
             start = arrive - timedelta(minutes=45 if name == "köln hbf" else 30)  # Köln: 45 min ab Bonn (seit 1.79)
-            if os.environ.get("DEV_TROCKEN"):  # seit 1.112: auch frühere Verbindungen (je 10 min), mit Fußwegen
+            if os.environ.get("DEV_TROCKEN"):  # seit 1.113: auch frühere Verbindungen (je 10 min), mit Fußwegen
                 def itin(k):
                     st = start - timedelta(minutes=10 * k)
                     return {"startTime": _iso(st), "endTime": _iso(arrive - timedelta(minutes=5 + 10 * k)), "transfers": 0,

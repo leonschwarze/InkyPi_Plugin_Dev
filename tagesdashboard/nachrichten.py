@@ -17,12 +17,15 @@ zwischengespeichert, damit das Dashboard im 5-Minuten-Takt die Server nicht bela
 """
 
 import html
+import ipaddress
 import logging
 import re
+import socket
 import time as _time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
+from urllib.parse import urljoin, urlsplit
 
 import requests
 
@@ -149,15 +152,63 @@ def parse_feed(xml_bytes):
     return out
 
 
+MAX_BYTES = 3_000_000   # größer ist kein Feed; schützt den Speicher des Pi (inkypi.service hat ein Limit)
+MAX_REDIRECTS = 3
+
+
+def _blocked_host(host):
+    """True, wenn der Name auf eine Adresse im eigenen Netz zeigt (privat, Loopback, link-local, reserviert).
+    Lässt sich der Name nicht auflösen, gilt er als nicht gesperrt – die Anfrage scheitert dann von selbst."""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return True
+    return False
+
+
+def check_url(url):
+    """Feed-Adressen dürfen nur https:// sein und nicht ins eigene Netz zeigen (die Adressen stehen in
+    Einstellungen, die InkyPi ohne Anmeldung annimmt). Wirft RuntimeError."""
+    p = urlsplit(url or "")
+    if p.scheme != "https" or not p.hostname:
+        raise RuntimeError("nur https-Adressen")
+    if _blocked_host(p.hostname):
+        raise RuntimeError("Adresse im eigenen Netz")
+    return url
+
+
+def _read_capped(r):
+    raw = getattr(r, "raw", None)
+    if raw is not None and hasattr(raw, "read"):
+        data = raw.read(MAX_BYTES + 1, decode_content=True)
+    else:
+        data = r.content
+    if len(data) > MAX_BYTES:
+        raise RuntimeError("Feed zu groß")
+    return data
+
+
 def fetch(url, session=None):
     hit = _cache.get(url)
     if hit and _time.monotonic() - hit[0] < CACHE_MIN * 60:
         return hit[1]
     session = session or requests.Session()
-    r = session.get(url, headers=HEADERS, timeout=TIMEOUT)
+    target = check_url(url)
+    for _ in range(MAX_REDIRECTS + 1):
+        r = session.get(target, headers=HEADERS, timeout=TIMEOUT, stream=True, allow_redirects=False)
+        if 300 <= r.status_code < 400 and r.headers.get("Location"):
+            target = check_url(urljoin(target, r.headers["Location"]))
+            continue
+        break
+    else:
+        raise RuntimeError("zu viele Weiterleitungen")
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}")
-    items = parse_feed(r.content)
+    items = parse_feed(_read_capped(r))
     _cache[url] = (_time.monotonic(), items)
     return items
 

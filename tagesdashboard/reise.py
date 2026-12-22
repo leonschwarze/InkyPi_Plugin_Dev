@@ -52,6 +52,8 @@ except ImportError:  # Tests importieren die Module ohne Paket
 logger = logging.getLogger(__name__)
 
 # Pfeile in Titeln: ➞ (Navigator), →, ->, >, – zwischen zwei Bahnhöfen
+MAX_TEXT = 4000   # Beschreibungen kommen auch aus Einladungen anderer: Länge begrenzen (Regex-Laufzeit wächst quadratisch)
+MAX_LINE = 300
 ARROW = re.compile(r"\s*(?:➞|➔|→|⇒|->|=>|>)\s*")
 # Zeile mit Gattung und Nummer: „ICE 316“, „RE 5“, „RB48“, „S 23“; danach höchstens Zusätze
 LEG_LINE = re.compile(r"^\s*(?P<cat>[A-Za-zÄÖÜäöü]{1,5})\s?(?P<num>\d{1,5})\b(?P<rest>[^\d].*)?$")
@@ -111,7 +113,7 @@ def _parse_labeled(event):
     text = str(event.get("description") or "")
     if not text or event.get("all_day"):
         return None
-    lines = [ln.strip() for ln in text.replace("\r", "").split("\n")]
+    lines = [ln.strip()[:MAX_LINE] for ln in text[:MAX_TEXT].replace("\r", "").split("\n")]
     start = None
     for i, line in enumerate(lines):
         m = LABEL_TRAIN.match(line)
@@ -167,7 +169,7 @@ def _parse_navigator(event):
     text = str(event.get("description") or "")
     if not text or event.get("all_day"):
         return None
-    lines = [ln.strip() for ln in text.replace("\r", "").split("\n")]
+    lines = [ln.strip()[:MAX_LINE] for ln in text[:MAX_TEXT].replace("\r", "").split("\n")]
     leg = None
     for i, line in enumerate(lines):
         m = LEG_LINE.match(line)

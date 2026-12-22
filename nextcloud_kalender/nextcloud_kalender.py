@@ -270,6 +270,10 @@ class CalDavClient:
         self.session.headers.update({"User-Agent": USER_AGENT})
 
     def _request(self, method, url, body, depth):
+        # Adressen aus Serverantworten (href) müssen bei derselben Nextcloud bleiben; sonst ginge die Anmeldung
+        # an einen fremden Server (die Bindung des Passworts prüft nur die eingetragene Adresse).
+        if origin_of(url) != origin_of(self.root):
+            raise RuntimeError("Nextcloud verweist auf eine fremde Adresse – nicht angefragt.")
         try:
             resp = self.session.request(
                 method, url, data=body.encode("utf-8"), timeout=HTTP_TIMEOUT,
@@ -435,6 +439,11 @@ def declined_by(ev, own):
 
 # Serien, die mehr als MAX_PER_DAY Vorkommen am Tag erzeugen, werden nicht aufgelöst (seit 1.33).
 # Kalenderprogramme legen so etwas nicht an; die Grenze hält Rechenzeit und Speicher auf dem Pi klein.
+# Längen von Termin-Feldern, die von Fremden stammen können (Einladungen, geteilte Kalender). Reguläre Ausdrücke
+# im Dashboard (reise.py, anfahrt.py) rechnen bei langen Leerraum-Folgen quadratisch; hier wird die Länge begrenzt.
+MAX_TITLE = 500
+MAX_LOCATION = 500
+MAX_DESCRIPTION = 4000
 MAX_PER_DAY = 96
 _BASE_PER_DAY = {"SECONDLY": 86400, "MINUTELY": 1440, "HOURLY": 24}
 _FINER = {"SECONDLY": (), "MINUTELY": ("BYSECOND",), "HOURLY": ("BYMINUTE", "BYSECOND")}
@@ -681,11 +690,11 @@ class NextcloudKalender(BasePlugin):
             else:
                 end = start + (timedelta(days=1) if all_day else timedelta(0))
             result.append({
-                "title": str(ev.get("summary") or "(ohne Titel)").strip(),
-                "location": str(ev.get("location") or "").strip(),
+                "title": str(ev.get("summary") or "(ohne Titel)").strip()[:MAX_TITLE],
+                "location": str(ev.get("location") or "").strip()[:MAX_LOCATION],
                 # Beschreibung: nur das Dashboard liest sie (Zugfahrten aus dem DB Navigator, reise.py);
                 # sie wird nirgends angezeigt oder protokolliert
-                "description": str(ev.get("description") or "").strip(),
+                "description": str(ev.get("description") or "").strip()[:MAX_DESCRIPTION],
                 "start": start,
                 "end": max(end, start),
                 "all_day": all_day,

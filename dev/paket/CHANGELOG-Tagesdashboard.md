@@ -28,6 +28,19 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.110] – Strengere Prüfung von Eingaben
+### BUGFIX
+- Sehr lange Texte in Terminen (Titel, Ort, Beschreibung) werden gekürzt und können die Aktualisierung nicht mehr ausbremsen.
+### SECURITY
+- Nachrichten-Feeds werden nur noch über https und von öffentlichen Servern geladen, mit begrenzter Größe und höchstens drei Weiterleitungen.
+- Zwischenspeicher der ISS-Bahndaten und Bahnhofssuche prüfen ihre Eingaben strenger; Adressen aus Nextcloud-Antworten müssen zum eigenen Server gehören.
+### ÄNDERUNG
+- Eigene Feed-Adressen ohne https oder im Heimnetz werden nicht mehr abgerufen.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.109] – Schnelleres Hauptbild
 ### ÄNDERUNG
 - Das Hauptbild fragt seine Datenquellen gleichzeitig ab statt nacheinander: zuerst Wetter, Kalender, Nachrichten, Regenradar und Pollen, danach Anfahrt, Luft, Sperrungen und Zug. Auch die einzelnen Kalender, Nachrichten-Feeds und Bahnhofstafeln laufen nebeneinander. Bild und Statusanzeige bleiben gleich.

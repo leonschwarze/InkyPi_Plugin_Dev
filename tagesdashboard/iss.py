@@ -35,6 +35,7 @@ die ISS verschwindet im Erdschatten, statt unterzugehen), shadow_az, path [(az, 
 import logging
 import math
 import os
+import stat
 import tempfile
 import time as _time
 from datetime import datetime, timedelta, timezone
@@ -55,6 +56,7 @@ REFRESH_H = 2       # Celestrak sperrt bei häufigeren Abrufen
 MAX_AGE_D = 7       # ältere Bahndaten werden nicht mehr benutzt
 TIMEOUT = 15
 CACHE_FILE = os.path.join(tempfile.gettempdir(), "inkypi_iss_tle.txt")
+MAX_CACHE_BYTES = 4096
 
 HORIZON_H = 30      # so weit voraus wird gerechnet (reicht von heute Abend bis morgen früh)
 STEP_S = 10         # Zeitschritt der Rechnung
@@ -94,21 +96,42 @@ def tle_epoch(line1):
 
 
 def _save_cache(lines):
+    """Atomar und nur für den eigenen Benutzer lesbar/schreibbar (der Pfad liegt in /tmp, wo andere mitlesen)."""
     try:
-        with open(CACHE_FILE, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+        fd, tmp = tempfile.mkstemp(prefix=".inkypi_iss_", dir=os.path.dirname(CACHE_FILE))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            os.replace(tmp, CACHE_FILE)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
     except OSError:
         pass  # nur eine Zugabe
 
 
 def _load_cache():
+    """Bahndaten aus der Datei – nur, wenn sie eine normale Datei des eigenen Benutzers ist (kein Link, nicht
+    von jemand anderem angelegt) und klein bleibt (eine TLE hat drei Zeilen)."""
     try:
-        mtime = os.path.getmtime(CACHE_FILE)
-        with open(CACHE_FILE, encoding="utf-8") as f:
-            lines = parse_tle(f.read())
+        fd = os.open(CACHE_FILE, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     except OSError:
         return None, None
-    return lines, mtime
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid():
+            return None, None
+        with os.fdopen(fd, "rb", closefd=False) as f:
+            raw = f.read(MAX_CACHE_BYTES)
+        lines = parse_tle(raw.decode("utf-8", "replace"))
+        return lines, st.st_mtime
+    except OSError:
+        return None, None
+    finally:
+        os.close(fd)
 
 
 def get_tle(now, session=None):

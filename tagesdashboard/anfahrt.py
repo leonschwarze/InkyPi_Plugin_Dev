@@ -245,7 +245,7 @@ def search_texts(text):
     Das Ortsfeld enthält oft zuerst einen Namen und in der nächsten Zeile die Adresse („Nova Mowa\\nPaulstraße 5,
     53111 Bonn, Deutschland“). Der Name stört die Suche: Mit ihm landete Leons Termin bei einer „Paulstraße 5“ in
     Thüringen. Deshalb zuerst die Adresszeile ohne „Deutschland“, dann der ganze Text in einer Zeile."""
-    lines = [ln.strip() for ln in re.split(r"[\r\n]+", text) if ln.strip()]
+    lines = [ln.strip()[:300] for ln in re.split(r"[\r\n]+", text[:2000]) if ln.strip()]
     flat = ", ".join(lines)
     out = []
     for ln in lines:

@@ -227,7 +227,7 @@ def station(session, srcs, name):
         return _station_cache[key]
     if key in KNOWN_STATIONS:
         return KNOWN_STATIONS[key], name
-    root = ET.fromstring(fetch(session, srcs, f"station/{quote(name)}"))
+    root = ET.fromstring(fetch(session, srcs, f"station/{quote(name, safe='')}"))
     st = root.find("station")
     if st is None or not st.get("eva"):
         raise RuntimeError(f"Bahnhof „{name}“ nicht gefunden")

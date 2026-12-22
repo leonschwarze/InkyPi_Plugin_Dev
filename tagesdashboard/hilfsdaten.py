@@ -17,7 +17,10 @@ import threading
 import time
 from datetime import datetime
 
-from . import livestream
+try:
+    from . import livestream
+except ImportError:  # Tests importieren die Module ohne Paket
+    import livestream
 
 logger = logging.getLogger(__name__)
 

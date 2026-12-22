@@ -17,6 +17,7 @@ device.json (STATE_FILE), die der Dienst schreibt und dieses Modul liest:
               protokoll_filter „alle“ | „warn“, protokoll_seite 1, 2, … (1 = neueste) und protokoll_ab, die
               Unix-Zeit des Öffnens: Gezeigt werden nur Zeilen bis dahin, sonst verschöbe jeder Tastendruck
               (der selbst Zeilen schreibt) die Seiten beim Blättern.
+  telemetrie_bis  dasselbe für die Telemetrie-Seite (seit 1.121: Taste C, während das Hilfsbild steht).
   dienst      Version des Tasten-Dienstes (seit Dienst 1.6); ältere Dienste kennen das Protokoll nicht.
   wetter_bis  dasselbe für die Seite „Wetter groß“ (Taste B, seit 1.56).
   weiter_bis  dasselbe für die Seite „Weiter“ (Taste C kurz, seit 1.64).
@@ -47,8 +48,10 @@ WETTER_SEKUNDEN = 180  # ebenso für die Wetterseite (Taste B, seit 1.56); muss 
 WEITER_SEKUNDEN = 180  # ebenso für die Seite „Weiter“ (Taste C kurz, seit 1.64); muss zu tasten.WEITER_SEKUNDEN passen
 PROTOKOLL_SEKUNDEN = 180   # ebenso für das Protokoll (seit 1.119); jeder Druck darin zählt neu; muss zu tasten.PROTOKOLL_SEKUNDEN passen
 PROTOKOLL_DIENST = (1, 6)  # ab dieser Version öffnet der Tasten-Dienst das Protokoll
+TELEMETRIE_SEKUNDEN = 180  # ebenso für die Telemetrie (seit 1.121); muss zu tasten.TELEMETRIE_SEKUNDEN passen
+TELEMETRIE_DIENST = (1, 7)  # ab dieser Version öffnet der Tasten-Dienst die Telemetrie
 RUHIG_SEKUNDEN = 10 * 365 * 86400   # das ruhige Bild (Taste C) hat kein Ende, bis C noch einmal gedrückt wird (seit 1.58); muss zu tasten.RUHIG_SEKUNDEN passen
-SEITEN = [("protokoll_bis", "protokoll"), ("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("weiter_bis", "weiter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
+SEITEN = [("protokoll_bis", "protokoll"), ("telemetrie_bis", "telemetrie"), ("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("weiter_bis", "weiter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
 LANG_SEKUNDEN = 5      # so lange hält man eine Taste für den langen Druck (seit 1.56); muss zu tasten.LANG_SEKUNDEN passen
 
 _seen_neu = None       # zuletzt gesehener Zähler (Modulspeicher; nach einem Neustart zählt der erste Blick als neu)
@@ -114,12 +117,20 @@ def protokoll_wunsch(path):
             "seite": max(1, int(seite)) if zahl(seite) else 1, "ab": ab if zahl(ab) and ab > 0 else None}
 
 
-def protokoll_moeglich(path):
-    """Kennt der laufende Tasten-Dienst das Protokoll? Sonst stünde auf der Tastenleiste etwas Falsches."""
+def _dienst_ab(path, version):
+    """Ist der laufende Tasten-Dienst mindestens so neu? Sonst stünde auf der Tastenleiste etwas Falsches."""
     try:
-        return tuple(int(x) for x in str(load(path).get("dienst") or "").split(".")) >= PROTOKOLL_DIENST
+        return tuple(int(x) for x in str(load(path).get("dienst") or "").split(".")) >= version
     except ValueError:
         return False
+
+
+def protokoll_moeglich(path):
+    return _dienst_ab(path, PROTOKOLL_DIENST)
+
+
+def telemetrie_moeglich(path):
+    return _dienst_ab(path, TELEMETRIE_DIENST)
 
 
 def check(path, now, night=False):

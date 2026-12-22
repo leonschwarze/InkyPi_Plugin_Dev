@@ -30,11 +30,12 @@ from urllib.parse import urljoin, urlsplit
 import requests
 
 try:
-    from . import parallel, status, ort
+    from . import parallel, status, ort, telemetrie
 except ImportError:  # Tests importieren die Module ohne Paket
     import parallel
     import status
     import ort
+    import telemetrie
 
 logger = logging.getLogger(__name__)
 
@@ -261,6 +262,8 @@ def pick(candidates, chosen, now, n, link_filter="", must_contain=""):
 def load_feeds(cfg, session=None):
     """Alle Feeds gleichzeitig (seit 1.109): {ebene: Einträge oder None}."""
     feeds = {}
+    for _, source, url in cfg["feeds"].values():
+        telemetrie.name_url(url, source)  # Antwortzeit auf der Telemetrie-Seite unter dem Namen der Quelle (seit 1.121)
     results = parallel.abbilden(lambda feed: fetch(feed[2], session or requests.Session()), cfg["feeds"].values())
     for (key, (_, source, url)), (items, exc) in zip(cfg["feeds"].items(), results):
         if exc is None:

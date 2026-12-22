@@ -54,7 +54,7 @@ try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
-                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, diagnose, logseite, tageskunst, weiter, ort,
+                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, diagnose, logseite, telemetrie, tageskunst, weiter, ort,
                    kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken, geschenkt)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
@@ -62,7 +62,7 @@ except ImportError:  # pragma: no cover
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, diagnose, logseite, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
+                                        hilfsdaten, diagnose, logseite, telemetrie, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
                                         planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken, geschenkt)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
@@ -467,10 +467,22 @@ class Tagesdashboard(BasePlugin):
     def generate_image(self, settings, device_config):
         jobs = parallel.Aufgaben() if IMPORT_ERROR is None else None  # Abrufe laufen gleichzeitig (seit 1.109)
         try:
-            return self._generate(settings, device_config, jobs)
+            telemetrie.messung_einschalten()  # Antwortzeiten der Datenquellen (seit 1.121)
+            tz = self.time_zone(device_config)
+            telemetrie.vorher(self.current_time(tz), device_config)
+            image = self._generate(settings, device_config, jobs)
+            telemetrie.nachher(self.current_time(tz), image, device_config)
+            return image
         finally:
             if jobs:
                 jobs.ende()
+
+    @staticmethod
+    def time_zone(device_config):
+        try:
+            return ZoneInfo(device_config.get_config("timezone", default="Europe/Berlin") or "Europe/Berlin")
+        except Exception:
+            return ZoneInfo("Europe/Berlin")
 
     def _generate(self, settings, device_config, jobs):
         self._night_art_kw = None  # Zutaten der Nachtgrafik für die Lebende Stadt (seit 1.43)
@@ -484,11 +496,7 @@ class Tagesdashboard(BasePlugin):
         flag = lambda k: self._opt(settings, k) == "true"  # noqa: E731
         protokoll.set_on(flag("verboseLog"))  # ausführliches Protokoll (seit 1.105)
 
-        tz_name = device_config.get_config("timezone", default="Europe/Berlin") or "Europe/Berlin"
-        try:
-            tz = ZoneInfo(tz_name)
-        except Exception:
-            tz = ZoneInfo("Europe/Berlin")
+        tz = self.time_zone(device_config)
         now = self.current_time(tz)
         today = now.date()
         hilfsdaten.apt_anstossen(hilfsdaten.apt_pfad(device_config))  # Pi-Updates: dreimal am Tag, im Hintergrund (seit 1.55)
@@ -580,6 +588,8 @@ class Tagesdashboard(BasePlugin):
             return self.hilfe_image(settings, device_config, now, dimensions, night_win, flag)
         if seite == "protokoll":
             return self.protokoll_image(settings, device_config, now, dimensions, flag)
+        if seite == "telemetrie":
+            return self.telemetrie_image(settings, device_config, now, dimensions, flag)
         if seite == "wetter":
             try:
                 image = self.wetter_image(settings, device_config, now, dimensions, tz, flag)
@@ -1276,6 +1286,7 @@ class Tagesdashboard(BasePlugin):
         logger.info("Dashboard: Zeiten – Daten %.1f s (%s), Bild %.1f s%s, Farbwandlung %.1f s", t_data - t_start,
                     ", ".join(f"{name} {sec:.1f}" for name, sec in sorted(jobs.dauer.items(), key=lambda x: -x[1])),
                     t_image - t_data, self.bild_teile(parts), time_mod.monotonic() - t_image)
+        telemetrie.zeichnung(now, t_data - t_start, t_image - t_data, time_mod.monotonic() - t_image)
         if mode == "night" and flag("nightFreeze") and not stale_wx:
             # Einmal pro Nacht zeichnen: bis zum Ende des Nachtfensters bleibt das Bild stehen
             _NIGHT_CACHE.clear()
@@ -1545,7 +1556,8 @@ class Tagesdashboard(BasePlugin):
         hilfe = diagnose.build(
             self.config.get("version"), now, orientation, draw=hilfsbild.last_draw(), night_win=night_win,
             update_info=freigabe.status(self.config.get("version")), uebersicht=status.uebersicht(), apt_datei=apt_datei,
-            protokoll_moeglich=hilfsbild.protokoll_moeglich(hilfsbild.state_path(device_config)))
+            protokoll_moeglich=hilfsbild.protokoll_moeglich(hilfsbild.state_path(device_config)),
+            telemetrie_moeglich=hilfsbild.telemetrie_moeglich(hilfsbild.state_path(device_config)))
         logger.info("Tasten: Wartung")
         return self._diagnose_bild(device_config, dimensions, flag, {
             "hilfe": hilfe, "orientation": orientation, "plugin_settings": settings})
@@ -1558,6 +1570,14 @@ class Tagesdashboard(BasePlugin):
         return self._diagnose_bild(device_config, dimensions, flag, {
             "protokoll": seite, "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
             "plugin_settings": settings})
+
+    def telemetrie_image(self, settings, device_config, now, dimensions, flag):
+        """Telemetrie-Seite der Wartung (seit 1.121): C auf der Startseite. Wie sie ohne Datenabrufe und nie im Cache."""
+        orientation = "portrait" if dimensions[1] > dimensions[0] else "landscape"
+        seite = telemetrie.build(now, orientation, self.config.get("version"), pizustand.read_system().get("uptime"))
+        logger.info("Tasten: Telemetrie")
+        return self._diagnose_bild(device_config, dimensions, flag, {
+            "telemetrie": seite, "orientation": orientation, "plugin_settings": settings})
 
     def _diagnose_bild(self, device_config, dimensions, flag, params):
         params["mono_font"] = os.path.join(self.render_dir, "fonts", "DejaVuSansMono-Bold.ttf")
@@ -1869,6 +1889,7 @@ class Tagesdashboard(BasePlugin):
     def load_calendar(self, settings, device_config, tz, today, flag, min_days=0, history=False):
         user = (settings.get("username") or "").strip()
         url = (settings.get("nextcloudUrl") or "").strip()
+        telemetrie.name_url(url, "Kalender")
         if not user or not url:
             raise RuntimeError("Nextcloud-Adresse oder Benutzername fehlt.")
         client, confirm = nc.open_client(settings, device_config, user, flag("verifySSL"))

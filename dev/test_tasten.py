@@ -8,6 +8,7 @@ Geprüft wird (alles gegen Attrappen: Schein-InkyPi per `post`, Schein-LED, fest
   * Taste A: Zähler +1, Hilfsbild geschlossen, POST an InkyPi mit der richtigen Instanz, LED an/aus
   * Taste D: Hilfsbild auf (Zustandsdatei), zweiter Druck schließt, Ablauf stößt einmal frisch an
   * Protokoll (seit 1.6): B nur in der Wartung, Filter, Blättern, zurück, A schließt, Ablauf, Fehler, lange Drücke gleich
+  * Telemetrie (seit 1.7): C in der Wartung, zurück, Protokoll, schließen, Ablauf
   * Nachts, ohne Playlist, ohne Dashboard, B/C, InkyPi lehnt ab / nicht erreichbar: nichts kaputt, LED aus
   * Zustandsdatei atomar und lesbar fürs Dashboard (hilfsbild.load), Konstanten stimmen mit hilfsbild.py überein
   * gpiod-Attrappe: drain() verwirft Ereignisse, run() zählt nur fallende Flanken und verwirft Drücke im Auftrag
@@ -281,8 +282,29 @@ w.fail = None
 w.dienst.press("D")
 w.now = at(23, 30)
 check(w.dienst.press("B") == "nacht" and z("protokoll_bis") == (0,), "nachts kein Protokoll")
+
+# ---------------------------------------------------------------- Telemetrie (seit 1.7)
+w = Welt([pl("Tag", "00:00", "24:00", [DASH])], at(19), "telemetrie")
+z = lambda *k: tuple(w.zustand().get(x) for x in k)  # noqa: E731
+check(w.dienst.press("C") == "weiter-auf", "C ohne Wartung: Abfahrt wie bisher")
+w.dienst.press("D")
+check(w.dienst.press("C") == "telemetrie-auf" and z("telemetrie_bis", "hilfe_bis", "weiter_bis") == (w.t + 180, 0, 0), "C in der Wartung: Telemetrie statt Abfahrt")
+check(w.dienst.press("C") == "hilfe-auf" and z("telemetrie_bis", "hilfe_bis") == (0, w.t + 180), "C noch einmal: zurück zur Wartung")
+w.dienst.press("C")
+check(w.dienst.press("B") == "protokoll-auf" and z("telemetrie_bis", "protokoll_seite") == (0, 1), "B in der Telemetrie: Protokoll")
+w.dienst.press("D"), w.dienst.press("C")
+check(w.dienst.press("D") == "telemetrie-zu" and z("telemetrie_bis", "hilfe_bis") == (0, 0), "D in der Telemetrie: schließt ganz")
+w.dienst.press("D"), w.dienst.press("C")
+check(w.dienst.press("A") == "neu" and z("telemetrie_bis") == (0,), "A: neu zeichnen, Telemetrie zu")
+w.dienst.press("D"), w.dienst.press("C")
+check(w.dienst.press("C", lang=True) == "ruhig-auf" and z("telemetrie_bis") == (0,), "C lang bleibt das ruhige Bild")
+w.dienst.press("D"), w.dienst.press("C")
+w.t += 181
+check(w.dienst.due() == "telemetrie-ende" and w.dienst.due() is None, "Ablauf: einmal neu zeichnen, dann Ruhe")
+check(tasten.TELEMETRIE_SEKUNDEN == hilfsbild.TELEMETRIE_SEKUNDEN, "TELEMETRIE_SEKUNDEN gleich im Dienst und im Dashboard")
 check(tasten.PROTOKOLL_SEKUNDEN == hilfsbild.PROTOKOLL_SEKUNDEN, "PROTOKOLL_SEKUNDEN gleich im Dienst und im Dashboard")
 check(tuple(map(int, tasten.VERSION.split("."))) >= hilfsbild.PROTOKOLL_DIENST, "das Dashboard erkennt diesen Dienst als protokollfähig")
+check(tuple(map(int, tasten.VERSION.split("."))) >= hilfsbild.TELEMETRIE_DIENST, "… und als telemetriefähig")
 check(set(tasten.SEITEN) == {k for k, _ in hilfsbild.SEITEN}, "Dienst und Dashboard kennen dieselben Seiten")
 
 check(tasten.HILFE_SEKUNDEN == hilfsbild.HILFE_SEKUNDEN, "HILFE_SEKUNDEN gleich im Dienst und im Dashboard")

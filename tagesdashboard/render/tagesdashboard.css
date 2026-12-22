@@ -1018,6 +1018,35 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 .dg-qr { line-height: 0; }
 .dg-qr svg.qr { display: block; width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
 .dg-ip { white-space: nowrap; }
+/* Telemetrie (seit 1.121, C in der Wartung) */
+.dg-tele .dg-body { grid-template: "pipe pipe pipe pipe" auto "verl verl antw antw" 1fr "proz proz zahl zahl" auto / 1fr 1fr 1fr 1fr; gap: calc(var(--u) * 2.1) calc(var(--u) * 1.5); }
+.dg.portrait.dg-tele .dg-body { grid-template: "pipe pipe" auto "verl verl" 1.25fr "antw antw" 1fr "proz zahl" auto / 1fr 1fr; gap: calc(var(--u) * 2.6) calc(var(--u) * 1.5); }
+.dg-pipe { grid-area: pipe; } .dg-verl { grid-area: verl; } .dg-antw { grid-area: antw; } .dg-proz { grid-area: proz; } .dg-zahl { grid-area: zahl; }
+.dg-stack { display: flex; height: calc(var(--u) * 2.4); margin: calc(var(--u) * 0.3) 0 calc(var(--u) * 0.5); border: calc(var(--u) * 0.3) solid #000; }
+.dg-stack i { flex: 0 1 0; min-width: calc(var(--u) * 0.5); }
+.dg-stack i + i { border-left: calc(var(--u) * 0.3) solid #000; }
+.p-daten { background: #0082C9; } .p-browser { background: #000; } .p-farben { background: #FFC400; } .p-display { background: #2E9E3F; }
+.dg-leg { display: flex; justify-content: space-between; gap: 1ch; white-space: nowrap; }
+.dg-leg > div { display: grid; grid-template-columns: auto auto; column-gap: calc(var(--u) * 0.7); align-items: center; }
+.dg-leg i { width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.4); border: calc(var(--u) * 0.3) solid #000; }
+.dg-leg small { grid-column: 2; font-size: inherit; }
+.dg.portrait .dg-leg b { display: block; }
+.dg.portrait .dg-leg > div { align-items: start; }
+.dg.portrait .dg-leg i { margin-top: calc(var(--u) * 0.5); }
+.dg-verl, .dg-antw { display: flex; flex-direction: column; }
+.dg-antw { justify-content: space-evenly; }
+.dg-kurve { flex: 1 1 0; min-height: 0; display: flex; gap: 1ch; padding-bottom: calc(var(--u) * 0.5); }
+.dg-kn { flex: 0 0 11ch; display: flex; flex-direction: column; justify-content: center; white-space: nowrap; line-height: 1.15; }
+.dg-kurve svg { flex: 1 1 0; min-width: 0; height: 100%; overflow: visible; border-left: calc(var(--u) * 0.3) solid #000; border-bottom: calc(var(--u) * 0.3) solid #000; }
+.dg-kurve path { fill: none; stroke: #000; stroke-width: calc(var(--u) * 0.35); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.dg-kurve .gr { stroke: #E3001B; stroke-width: calc(var(--u) * 0.3); stroke-dasharray: calc(var(--u) * 1) calc(var(--u) * 0.8); }
+.dg-achse { display: flex; justify-content: space-between; margin-left: 12ch; }
+.dg-aw { display: flex; align-items: center; gap: 1ch; white-space: nowrap; }
+.dg-aw > span:first-child { flex: 0 0 15ch; overflow: hidden; }
+.dg-aw > span:last-child { flex: 0 0 6ch; text-align: right; }
+.dg-aw i { flex: 1 1 0; height: calc(var(--u) * 1.1); }
+.dg-aw u { display: block; height: 100%; background: #000; }
+.dg-aw.bad u { background: #E3001B; }
 /* Tastenleiste: sagt immer, was die Tasten gerade tun */
 .dg-keys { flex: 0 0 auto; border-top: var(--line) solid #000; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dg-key { height: calc(var(--u) * 7.4); padding-left: calc(var(--u) * 1.4); display: flex; align-items: center; gap: calc(var(--u) * 1.1);

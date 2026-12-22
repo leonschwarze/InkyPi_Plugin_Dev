@@ -1,4 +1,4 @@
-# Tasten für InkyPi (Inky Impression 7,3″) – Version 1.6
+# Tasten für InkyPi (Inky Impression 7,3″) – Version 1.7
 
 Der Inky Impression hat vier Tasten (A bis D) an der linken Seite. InkyPi selbst kennt sie nicht. Dieser kleine Dienst läuft **neben** InkyPi, liest die Tasten und spricht InkyPi über dessen Weboberfläche an – genauso wie der Knopf „Display“ dort. Das Display gehört weiter InkyPi.
 
@@ -9,21 +9,21 @@ Der Inky Impression hat vier Tasten (A bis D) an der linken Seite. InkyPi selbst
 | **C** | **Abfahrt** – Verbindungen von zu Hause zu deinen Haltestellen und wann du zu den nächsten Terminen los musst (Tagesdashboard ab 1.64); noch einmal C schließt sie, sonst nach 3 Minuten | **Ruhiges Bild** – Tageskunst mit Wetterkarte, bleibt bis zum nächsten langen Druck auf C oder bis zur Nacht |
 | **D** | **Wartung „Systemdiagnose“** – Hardware, Selbsttest, Updates, Adresse der Weboberfläche; noch einmal D schließt sie, sonst nach 3 Minuten | **Ausschalten** – fährt den Pi herunter (`systemctl poweroff`), das Ausschaltbild erscheint; die LED bleibt an |
 
-**In der Wartung und im Protokoll** (seit 1.6, Tagesdashboard ab 1.119) haben B, C und D beim kurzen Druck eine andere Aufgabe; unten im Bild steht immer, welche:
+**In der Wartung, im Protokoll** (seit 1.6, Tagesdashboard ab 1.119) **und in der Telemetrie** (seit 1.7, Tagesdashboard ab 1.121) haben B, C und D beim kurzen Druck eine andere Aufgabe; unten im Bild steht immer, welche:
 
-| Taste | in der Wartung | im Protokoll |
-|---|---|---|
-| **A** | neu zeichnen | neu zeichnen, schließt das Protokoll |
-| **B** | **Protokoll öffnen** (die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden) | Filter: alles oder nur Warnungen und Fehler |
-| **C** | Abfahrt | eine Seite älter, nach der ältesten wieder von vorn |
-| **D** | schließen | zurück zur Wartung |
+| Taste | in der Wartung | im Protokoll | in der Telemetrie |
+|---|---|---|---|
+| **A** | neu zeichnen | neu zeichnen, schließt das Protokoll | neu zeichnen, schließt die Telemetrie |
+| **B** | **Protokoll öffnen** (die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden) | Filter: alles oder nur Warnungen und Fehler | Protokoll öffnen |
+| **C** | **Telemetrie öffnen** (Zeiten, 24-Stunden-Kurven, Prozessor, Zählwerk) | eine Seite älter, nach der ältesten wieder von vorn | zurück zur Wartung |
+| **D** | schließen | zurück zur Wartung | schließen |
 
 Jeder Druck im Protokoll gibt wieder 3 Minuten. Die langen Drücke bleiben überall gleich.
 
 - **Langer Druck:** Wer eine Taste länger als 1 Sekunde hält, sieht die **LED blinken** – das heißt „langer Druck läuft“. **Loslassen vor 5 Sekunden bricht ab**, es passiert nichts. Nach 5 Sekunden löst die Aktion aus, noch bevor man loslässt. Bei **A lang** blinkt die LED danach dreimal kurz (Update gestartet) oder zweimal lang (nicht gestartet: nicht eingerichtet oder läuft schon).
 - **Nachts** (im Nachtbild des Dashboards) tun die Tasten nichts – auch nicht lang, damit nachts nichts versehentlich ausgelöst wird.
 - Die **LED** des Boards leuchtet, solange das Display arbeitet. Tasten, die in dieser Zeit gedrückt werden, zählen nicht.
-- Die Seiten zeichnet das **Tagesdashboard**: Protokoll und Systemdiagnose ab Version **1.119** (die ältere Wartungsseite ab 1.49), Abfahrt (C) ab **1.64**, ruhiges Bild (C lang) ab **1.57**, Wetterseite (B) ab **1.56**. Reihenfolge beim Aktualisieren: erst das Dashboard, dann die Tasten. Ohne diese Versionen zeichnet A zwar das Display neu, aber aus dem Bild-Cache (also dasselbe Bild); B und C zeigen dann nur das normale Bild.
+- Die Seiten zeichnet das **Tagesdashboard**: Telemetrie ab Version **1.121**, Protokoll und Systemdiagnose ab Version **1.119** (die ältere Wartungsseite ab 1.49), Abfahrt (C) ab **1.64**, ruhiges Bild (C lang) ab **1.57**, Wetterseite (B) ab **1.56**. Reihenfolge beim Aktualisieren: erst das Dashboard, dann die Tasten. Ohne diese Versionen zeichnet A zwar das Display neu, aber aus dem Bild-Cache (also dasselbe Bild); B und C zeigen dann nur das normale Bild.
 - **Seit 1.1 löst eine Taste beim Loslassen aus**, nicht mehr beim Drücken (sonst ließe sich „kurz“ nicht von „lang“ unterscheiden). Bei einem kurzen Tippen merkst du das nicht.
 
 ## Voraussetzungen
@@ -74,4 +74,4 @@ sudo bash uninstall.sh
 
 ## Wie es funktioniert
 
-Der Dienst schreibt eine kleine Datei `tasten_zustand.json` neben InkyPis `device.json` (Zähler „neu“, Ende der offenen Seite, Filter und Seite des Protokolls, eigene Version) und stößt InkyPi an. Das Dashboard liest die Datei beim Zeichnen: Ein neuer Zähler überspringt den Bild-Cache, eine offene Seite wird statt des Dashboards gezeichnet. An der Version erkennt das Dashboard, ob es „B Protokoll“ anbieten darf.
+Der Dienst schreibt eine kleine Datei `tasten_zustand.json` neben InkyPis `device.json` (Zähler „neu“, Ende der offenen Seite, Filter und Seite des Protokolls, eigene Version) und stößt InkyPi an. Das Dashboard liest die Datei beim Zeichnen: Ein neuer Zähler überspringt den Bild-Cache, eine offene Seite wird statt des Dashboards gezeichnet. An der Version erkennt das Dashboard, ob es „B Protokoll“ und „C Telemetrie“ anbieten darf.

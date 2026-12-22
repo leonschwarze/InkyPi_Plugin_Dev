@@ -54,6 +54,32 @@ def journal(now, kind):
     return sorted(out, key=lambda e: e[0])
 
 
+def telemetrie(now, kind, tm):
+    """Erfundene Messwerte für die Telemetrie-Seite. „krank“ = kurz nach dem Start: noch nichts gesammelt."""
+    tm.reset()
+    if kind == "krank":
+        return
+    jetzt = now.timestamp()
+    start = int(jetzt // tm.BUCKET) * tm.BUCKET
+    for i in range(tm.MAX_BUCKETS - 1, -1, -1):
+        t = start - i * tm.BUCKET
+        if kind == "problem" and 20 <= i <= 23:
+            continue   # Pi war zwei Stunden aus
+        tag = 7 <= (now - timedelta(seconds=i * tm.BUCKET)).hour < 23
+        w = (i * 7919) % 11 / 10
+        tm._buckets.append({"t": t, "temp": (56 if tag else 44) + 6 * w + (12 if kind == "problem" and 3 <= i <= 5 else 0),
+                            "load": (0.9 if tag else 0.2) + 0.7 * w, "ram": (68 if tag else 58) + 8 * w})
+    for i in range(9, -1, -1):
+        w = (i * 7) % 5 / 5
+        tm._draws.append({"at": jetzt - 720 - i * 900, "daten": round(4.1 + w, 1), "browser": round(11.8 + w, 1),
+                          "farben": round(2.1 + w / 4, 1), "display": round(38.9 + w / 5, 1)})
+    tm._count[now.date().isoformat()], tm._start_count = 41, 1734
+    import time
+    for name, ms in (("Kalender", 1840), ("Wetter DWD", 240), ("Bahn OpenBoards", 610), ("NINA", 130), ("Transitous", 3400 if kind == "problem" else 900),
+                     ("Pegel", 95), ("tagesschau", 180), ("Polarlicht", 420)):
+        tm._hosts[name] = {"name": name, "ms": ms, "recent": [ms], "ok": not (kind == "problem" and name == "Kalender"), "t": time.time()}
+
+
 def install(now, kind, module):
     """`module(name)` liefert ein Modul des Plugins."""
     hd, dg, fg, st = module("hilfsdaten"), module("diagnose"), module("freigabe"), module("status")
@@ -70,6 +96,9 @@ def install(now, kind, module):
             return "no\n" if krank else "yes\n"
         if cmd[0] == "uname":
             return "6.12.47+rpt-rpi-v8\n"
+        if cmd[0] == "vcgencmd":   # Telemetrie (seit 1.121)
+            return {"arm": "frequency(48)=1400000000\n", "core": "volt=1.2500V\n",
+                    "get_throttled": "throttled=0x0\n" if kind == "gut" else "throttled=0x80008\n" if krank else "throttled=0x80000\n"}.get(cmd[-1])
         if cmd[0] != "journalctl" or krank:
             return None
         if "json" in cmd:
@@ -84,9 +113,15 @@ def install(now, kind, module):
     def read(path):
         return {"/proc/loadavg": "0.84 0.70 0.61 1/190 4711\n",
                 "/proc/meminfo": "MemTotal:         438272 kB\nMemFree:           40000 kB\nMemAvailable:     118784 kB\n",
-                "/proc/net/wireless": "Inter-| sta-|\n face | tus |\n wlan0: 0000   52.  -58.  -256        0      0\n"}.get(path)
+                "/proc/net/wireless": "Inter-| sta-|\n face | tus |\n wlan0: 0000   52.  -58.  -256        0      0\n",
+                "/sys/class/thermal/thermal_zone0/temp": "52100\n",
+                "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq": "1400000\n",
+                "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor": "ondemand\n",
+                "/proc/diskstats": " 179 0 mmcblk0 51000 1 4000000 1 88000 1 9400000 1 0 1 1\n 179 1 mmcblk0p1 9 9 9 9 9 9 9 9 9 9 9\n",
+                }.get(path)
 
     hd._run, hd._read = run, read
+    telemetrie(now, kind, module("telemetrie"))
     hd.lokale_ip = lambda: None if krank else "192.0.2.17"   # Dokumentationsbereich (RFC 5737)
     orig = hd.zugang
     hd.zugang = lambda: orig(host="inkypi", ip=hd.lokale_ip())

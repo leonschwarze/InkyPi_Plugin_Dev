@@ -112,7 +112,7 @@ def go(minutes=0, extra=None):
     plugin.generate_image(dict(BASE, **(extra or {})), cfg())
     if len(calls) == n:
         return "cache"
-    return next((k for k in ("hilfe", "protokoll") if k in calls[-1][1]), "neu")
+    return next((k for k in ("hilfe", "protokoll", "telemetrie") if k in calls[-1][1]), "neu")
 
 
 # ---------------------------------------------------------------- check() einzeln
@@ -228,6 +228,19 @@ clock["now"] = START.replace(hour=0, minute=30)
 go(0, NACHT)
 state(protokoll_bis=clock["now"].timestamp() + 180)
 check(go(1, NACHT) == "cache", "Protokoll: nachts nichts")
+
+# ---------------------------------------------------------------- Telemetrie (seit 1.121)
+fresh()
+clock["now"] = START
+go()
+state(dienst="1.7", telemetrie_bis=clock["now"].timestamp() + 180)
+check(go(1) == "telemetrie" and go(1) == "telemetrie", "Telemetrie: eigene Seite, nie aus dem Cache")
+t = calls[-1][1]["telemetrie"]
+check(t["pipeline"] and len(t["pipeline"]["segmente"]) >= 3, f"Telemetrie: die Zeichnung davor ist gemessen ({t['pipeline']})")
+check(go(2) == "neu" and go(1) == "cache", "Telemetrie abgelaufen: einmal frisch, dann wieder Cache")
+for v, soll in (("1.7", True), ("1.6", False), (None, False)):
+    state(dienst=v)
+    check(hb.telemetrie_moeglich(str(STATE)) is soll, f"Telemetrie möglich mit Dienst {v}: {soll}")
 
 # ---------------------------------------------------------------- Standardwerte gleich
 import tasten  # noqa: E402

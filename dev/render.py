@@ -182,6 +182,8 @@ def main():
     ap.add_argument("--protokoll", default=None, choices=["alle", "warn"],
                     help="Tagesdashboard: Protokollseite der Wartung (B auf der Startseite, seit 1.119) mit diesem Filter")
     ap.add_argument("--protokoll-seite", type=int, default=1, help="Protokoll: Seite (1 = neueste)")
+    ap.add_argument("--telemetrie", action="store_true",
+                    help="Tagesdashboard: Telemetrie-Seite der Wartung (C auf der Startseite, seit 1.121); mit --diagnose")
     ap.add_argument("--diagnose", default="problem", choices=["problem", "gut", "krank"],
                     help="Wartung: simulierter Zustand von Diensten, Netz und Journal (dev/mock_diagnose.py, seit 1.119)")
     ap.add_argument("--wetter-seite", action="store_true",
@@ -304,13 +306,14 @@ def main():
         hb = __import__("plugins.tagesdashboard.hilfsbild", fromlist=["x"])
         hb.reset()
         state_file = os.path.join(tempfile.mkdtemp(prefix="inkypi-tasten-"), hb.STATE_FILE)
-        if args.hilfe or args.protokoll:
+        if args.hilfe or args.protokoll or args.telemetrie:
             import mock_diagnose  # Dienste, Last, Kernel, Journal: nie die des Entwicklungsrechners
             mock_diagnose.install(now, args.diagnose, lambda n: __import__(f"plugins.tagesdashboard.{n}", fromlist=["x"]))
             with open(state_file, "w", encoding="utf-8") as f:
-                json.dump({"v": 1, "neu": 1, "dienst": "1.6", **({
+                json.dump({"v": 1, "neu": 1, "dienst": "1.7", **({
                     "protokoll_bis": now.timestamp() + hb.PROTOKOLL_SEKUNDEN, "protokoll_filter": args.protokoll,
                     "protokoll_seite": args.protokoll_seite, "protokoll_ab": now.timestamp()} if args.protokoll else {
+                    "telemetrie_bis": now.timestamp() + hb.TELEMETRIE_SEKUNDEN} if args.telemetrie else {
                     "hilfe_bis": now.timestamp() + hb.HILFE_SEKUNDEN})}, f)
             hb.note_draw(now - timedelta(minutes=12), now + timedelta(minutes=18), 30)  # „Zuletzt gezeichnet“ (seit 1.52)
         if args.weiter:
@@ -384,9 +387,11 @@ def main():
         tag += f"_xkcd-{args.xkcd}"
     if args.hilfe:
         tag += "_hilfe"
+    if args.telemetrie:
+        tag += "_telemetrie"
     if args.protokoll:
         tag += f"_protokoll-{args.protokoll}{args.protokoll_seite}"
-    if (args.hilfe or args.protokoll) and args.diagnose != "problem":
+    if (args.hilfe or args.protokoll or args.telemetrie) and args.diagnose != "problem":
         tag += f"_{args.diagnose}"
     if args.wetter_seite:
         tag += "_wetterseite"

@@ -42,5 +42,5 @@ echo "Nachts (im Nachtbild) tun die Tasten nichts. Die LED leuchtet, solange das
 echo "Mitlesen:  journalctl -u $DIENST -f"
 echo "Ohne Taste ausprobieren:  sudo $PY $ZIEL/tasten.py --druck A   (oder B, C, D; mit --lang der lange Druck – D --lang fährt wirklich herunter)"
 echo
-echo "Die Seiten zeichnet das Tagesdashboard: Protokoll ab Version 1.119, Abfahrt ab 1.64, ruhiges Bild ab 1.57, Wetterseite ab 1.56 (Ordner tagesdashboard/ ersetzen,"
+echo "Die Seiten zeichnet das Tagesdashboard: Telemetrie ab Version 1.121, Protokoll ab 1.119, Abfahrt ab 1.64, ruhiges Bild ab 1.57, Wetterseite ab 1.56 (Ordner tagesdashboard/ ersetzen,"
 echo "sudo systemctl restart inkypi.service). Taste A wirkt auch ohne – dann aber mit dem Bild-Cache des Dashboards."

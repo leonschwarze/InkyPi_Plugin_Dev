@@ -14,8 +14,9 @@ Belegung (kurz = unter 1 s, lang = 5 s halten):
      lang  Ausschalten        – `systemctl poweroff` (das Ausschaltbild zeigt dann „Bis bald“); die LED bleibt an
 Solange die Wartung offen ist, führt B kurz ins Protokoll (seit 1.6, braucht Dashboard 1.119): die Zeilen aus dem
 Journal. Dort wechselt B den Filter (alles / nur Warnungen und Fehler), C blättert zu älteren Zeilen, D geht zurück
-zur Wartung, A zeichnet neu und schließt. Jeder Druck gibt wieder 3 Minuten. Was die Tasten gerade tun, steht unten
-im Bild.
+zur Wartung, A zeichnet neu und schließt. C kurz führt aus der Wartung zur Telemetrie (seit 1.7, braucht Dashboard
+1.121): Zeiten, Verläufe, Prozessor. Dort geht C zurück zur Wartung, B ins Protokoll, D schließt. Jeder Druck gibt
+wieder 3 Minuten. Was die Tasten gerade tun, steht unten im Bild.
 Der lange Druck (seit 1.1): Wer eine Taste länger als 1 s hält, bei dem blinkt die LED – das heißt „langer Druck
 läuft“. Loslassen vor 5 s bricht ab (es passiert nichts); nach 5 s löst die Aktion aus, noch bevor man loslässt.
 Nachts (im Nachtbild des Dashboards) tun die Tasten nichts, auch nicht lang.
@@ -53,7 +54,7 @@ import urllib.request
 from datetime import datetime, timedelta, time as dtime
 from pathlib import Path
 
-VERSION = "1.6"
+VERSION = "1.7"
 INKYPI = Path("/usr/local/inkypi")
 DEVICE_JSON = INKYPI / "src" / "config" / "device.json"
 STATE_FILE = DEVICE_JSON.with_name("tasten_zustand.json")   # muss zu hilfsbild.STATE_FILE im Dashboard passen
@@ -66,6 +67,7 @@ LED_PIN = 13                                # LED des Boards (Pimoroni-Beispiel:
 DEBOUNCE_MS = 20                            # Kontaktprellen
 HILFE_SEKUNDEN = 180                        # muss zu hilfsbild.HILFE_SEKUNDEN im Dashboard passen
 PROTOKOLL_SEKUNDEN = 180                    # ebenso hilfsbild.PROTOKOLL_SEKUNDEN (Protokoll der Wartung, seit 1.6)
+TELEMETRIE_SEKUNDEN = 180                   # ebenso hilfsbild.TELEMETRIE_SEKUNDEN (Telemetrie der Wartung, seit 1.7)
 WETTER_SEKUNDEN = 180                       # ebenso hilfsbild.WETTER_SEKUNDEN (Wetterseite, Taste B, seit 1.1)
 WEITER_SEKUNDEN = 180                       # ebenso hilfsbild.WEITER_SEKUNDEN (Seite „Weiter“, Taste C kurz, seit 1.5)
 RUHIG_SEKUNDEN = 10 * 365 * 86400               # „ohne Ende“ (zehn Jahre): das ruhige Bild (Taste C) bleibt, bis C noch einmal gedrückt wird (seit 1.3); ebenso hilfsbild.RUHIG_SEKUNDEN
@@ -219,6 +221,7 @@ def _http(url, data=None, timeout=10):
 SEITEN = {  # Schlüssel in der Zustandsdatei -> (Name im Protokoll und im Rückgabewort, Dauer in s)
     "hilfe_bis": ("hilfe", "Wartung", lambda: HILFE_SEKUNDEN),
     "protokoll_bis": ("protokoll", "Protokoll", lambda: PROTOKOLL_SEKUNDEN),   # seit 1.6, nur aus der Wartung heraus
+    "telemetrie_bis": ("telemetrie", "Telemetrie", lambda: TELEMETRIE_SEKUNDEN),   # seit 1.7, nur aus der Wartung heraus
     "wetter_bis": ("wetter", "Wetterseite", lambda: WETTER_SEKUNDEN),
     "weiter_bis": ("weiter", "Seite Abfahrt", lambda: WEITER_SEKUNDEN),
     "ruhig_bis": ("ruhig", "Ruhiges Bild", lambda: RUHIG_SEKUNDEN),
@@ -230,7 +233,8 @@ BELEGUNG = {   # (Taste, lang?) -> Aktion; alles andere ist nicht belegt
     ("D", False): "hilfe", ("D", True): "ausschalten",
 }
 KONTEXT = {    # offene Seite -> was ein kurzer Druck dort stattdessen tut (seit 1.6); alles andere wie in BELEGUNG
-    "hilfe_bis": {"B": "protokoll"},
+    "hilfe_bis": {"B": "protokoll", "C": "telemetrie"},                        # C seit 1.7
+    "telemetrie_bis": {"B": "protokoll", "C": "hilfe", "D": "telemetrie"},     # C zurück zur Wartung, D schließt
     "protokoll_bis": {"B": "filter", "C": "aelter", "D": "hilfe"},
 }
 
@@ -272,7 +276,7 @@ class Dienst:
     def _set_state(self, **changes):
         state = read_state(self.state_path)
         state["v"] = 1
-        state["dienst"] = VERSION   # daran erkennt das Dashboard, ob es „B Protokoll“ anbieten darf (seit 1.6)
+        state["dienst"] = VERSION   # daran erkennt das Dashboard, ob es „B Protokoll“ (ab 1.6) und „C Telemetrie“ (ab 1.7) anbieten darf
         state.update(changes)
         write_state(state, self.state_path)
         return state

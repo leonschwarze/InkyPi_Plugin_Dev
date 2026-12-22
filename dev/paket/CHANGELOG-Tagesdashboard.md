@@ -28,6 +28,18 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.121] – Telemetrie in der Wartung
+### FEATURE
+- Neue Seite „Telemetrie“: In der Wartung (Taste D) öffnet C sie (Tasten-Dienst ab 1.7). Alle Werte sind gemessen; was der Pi nicht verrät, fehlt.
+- Bild-Pipeline: Dauer des letzten Dashboard-Bilds als Balken, geteilt in Daten, Browser, Farben und Display, dazu das Mittel der letzten zehn Bilder.
+- Verlauf 24 h: Kurven für CPU-Temperatur, Last und Arbeitsspeicher, Höchstwert je halbe Stunde.
+- Antwortzeiten: wie lange die Datenquellen zuletzt brauchten, Fehler und langsamste zuerst.
+- Prozessor: Takt, Kernspannung, Drosselung mit Grund (Hitze oder Strom), Regler.
+- Zählwerk: Bildwechsel heute und seit dem Start, geschriebene Datenmenge auf der SD-Karte seit dem Start und pro Tag.
+### UPGRADE
+- cfgVersion bleibt 41, kein neues Speichern nötig. Erst das Dashboard aktualisieren, dann den Tasten-Dienst auf 1.7; mit älterem Dienst steht auf C weiter „Abfahrt“.
+- Neue Datei `tagesdashboard_telemetrie.json` neben `device.json` (wenige Kilobyte, höchstens einmal je halbe Stunde geschrieben). Die Kurven füllen sich ab dem Update nach und nach.
+
 ## [1.120] – Zugbilanz schreibt den ganzen Tag mit, samt Ursachen
 ### FEATURE
 - Die Zugbilanz fragt den Pendelzug an den gewählten Wochentagen auch von 4 Stunden vor bis 2 Stunden nach der Abfahrt ab, höchstens alle 10 Minuten und ohne das Bild zu ändern; sie läuft in einem eigenen Hintergrundlauf.

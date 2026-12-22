@@ -94,7 +94,7 @@ Eine kleine **Katze** wählt bei jeder Aktualisierung einen anderen Platz und pa
 
 ### Mit dem Zusatzdienst „Tasten“
 
-Wartung „Systemdiagnose“ mit Protokoll (D, dann B), Neuzeichnen (A), Wetterseite (B), Abfahrtsseite (C kurz) und ruhiges Bild „Tageskunst“ (C lang). Lange Drücke starten Update (A) und Herunterfahren (D). Siehe die README des Tasten-Pakets.
+Wartung „Systemdiagnose“ mit Protokoll (D, dann B) und Telemetrie (D, dann C), Neuzeichnen (A), Wetterseite (B), Abfahrtsseite (C kurz) und ruhiges Bild „Tageskunst“ (C lang). Lange Drücke starten Update (A) und Herunterfahren (D). Siehe die README des Tasten-Pakets.
 
 ## Voraussetzungen
 
@@ -172,9 +172,9 @@ Mit dem Zusatzdienst **Tasten** (eigenes Paket):
 | C | Seite „Abfahrt“ | Ruhiges Bild „Tageskunst“ |
 | D | Wartung „Systemdiagnose“: Hardware, Selbsttest, Updates, letzter Fehler, Adresse der Weboberfläche | Pi herunterfahren |
 
-In der Wartung öffnet **B** das **Protokoll** (Tasten-Dienst ab 1.6): die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden. Dort wechselt B zwischen „Alles“ und „Warnungen/Fehler“, C blättert zu älteren Zeilen, D führt zurück. Unten im Bild steht immer, was die Tasten gerade tun. Das Protokoll blendet nichts aus, auch keine Orte und Adressen. Wer das Display an einem öffentlichen Platz aufhängt, sollte das wissen.
+In der Wartung öffnet **B** das **Protokoll** (Tasten-Dienst ab 1.6): die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden. Dort wechselt B zwischen „Alles“ und „Warnungen/Fehler“, C blättert zu älteren Zeilen, D führt zurück. **C** öffnet die **Telemetrie** (Tasten-Dienst ab 1.7): Dauer des letzten Bilds nach Abschnitten, Kurven von Temperatur, Last und Arbeitsspeicher über 24 Stunden, Antwortzeiten der Datenquellen, Takt und Drosselung des Prozessors, Zahl der Bildwechsel und die auf die SD-Karte geschriebene Menge. Dort führt C zurück zur Wartung, B ins Protokoll, D schließt. Unten im Bild steht immer, was die Tasten gerade tun. Das Protokoll blendet nichts aus, auch keine Orte und Adressen. Wer das Display an einem öffentlichen Platz aufhängt, sollte das wissen.
 
-Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), Wartung und Protokoll nach 3 Minuten. Nachts tun die Tasten nichts. Ohne den Zusatzdienst zeichnet das Dashboard wie gewohnt.
+Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), Wartung, Protokoll und Telemetrie nach 3 Minuten. Nachts tun die Tasten nichts. Ohne den Zusatzdienst zeichnet das Dashboard wie gewohnt.
 
 ## Signierte Updates
 
@@ -218,7 +218,7 @@ Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), Wartung und 
 | Sonntagscomic | [xkcd](https://xkcd.com) (CC BY-NC 2.5, Randall Munroe) | nein |
 | Sternschnuppen | International Meteor Organization (feste Tabelle) | nein |
 
-Wartung und Protokoll nutzen die mitgelieferte Schrift DejaVu Sans Mono (freie Lizenz, siehe `tagesdashboard/render/fonts/DejaVu-LICENSE.txt`).
+Wartung, Protokoll und Telemetrie nutzen die mitgelieferte Schrift DejaVu Sans Mono (freie Lizenz, siehe `tagesdashboard/render/fonts/DejaVu-LICENSE.txt`).
 
 Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen und müssen nach ihrem Ende aufgefrischt werden. Luftqualität: „Umweltbundesamt mit Daten der Messnetze der Länder und des Bundes“.
 
@@ -273,7 +273,7 @@ Alle Bilder in `docs/` entstehen mit simulierten Daten (Beispieltermine, Beispie
 | `stadt_*`, `gipfel_*`, `schnee_nacht_*`, `pegel_*`, `iss_*`, `polarlicht_*` | Nachtbild-Varianten |
 | `katze_*`, `gaeste_*` | Katze: Posen, Anlässe, Gäste |
 | `status_*` | Statusanzeige |
-| `wartung_*`, `protokoll_*` | Wartung „Systemdiagnose“ und Protokoll |
+| `wartung_*`, `protokoll_*`, `telemetrie_*` | Wartung „Systemdiagnose“, Protokoll und Telemetrie |
 | `nachrichten-frankreich_*` | Morgen-Schlagzeilen |
 
 Ältere Bilder zeigen noch frühere Stände (z. B. breiteren Rand vor 1.48).

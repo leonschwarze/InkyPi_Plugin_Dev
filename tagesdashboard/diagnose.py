@@ -37,8 +37,9 @@ MARKE = {OK: "[ OK ]", WARN: "[WARN]", FEHL: "[FEHL]", OFFEN: "[ -- ]"}
 
 # Tastenleisten: (Buchstabe, Titel, Zusatz, hervorgehoben?)
 TASTEN_START = [("A", "Neu zeichnen", "5 s: Update", False), ("B", "Protokoll", "sonst: Wetter groß", True),
-                ("C", "Abfahrt", "5 s: Ruhiges Bild", False), ("D", "Schließen", "5 s: Ausschalten", False)]
+                ("C", "Telemetrie", "5 s: Ruhiges Bild", True), ("D", "Schließen", "5 s: Ausschalten", False)]
 TASTE_B_ALT = ("B", "Wetter groß", "", False)   # Tasten-Dienst vor 1.6: B öffnet noch kein Protokoll
+TASTE_C_ALT = ("C", "Abfahrt", "5 s: Ruhiges Bild", False)   # vor 1.7: C öffnet noch keine Telemetrie
 
 
 def _tag(dt, now):
@@ -281,13 +282,15 @@ def _sicher(was, fn, ersatz):
         return ersatz
 
 
-def tasten(protokoll_moeglich=True):
-    leiste = [k if protokoll_moeglich or k[0] != "B" else TASTE_B_ALT for k in TASTEN_START]
-    return [{"letter": a, "title": t, "sub": s, "hell": h} for a, t, s, h in leiste]
+def tasten(protokoll_moeglich=True, telemetrie_moeglich=True):
+    alt = {} if protokoll_moeglich else {"B": TASTE_B_ALT}
+    if not telemetrie_moeglich:
+        alt["C"] = TASTE_C_ALT
+    return [{"letter": a, "title": t, "sub": s, "hell": h} for a, t, s, h in (alt.get(k[0], k) for k in TASTEN_START)]
 
 
 def build(version, now, orientation="landscape", draw=None, night_win=None, update_info=None, uebersicht=(),
-          apt_datei=None, protokoll_moeglich=True):
+          apt_datei=None, protokoll_moeglich=True, telemetrie_moeglich=True):
     """Alles, was das Template für die Startseite braucht."""
     system = _sicher("Messwerte", pizustand.read_system, {})
     zugang = _sicher("Zugang", lambda: hilfsdaten.zugang_mit_qr(hilfsdaten.zugang()), None)
@@ -303,5 +306,5 @@ def build(version, now, orientation="landscape", draw=None, night_win=None, upda
         "anzeige": _sicher("Anzeige", lambda: bild(now, draw, night_win, system.get("uptime")), []),
         "updates": _sicher("Updates", lambda: updates(update_info, lage), []),
         "fehler": _sicher("Letzter Fehler", lambda: letzter_fehler(now), None),
-        "tasten": tasten(protokoll_moeglich),
+        "tasten": tasten(protokoll_moeglich, telemetrie_moeglich),
     }

@@ -102,6 +102,7 @@ check(dg.letzter_fehler(NOW, lambda c, timeout=3: zeile) == {"wann": "18:28", "t
 check(dg.letzter_fehler(NOW, lambda c, timeout=3: None if "-g" in c else "x")["wann"] is None, "kein Treffer, Journal lesbar: „Kein Fehler“")
 check(dg.letzter_fehler(NOW, lambda c, timeout=3: None) is None, "Journal nicht lesbar: keine Behauptung")
 check([t["title"] for t in dg.tasten(True)][1] == "Protokoll" and [t["title"] for t in dg.tasten(False)][1] == "Wetter groß", "Tastenleiste folgt dem Tasten-Dienst")
+check([dg.tasten(True, x)[2]["title"] for x in (True, False)] == ["Telemetrie", "Abfahrt"], "C Telemetrie erst ab Tasten-Dienst 1.7")
 
 
 # ------------------------------------------------------------------ Protokoll: Lesen

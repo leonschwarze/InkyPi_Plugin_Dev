@@ -25,14 +25,14 @@
     margin: 0 !important;
   }
 </style>
-{% if hilfe or protokoll %}
-<!-- ===================== Wartung (Taste D): Startseite „Systemdiagnose“ und Protokoll (seit 1.119; vorher Hilfsbild, seit 1.49) ===================== -->
+{% if hilfe or protokoll or telemetrie %}
+<!-- ===================== Wartung (Taste D): Startseite „Systemdiagnose“, Protokoll (seit 1.119) und Telemetrie (seit 1.121; vorher Hilfsbild, seit 1.49) ===================== -->
 <style>
   @font-face { font-family: "DG Mono"; font-weight: 700; src: url({{ mono_font }}) format("truetype"); }
   body:has(> .container > .dg) { padding: 0 !important; margin: 0 !important; }  /* randlos wie das Nachtbild */
 </style>
 {% macro row(r) %}<div class="dg-row"><span>{{ r.name }}</span><span{% if r.art %} class="{{ r.art }}"{% endif %}>{{ r.wert }}</span></div>{% endmacro %}
-<div lang="de" class="dg {{ orientation }}{% if protokoll %} dg-prot{% endif %}">
+<div lang="de" class="dg {{ orientation }}{% if protokoll %} dg-prot{% elif telemetrie %} dg-tele{% endif %}">
 {% if hilfe %}
   <header class="dg-top"><b>SYSTEMDIAGNOSE</b><span>{% if hilfe.version %}{{ hilfe.version }} · {% endif %}{% if hilfe.host %}{{ hilfe.host }} · {% endif %}{{ hilfe.zeit }}</span></header>
   <div class="dg-body">
@@ -55,6 +55,27 @@
       <div class="dg-ip">{{ hilfe.adresse or "kein Netz" }}</div>
     </section>
   </div>
+{% elif telemetrie %}
+  {% set t = telemetrie %}
+  <header class="dg-top"><b>TELEMETRIE</b><span>{% if t.version %}{{ t.version }} · {% endif %}{{ t.zeit }}</span></header>
+  <div class="dg-body">
+    <section class="dg-box dg-pipe"><h2>BILD-PIPELINE{% if t.pipeline %} · {{ t.pipeline.um }} · GESAMT {{ t.pipeline.gesamt }}{% endif %}</h2>
+      {% if t.pipeline %}<div class="dg-stack">{% for s in t.pipeline.segmente %}<i class="p-{{ s.key }}" style="flex-grow: {{ s.pct }}"></i>{% endfor %}</div>
+      <div class="dg-leg">{% for s in t.pipeline.segmente %}<div><i class="p-{{ s.key }}"></i><span>{{ s.name }} <b>{{ s.sek }}</b></span>{% if t.pipeline.n > 1 %}<small>Ø {{ s.mittel }}</small>{% endif %}</div>{% endfor %}</div>
+      {% else %}<div class="dg-row">seit dem Start noch kein Bild gemessen</div>{% endif %}
+    </section>
+    <section class="dg-box dg-verl"><h2>VERLAUF 24 H</h2>
+      {% for k in t.verlauf or [] %}<div class="dg-kurve"><div class="dg-kn"><span>{{ k.name }} {{ k.jetzt }}</span><span{% if k.bad %} class="bad"{% endif %}>max {{ k.max }}</span></div>
+      <svg viewBox="0 0 100 24" preserveAspectRatio="none">{% if k.grenze is not none %}<path class="gr" d="M0,{{ k.grenze }}H100"/>{% endif %}<path d="{{ k.pfad }}"/></svg></div>{% endfor %}
+      {% if t.verlauf %}<div class="dg-achse"><span>-24 h</span><span>-12 h</span><span>jetzt</span></div>{% else %}<div class="dg-row">sammelt noch, ein Wert je halbe Stunde</div>{% endif %}
+    </section>
+    <section class="dg-box dg-antw"><h2>ANTWORTZEITEN</h2>
+      {% for a in t.antworten %}<div class="dg-aw{% if a.bad %} bad{% endif %}"><span>{{ a.name }}</span><i><u style="width: {{ a.pct }}%"></u></i><span>{{ a.text }}</span></div>{% endfor %}
+      {% if t.mehr %}<div>+ {{ t.mehr }} schnellere</div>{% elif not t.antworten %}<div class="dg-row">noch kein Abruf</div>{% endif %}
+    </section>
+    <section class="dg-box dg-proz"><h2>PROZESSOR</h2>{% for r in t.prozessor %}<div class="dg-row"><span>{{ r.name }}</span><span{% if r.bad %} class="bad"{% endif %}>{{ r.wert }}</span></div>{% else %}<div class="dg-row">keine Angaben</div>{% endfor %}</section>
+    <section class="dg-box dg-zahl"><h2>ZÄHLWERK</h2>{% for r in t.zaehlwerk %}<div class="dg-row"><span>{{ r.name }}</span><span>{{ r.wert }}</span></div>{% endfor %}</section>
+  </div>
 {% else %}
   <header class="dg-top"><span>inkypi-diag · Protokoll</span><span>Seite {{ protokoll.seite }}/{{ protokoll.seiten }} · {{ protokoll.zeit }}</span></header>
   <div class="dg-chips"><span class="{{ '' if protokoll.warn else 'on' }}">ALLES</span><span class="{{ 'on' if protokoll.warn else '' }}">WARNUNGEN/FEHLER</span></div>
@@ -64,7 +85,7 @@
   </div>
 {% endif %}
   <footer class="dg-keys">
-    {% for k in (hilfe or protokoll).tasten %}<div class="dg-key{% if k.hell %} hell{% endif %}"><b>{{ k.letter }}</b><span>{{ k.title }}{% if k.sub %}<small>{{ k.sub }}</small>{% endif %}</span></div>{% endfor %}
+    {% for k in (hilfe or protokoll or telemetrie).tasten %}<div class="dg-key{% if k.hell %} hell{% endif %}"><b>{{ k.letter }}</b><span>{{ k.title }}{% if k.sub %}<small>{{ k.sub }}</small>{% endif %}</span></div>{% endfor %}
   </footer>
 </div>
 {% elif weiter %}

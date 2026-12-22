@@ -1,12 +1,13 @@
 """Telemetrie-Seite der Wartung (seit 1.121; Taste C auf der Startseite der Wartung).
 
-Fünf Kästen, alles gemessen – was der Pi nicht verrät, fehlt oder steht als „–“ da:
+Seit 1.122 ein Schaltplan von links nach rechts, darunter die Kurven. Alles gemessen – was der Pi nicht verrät, fehlt
+oder steht als „–“ da:
 
-  BILD-PIPELINE   Dauer der letzten Zeichnung: Daten, Browser, Farben, Display (Mittel der letzten zehn daneben)
-  VERLAUF 24 H    CPU-Temperatur, Last und Arbeitsspeicher, Höchstwert je halbe Stunde
-  ANTWORTZEITEN   wie lange die Datenquellen zuletzt gebraucht haben (HTTP-Anfragen, gemessen beim Senden)
-  PROZESSOR       Takt, Kernspannung, Drosselung
-  ZÄHLWERK        Bildwechsel heute/seit Start, auf die Speicherkarte geschrieben
+  DATENQUELLEN    wie lange sie zuletzt gebraucht haben (HTTP-Anfragen, gemessen beim Senden)
+  RASPBERRY PI    Takt, Kernspannung, Drosselung, Regler, auf die Speicherkarte geschrieben
+  BILD            Dauer der letzten Zeichnung: Daten, Browser, Farben, Display (darunter das Mittel der letzten zehn),
+                  am Display die Bildwechsel heute und seit Start
+  Kurven          CPU-Temperatur, Last und Arbeitsspeicher über 24 Stunden, Höchstwert je halbe Stunde, mit Skala
 
 **Bildwechsel** zählt wie InkyPi: Nur wenn sich die Pixel gegenüber dem letzten Bild ändern, zeichnet das Display neu.
 **Display:** Das Plugin ist fertig, bevor das Display anfängt. InkyPi legt das Bild vorher als Datei ab
@@ -30,7 +31,7 @@ import re
 import threading
 import time as _time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 try:
@@ -50,9 +51,9 @@ KEEP_DAYS = 8            # so viele Tage Zählwerk in der Datei
 HOST_MAX_AGE = 6 * 3600  # ältere Abrufe zeigt die Seite nicht mehr (die Quelle wurde länger nicht gebraucht)
 TEILE = ("daten", "browser", "farben", "display")
 SLOW_MS = 3000           # ab hier rot
-ZEILEN = {"landscape": 5, "portrait": 6}   # Antwortzeiten: so viele Quellen passen
+ZEILEN = 5              # Datenquellen im Schaltplan; die sechste Zeile sagt, wie viele noch dazukommen
 TEMP_RED = 70            # wie diagnose.TEMP_ROT
-TEMP_LO, TEMP_HI = 30, 85
+TEMP_SKALA = (30, 50, 70, 90)   # °C an der Kurve; die Warngrenze liegt auf einer Linie
 RAM_RED = 92             # wie diagnose.RAM_ROT
 KURVE_B, KURVE_H = 100, 24   # viewBox der Kurven (im Template)
 
@@ -282,7 +283,7 @@ def messung_einschalten():
 
 
 def antworten(platz, now_ts=None):
-    """([{"name", "text", "pct", "bad"}], Zahl der nicht gezeigten). Wert = Median der letzten fünf Anfragen; Fehler und
+    """([{"name", "text", "bad"}], Zahl der nicht gezeigten). Wert = Median der letzten fünf Anfragen; Fehler und
     die langsamsten zuerst."""
     now_ts = now_ts or _time.time()
     zeilen = []
@@ -293,8 +294,7 @@ def antworten(platz, now_ts=None):
             r = sorted(h["recent"])
             ms = r[len(r) // 2] if r else h["ms"]
             zeilen.append({"name": h["name"], "ms": ms, "text": _ms(ms) if h["ok"] else "Fehler",
-                           "pct": max(2, min(100, round(ms / SLOW_MS * 100))) if h["ok"] else 0, "bad": not h["ok"] or ms >= SLOW_MS,
-                           "ok": h["ok"]})
+                           "bad": not h["ok"] or ms >= SLOW_MS, "ok": h["ok"]})
     zeilen.sort(key=lambda z: (z["ok"], -z["ms"]))
     return zeilen[:platz], max(0, len(zeilen) - platz)
 
@@ -309,42 +309,44 @@ def _komma(x, stellen=1):
 
 
 def pipeline(now):
-    """Balken der letzten Zeichnung und das Mittel der letzten zehn. None, solange nichts gezeichnet wurde. Fehlt die
-    Zeit des Displays (noch nicht gemessen, oder das Bild blieb gleich), fehlt auch ihr Teil des Balkens."""
+    """Die vier Arbeitsschritte der letzten Zeichnung und das Mittel der letzten zehn. None, solange nichts gezeichnet
+    wurde. Fehlt die Zeit des Displays (noch nicht gemessen, oder das Bild blieb gleich), steht dort „–“."""
     with _lock:
         d = [dict(x) for x in _draws]
     if not d:
         return None
     letzte = d[-1]
     summe = sum(letzte[k] or 0 for k in TEILE)
-    segmente = []
+    stufen = []
     for k, name in zip(TEILE, ("Daten", "Browser", "Farben", "Display")):
-        if letzte[k] is None:
-            continue
         werte = [x[k] for x in d if x[k] is not None]
-        segmente.append({"name": name, "sek": f"{_komma(letzte[k])} s", "mittel": f"{_komma(sum(werte) / len(werte))} s",
-                         "pct": round(letzte[k] / (summe or 1) * 100, 1), "key": k})
-    return {"segmente": segmente, "gesamt": f"{_komma(summe)} s", "n": len(d), "um": _tag_uhr(letzte["at"], now)}
+        stufen.append({"name": name, "key": k, "sek": "–" if letzte[k] is None else f"{_komma(letzte[k])} s",
+                       "mittel": f"{_komma(sum(werte) / len(werte))} s" if len(werte) > 1 else ""})
+    return {"stufen": stufen, "gesamt": f"{_komma(summe)} s", "um": _tag_uhr(letzte["at"], now)}
 
 
-def verlauf(now, read=None, kerne=None):
+def verlauf(now, read=None):
     """Drei Kurven auf einer Zeitachse von vollen 24 Stunden (man sieht, wie viel schon gesammelt ist). None, solange
     weniger als zwei Halbstunden vorliegen. „jetzt“ ist frisch gemessen, die Kurve zeigt Höchstwerte."""
-    kerne = kerne or os.cpu_count() or 1
     ts, spanne = now.timestamp(), HOURS * 3600
     with _lock:
         b = [dict(x) for x in _buckets if ts - spanne <= x["t"] <= ts]
     frisch = _messen(read or hilfsdaten._read)
     out = []
-    for key, name, einheit, lo, hi, rot, st in (("temp", "CPU", " °C", TEMP_LO, TEMP_HI, TEMP_RED, 0),
-                                                ("load", "LAST", "", 0, kerne / 2, None, 2),
-                                                ("ram", "RAM", " %", 0, 100, RAM_RED, 0)):
+    for key, name, einheit, skala, rot, st in (("temp", "CPU", " °C", TEMP_SKALA, TEMP_RED, 0),
+                                               ("load", "LAST", "", None, None, 2),
+                                               ("ram", "RAM", " %", (0, 50, 100), RAM_RED, 0)):
         werte = [(x["t"], x[key]) for x in b if x[key] is not None]
         if len(werte) < 2:
             continue
         top = max(v for _, v in werte)
-        hi = max(hi, top)
-        y = lambda v: round(KURVE_H - (max(v, lo) - lo) / (hi - lo) * KURVE_H, 1)  # noqa: E731
+        if skala is None:   # Last: Obergrenze verdoppeln, bis der Höchstwert passt
+            oben = 2
+            while oben < top:
+                oben *= 2
+            skala = (0, oben // 2, oben)
+        lo, hi = skala[0], skala[-1]
+        y = lambda v: round(KURVE_H - (min(max(v, lo), hi) - lo) / (hi - lo) * KURVE_H, 1)  # noqa: E731
         teile, vor = [], None
         for t, v in werte:
             x = (min(t + BUCKET, ts) - (ts - spanne)) / spanne * KURVE_B
@@ -353,8 +355,22 @@ def verlauf(now, read=None, kerne=None):
             vor = t
         fmt = lambda v: _komma(v, st) + einheit  # noqa: E731
         out.append({"name": name, "jetzt": fmt(frisch[key]) if key in frisch else "–", "max": fmt(top),
-                    "pfad": " ".join(teile), "grenze": y(rot) if rot else None, "bad": bool(rot and top >= rot)})
+                    "pfad": " ".join(teile), "grenze": y(rot) if rot else None, "bad": bool(rot and top >= rot),
+                    "skala": [{"wert": v, "y": y(v), "pct": round(y(v) / KURVE_H * 100, 1)} for v in skala]})
     return out or None
+
+
+def uhrzeiten(now):
+    """Zeitachse der Kurven: 0, 6, 12 und 18 Uhr in den letzten 24 Stunden als [{"uhr", "x"}] (x in Prozent). Ganz am
+    linken Rand fehlt die Zahl, dort steht „Uhr“."""
+    out = []
+    for tage in (1, 0):
+        for h in (0, 6, 12, 18):
+            t = (now - timedelta(days=tage)).replace(hour=h, minute=0, second=0, microsecond=0)
+            x = (t.timestamp() - now.timestamp()) / (HOURS * 3600) * 100 + 100
+            if 4 <= x <= 100:
+                out.append({"uhr": h, "x": round(x, 1)})
+    return out
 
 
 def _tag_uhr(ts, now):
@@ -446,7 +462,7 @@ TASTEN = [("A", "Neu zeichnen", "5 s: Update", False), ("B", "Protokoll", "", Fa
           ("C", "Wartung", "5 s: Ruhiges Bild", True), ("D", "Schließen", "5 s: Ausschalten", False)]
 
 
-def build(now, orientation="landscape", version="", uptime=None, read=None, run=None):
+def build(now, version="", uptime=None, read=None, run=None):
     """Alles, was das Template für die Seite braucht."""
     def sicher(was, fn, ersatz):
         try:
@@ -455,13 +471,14 @@ def build(now, orientation="landscape", version="", uptime=None, read=None, run=
             logger.exception("Telemetrie: %s nicht gelesen", was)
             return ersatz
 
-    zeilen, mehr = sicher("Antwortzeiten", lambda: antworten(ZEILEN[orientation]), ([], 0))
+    zeilen, mehr = sicher("Antwortzeiten", lambda: antworten(ZEILEN), ([], 0))
+    zahlen = sicher("Zählwerk", lambda: zaehlwerk(now, read, uptime), [])
     return {"version": version or "", "zeit": now.strftime("%H:%M:%S"),
             "pipeline": sicher("Pipeline", lambda: pipeline(now), None),
-            "verlauf": sicher("Verlauf", lambda: verlauf(now, read), None),
+            "verlauf": sicher("Verlauf", lambda: verlauf(now, read), None), "uhrzeiten": uhrzeiten(now),
             "antworten": zeilen, "mehr": mehr,
-            "prozessor": sicher("Prozessor", lambda: prozessor(read, run), []),
-            "zaehlwerk": sicher("Zählwerk", lambda: zaehlwerk(now, read, uptime), []),
+            "pi": sicher("Prozessor", lambda: prozessor(read, run), []) + [z for z in zahlen if z["name"].startswith("SD")],
+            "bilder": [z for z in zahlen if z["name"].startswith("Bilder")],
             "tasten": [{"letter": a, "title": t, "sub": s, "hell": h} for a, t, s, h in TASTEN]}
 
 

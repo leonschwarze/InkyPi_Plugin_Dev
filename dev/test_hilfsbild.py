@@ -236,7 +236,7 @@ go()
 state(dienst="1.7", telemetrie_bis=clock["now"].timestamp() + 180)
 check(go(1) == "telemetrie" and go(1) == "telemetrie", "Telemetrie: eigene Seite, nie aus dem Cache")
 t = calls[-1][1]["telemetrie"]
-check(t["pipeline"] and len(t["pipeline"]["segmente"]) >= 3, f"Telemetrie: die Zeichnung davor ist gemessen ({t['pipeline']})")
+check(t["pipeline"] and len(t["pipeline"]["stufen"]) == 4, f"Telemetrie: die Zeichnung davor ist gemessen ({t['pipeline']})")
 check(go(2) == "neu" and go(1) == "cache", "Telemetrie abgelaufen: einmal frisch, dann wieder Cache")
 for v, soll in (("1.7", True), ("1.6", False), (None, False)):
     state(dienst=v)

@@ -676,9 +676,18 @@ class Tagesdashboard(BasePlugin):
 
         # ---- Urlaubsbild: läuft ein mehrtägiger Urlaub, ersetzt die Abfahrtstafel das Dashboard ----
         vacation = None
+        vacation_wait = []
         if flag("urlaubEnabled") and events and mode in ("normal", "night", "week"):
             vacation = urlaub.find(events, today, urlaub.keywords(settings.get("urlaubWords")),
                                    urlaub.read_min_days(settings.get("urlaubMinDays")))
+            if vacation and reise_cfg:
+                # Liegt am Urlaubstag noch eine Zugfahrt aus dem Kalender vor uns, bleibt das normale Bild (mit
+                # der Zugkarte); das Urlaubsbild kommt erst nach der Abfahrt (seit 1.108)
+                vacation_wait = reise.departures_after(events, today, now)
+                if vacation_wait:
+                    logger.info("Urlaub erkannt: %s – Urlaubsbild wartet auf die Abfahrt um %s",
+                                vacation["dest"], reise.hm(vacation_wait[0]))
+                    vacation = None
             if vacation:
                 logger.info("Urlaub erkannt: %s bis %s", vacation["dest"], vacation["last"])
                 mode = "urlaub"
@@ -1157,6 +1166,7 @@ class Tagesdashboard(BasePlugin):
             quiet = self._opt(settings, "quietMinutes")
             quiet_until = now + timedelta(minutes=int(quiet) if quiet.isdigit() else 15)
             edges = [bahn.next_window_start(now, train_cfg)] if train_cfg else []
+            edges += vacation_wait[:1]  # Urlaubsbild erscheint nach der Abfahrt des Kalenderzuges (seit 1.108)
             edges += [reise.next_start(now)] if reise_cfg else []  # Fenster der nächsten Kalenderfahrt (seit 1.79)
             edges += [sperrung.next_notice(now)] if flag("trainClosure") else []  # ab 18 Uhr kann der Sperrungs-Hinweis erscheinen (seit 1.93)
             edges += nachrichten.boundaries(now, news_cfg) if news_cfg else []

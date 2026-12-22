@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.108] – Urlaubsbild wartet auf die Zugabfahrt
+### ÄNDERUNG
+- An einem Urlaubstag mit Zugfahrt im Kalender (Zugfahrten aus dem Kalender) bleibt das normale Bild samt Zugkarte stehen, bis der Zug abgefahren ist; erst danach erscheint das Urlaubsbild. Bei mehreren Fahrten am Tag zählt die letzte noch ausstehende.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.107] – Debug-Modus im Bereich System
 ### FEATURE
 - Im Debug-Modus lässt sich das Journal herunterladen (2 Stunden, 24 Stunden, 3 Tage), über den vorhandenen Download von InkyPi.

@@ -223,6 +223,17 @@ def first_on(events, day):
     return best
 
 
+def departures_after(events, day, now):
+    """Abfahrten der Kalenderfahrten am Tag `day`, die nach `now` liegen (sortiert). Ohne Netz. Das Urlaubsbild
+    wartet damit, bis der Zug abgefahren ist (seit 1.108)."""
+    deps = []
+    for ev in events or []:
+        trip = parse(ev)
+        if trip and trip["dep"].date() == day and trip["dep"] > now:
+            deps.append(trip["dep"])
+    return sorted(deps)
+
+
 # ----------------------------------------------------------------------
 # Weg zum Bahnhof und Fenster
 # ----------------------------------------------------------------------

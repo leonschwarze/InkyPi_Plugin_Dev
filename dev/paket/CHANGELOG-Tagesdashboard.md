@@ -34,7 +34,7 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 - Alle Züge Richtung Ausstieg schreibt sie jeden Tag von 4 bis 24 Uhr mit (höchstens alle 10 Minuten), jeweils mit ihren Ursachen: Verspätungsgründe, Qualitätsmeldungen und Störungstexte mit Uhrzeit der ersten Sicht und der Verspätung dabei.
 - Je Fahrt merkt sie sich den Verlauf der Verspätung (Uhrzeit, Start, Ausstieg) und jede Meldung mit Uhrzeit der ersten Sicht, Art, Stufe und der Verspätung zu diesem Zeitpunkt, damit sich später die Wirkung von Ursachen und Störungsmeldungen auswerten lässt.
 ### UPGRADE
-- cfgVersion bleibt 40, kein neues Speichern nötig. Die Dateien `tagesdashboard_zugbilanz.json` und `…_linie.json` wachsen; die Liniendatei hält 120 Tage (geschätzt unter 1 MB). Dazu etwa 4 Abrufe der Abfahrtstafel je 10 Minuten.
+- cfgVersion bleibt 41, kein neues Speichern nötig. Die Dateien `tagesdashboard_zugbilanz.json` und `…_linie.json` wachsen; die Liniendatei hält 120 Tage (geschätzt unter 1 MB). Dazu etwa 4 Abrufe der Abfahrtstafel je 10 Minuten.
 
 ## [1.119] – Wartung als Systemdiagnose mit Protokoll
 ### FEATURE

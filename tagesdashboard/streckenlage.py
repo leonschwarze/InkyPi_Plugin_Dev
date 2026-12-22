@@ -45,10 +45,11 @@ import xml.etree.ElementTree as ET
 from datetime import timedelta
 
 try:
-    from . import bahn, openboards, status
+    from . import bahn, openboards, parallel, status
 except ImportError:  # Tests importieren die Module ohne Paket
     import bahn
     import openboards
+    import parallel
     import status
 
 logger = logging.getLogger(__name__)
@@ -279,10 +280,15 @@ def _from_openboards(session, cfg, planned_dt, now, tz, cid, key, srcs):
     t_eva, _ = bahn.station(session, srcs, cfg["target"])
     boards, errors = [], 0
     # Das Fenster einer Tafel ist 30 min lang: 90 min davor, der eigene Zug selbst und 45 min danach
-    for offset in (-BACK_MIN, -BACK_MIN + 30, -BACK_MIN + 60, 25):
-        try:
-            boards.append(openboards.fetch(session, "departures", eva, planned_dt + timedelta(minutes=offset), cid, key))
-        except RuntimeError as exc:
+    offsets = (-BACK_MIN, -BACK_MIN + 30, -BACK_MIN + 60, 25)
+    results = parallel.abbilden(lambda offset: openboards.fetch(session, "departures", eva,
+                                                                planned_dt + timedelta(minutes=offset), cid, key), offsets)
+    for offset, (board, exc) in zip(offsets, results):
+        if exc is None:
+            boards.append(board)
+        elif not isinstance(exc, RuntimeError):
+            raise exc
+        else:
             errors += 1
             logger.info("Streckenlage: OpenBoards-Fenster %+d min nicht abrufbar (%s)", offset, exc)
     if errors == 4:
@@ -293,19 +299,16 @@ def _from_openboards(session, cfg, planned_dt, now, tz, cid, key, srcs):
 def _from_iris(session, cfg, planned_dt, now, tz):
     srcs = bahn.sources()
     eva, _ = bahn.station(session, srcs, cfg["station"])
-    plans = []
-    for h in (-2, -1, 0, 1):
-        slot = (planned_dt + timedelta(hours=h)).strftime("%y%m%d%H")
-        try:
-            plans.append(bahn.fetch(session, srcs, f"plan/{eva}/{slot[:6]}/{slot[6:]}"))
-        except RuntimeError:
-            continue
+    slots = [(planned_dt + timedelta(hours=h)).strftime("%y%m%d%H") for h in (-2, -1, 0, 1)]
+    paths = [f"plan/{eva}/{slot[:6]}/{slot[6:]}" for slot in slots] + [f"fchg/{eva}"]
+    results = parallel.abbilden(lambda path: bahn.fetch(session, srcs, path), paths)
+    for _, exc in results:
+        if exc is not None and not isinstance(exc, RuntimeError):
+            raise exc
+    plans = [raw for raw, exc in results[:-1] if exc is None]
     if not plans:
         raise RuntimeError("IRIS nicht abrufbar")
-    try:
-        changes = bahn.fetch(session, srcs, f"fchg/{eva}")
-    except RuntimeError:
-        changes = None
+    changes = results[-1][0]
     return observations_iris(plans, changes, planned_dt, cfg["target"], now, tz)
 
 
@@ -328,14 +331,16 @@ def collect(session, cfg, planned_dt, now, tz, client_id=None, api_key=None):
     return obs
 
 
-def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None):
+def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None, collected=None):
     """Urteil über die Strecke für den Pendelzug `train` (Ergebnis von bahn.load). Wirft nie einen Fehler;
-    ohne Daten kommt „unklar“ zurück (dann entfällt nur dieser Teil von Plan B)."""
+    ohne Daten kommt „unklar“ zurück (dann entfällt nur dieser Teil von Plan B).
+
+    collected (seit 1.109): Funktion, die ein schon laufendes collect abholt."""
     if not cfg.get("target") or not cfg.get("station"):
         return dict(NOT_RATED)
     status.use(NAME)
     try:
-        obs = collect(session, cfg, planned_dt, now, tz, client_id, api_key)
+        obs = collected() if collected else collect(session, cfg, planned_dt, now, tz, client_id, api_key)
         own_key = _norm(f"{cfg.get('cat', '')}{cfg.get('num', '')}")
         # der Pendelzug selbst gehört nicht zu den „anderen“ Zügen (gleiche Linie, gleiche Minute)
         others = [o for o in obs if not (own_key in o["ids"]

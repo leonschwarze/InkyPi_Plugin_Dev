@@ -29,6 +29,7 @@ import html
 import logging
 import re
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
 from urllib.parse import quote
 
@@ -649,7 +650,10 @@ def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
     if p["diverted"] and p["new_dest"]:
         changes["cpth"] = p["new_dest"]
     out = dict(base, **status(plan, changes, planned_dt, now, tz))
-    out["followers"] = followers(session, srcs, cfg, eva, planned_dt, now, tz, dest=p["dest"])
+    # Folgezüge kommen aus IRIS und hängen nicht von der Ankunft ab: nebenher laden (seit 1.109)
+    pool = ThreadPoolExecutor(max_workers=1)
+    follow = pool.submit(followers, session, srcs, cfg, eva, planned_dt, now, tz, dest=p["dest"])
+    pool.shutdown(wait=False)
     msgs = openboards.messages(entry, data.get("messages"))
     until = planned_dt + timedelta(hours=2)
     if cfg.get("target") and short_name(cfg["target"]).lower() != short_name(cfg["station"]).lower():
@@ -689,6 +693,7 @@ def _load_openboards(cfg, now, tz, cid, key, session, base, planned_dt):
         out["arrival"] = None
     elif out["arrival"] and out["arrival"]["cancelled"] and out["state"] != "gone":
         out.update(state="partial", badge="Teilausfall")
+    out["followers"] = follow.result()
     anzeige.ok(NAME)
     return out
 

@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb, streckenlage, sperrung, protokoll)
+                                        planb, streckenlage, sperrung, protokoll, parallel)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -459,6 +459,14 @@ class Tagesdashboard(BasePlugin):
 
     # ==================================================================
     def generate_image(self, settings, device_config):
+        jobs = parallel.Aufgaben() if IMPORT_ERROR is None else None  # Abrufe laufen gleichzeitig (seit 1.109)
+        try:
+            return self._generate(settings, device_config, jobs)
+        finally:
+            if jobs:
+                jobs.ende()
+
+    def _generate(self, settings, device_config, jobs):
         self._night_art_kw = None  # Zutaten der Nachtgrafik für die Lebende Stadt (seit 1.43)
         if freigabe.angefordert(settings):
             # Knopf „Jetzt prüfen und installieren“ (seit 1.45): kein Bild, nur die Meldung für die Weboberfläche
@@ -612,13 +620,34 @@ class Tagesdashboard(BasePlugin):
         switch = self._opt(settings, "switchHour")
         focus = today + timedelta(days=1) if switch.isdigit() and now.hour >= int(switch) else today
 
+        # ---- Abrufe, die von nichts abhängen, sofort gleichzeitig starten (seit 1.109, parallel.py). Ausgewertet
+        # werden sie weiter unten an ihrer alten Stelle mit jobs.holen(…); fällt dort die Bedingung weg (etwa das
+        # Wetter aus), bleibt das Ergebnis liegen ----
+        t_start = time_mod.monotonic()
+        days_needed = 8 if mode == "week" else 2
+        home = self.home_position(settings)
+        pollen_cfg = pollen.read_config(opt, flag, bonn=is_bonn)
+        jobs.start("Wetter", self.load_weather, settings, tz, now, focus, flag, days=days_needed, fast=True)
+        jobs.start("Kalender", self.load_calendar, settings, device_config, tz, today, flag,
+                   min_days=8 if mode == "week" else monat.days_needed(today) if mode == "monat" else 0,
+                   history=mode == "week" and flag("loadEnabled"))
+        if mode == "normal":
+            if news_now:
+                jobs.start("Nachrichten", nachrichten.load_feeds, news_cfg)
+            if flag("radarEnabled"):
+                jobs.start("Radar", radar.fetch, *home, now)
+            if pollen_cfg:
+                jobs.start("Pollen", pollen.load, pollen_cfg, now)
+        elif mode == "night" and flag("nightArt"):
+            if flag("pegelEnabled") and is_bonn:
+                jobs.start("Pegel", pegel.load, now)
+            if flag("polarEnabled"):
+                jobs.start("Polarlicht", polarlicht.load_values)
+
         # ---- Kalender (darf ausfallen, dann nur Wetter) -------------------
         events, calendars, cal_error = [], [], None
         try:
-            events, calendars = self.load_calendar(settings, device_config, tz, today, flag,
-                                                   min_days=8 if mode == "week" else monat.days_needed(today)
-                                                   if mode == "monat" else 0,
-                                                   history=mode == "week" and flag("loadEnabled"))
+            events, calendars = jobs.holen("Kalender")
             status.ok("Kalender")  # ein einzelner unlesbarer Kalender hat schon fail gemeldet
             _LAST_GOOD["calendar"] = (now, events, calendars)
             _LAST_GOOD.pop("down_since", None)
@@ -628,10 +657,9 @@ class Tagesdashboard(BasePlugin):
             status.fail("Kalender", exc)
 
         # ---- Wetter (darf ausfallen, dann nur Kalender) ------------------
-        days_needed = 8 if mode == "week" else 2
         weather, wx_error, stale_wx = None, None, None
         try:
-            weather = self.load_weather(settings, tz, now, focus, flag, days=days_needed)
+            weather = jobs.holen("Wetter")
             status.ok("Wetter")
             _LAST_GOOD["weather"] = (now, weather, focus, days_needed)
             _LAST_GOOD.pop("down_since", None)
@@ -703,12 +731,33 @@ class Tagesdashboard(BasePlugin):
             if fahrt and mode == "normal":
                 train_now = True
 
-        # ---- Anfahrt: Rad oder ÖPNV, wann los? (nur in der normalen Ansicht) ----
-        trip_cfg = anfahrt.read_config(opt, flag, *self.home_position(settings))
-        trips = {"by_event": {}, "card": None, "edges": []}
+        # ---- Zweite Runde (seit 1.109): Abrufe, die Termine, Wetter oder die Kalenderfahrt brauchen. Erst nach
+        # reise.update, weil beide die Ortssuche der Anfahrt nutzen ----
+        trip_cfg = anfahrt.read_config(opt, flag, *home)
+        air_cfg = luft.read_config(opt, flag, *home)
+        db_keys = {"client_id": device_config.load_env_key("DB_CLIENT_ID"),
+                   "api_key": device_config.load_env_key("DB_API_KEY")} if train_now else {}
+        train_run = (reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg) if train_now else None
         if trip_cfg and mode == "normal" and records and events:
+            jobs.start("Anfahrt", anfahrt.plan, events, records, now, tz, trip_cfg)
+        if air_cfg and mode == "normal":
+            jobs.start("Luft", luft.load, air_cfg, now, records)
+        if flag("trainClosure") and mode in ("normal", "night") and (train_cfg or reise_cfg):
+            jobs.start("Sperrung", sperrung.find, now, tz, train_cfg,
+                       (lambda day: reise.first_on(events, day)) if reise_cfg else None,
+                       reise_cfg, known=opt("trainClosureKnown"))
+        if train_now:
+            jobs.start("Zug", bahn.load, train_run, now, tz, **db_keys)
+            planned = bahn.planned_time(train_run, now, tz)
+            if planb.read_config(flag) and train_run.get("station") and train_run.get("target") and now < planned:
+                # Nach der planmäßigen Abfahrt ist der Zug meist weg; dann entscheidet erst sein Status, ob die Lage zählt
+                jobs.start("Streckenlage", streckenlage.collect, requests.Session(), train_run, planned, now, tz, **db_keys)
+
+        # ---- Anfahrt: Rad oder ÖPNV, wann los? (nur in der normalen Ansicht) ----
+        trips = {"by_event": {}, "card": None, "edges": []}
+        if jobs.gestartet("Anfahrt"):
             try:
-                trips = anfahrt.plan(events, records, now, tz, trip_cfg)
+                trips = jobs.holen("Anfahrt")
             except Exception:  # Anfahrt ist Zusatz: nie das ganze Bild verlieren
                 logger.exception("Anfahrt konnte nicht berechnet werden")
 
@@ -716,25 +765,23 @@ class Tagesdashboard(BasePlugin):
         nowcast = None
         if flag("radarEnabled") and mode == "normal" and records:
             try:
-                frames = radar.fetch(*self.home_position(settings), now)
+                frames = jobs.holen("Radar")
                 nowcast = radar.summary(frames, now, word=self.precip_word(records, now))
             except Exception as exc:  # Radar ist Zusatz: nie das ganze Bild verlieren
                 logger.warning("Regenradar nicht verfügbar: %s", exc)
 
         # ---- Luftqualität: Karte nur, wenn die Luft mäßig oder schlechter ist (nur normale Ansicht) ----
         air = None
-        air_cfg = luft.read_config(opt, flag, *self.home_position(settings))
         if air_cfg and mode == "normal":
             try:
-                air = luft.load(air_cfg, now, records)
+                air = jobs.holen("Luft")
             except Exception as exc:  # Luft ist Zusatz: nie das ganze Bild verlieren
                 logger.warning("Luftqualität nicht verfügbar: %s", exc)
 
         # ---- Pollenflug: zusätzliche Wetter-Kachel, nur wenn eine ausgewählte Art die Schwelle erreicht ----
-        pollen_cfg = pollen.read_config(opt, flag, bonn=is_bonn)
         if pollen_cfg and mode == "normal" and weather:
             try:
-                pollen_data = pollen.load(pollen_cfg, now)
+                pollen_data = jobs.holen("Pollen")
                 if pollen_data:
                     weather["tiles"] = weather["tiles"] + [self.pollen_tile(pollen_data)]
             except Exception as exc:  # Pollen ist Zusatz: nie das ganze Bild verlieren
@@ -896,35 +943,31 @@ class Tagesdashboard(BasePlugin):
             params["laundry"] = waesche.check(records, now, covered=flag("laundryCovered"))
         if news_now:
             news_cfg["local"] = self.home_label(weather)
-            params["news"] = nachrichten.load(news_cfg, now)
+            params["news"] = nachrichten.load(news_cfg, now, feeds=jobs.holen("Nachrichten"))
             params["news_sources"] = list(dict.fromkeys(it["source"] for g in params["news"] for it in g["items"]))
         # ---- Sperrung auf dem Weg des nächsten Zuges (seit 1.93, sperrung.py): ab 18 Uhr am Vorabend Plan B mit
         # Aufbruchzeit, im Nachtbild ein Hinweis; feste Pendelzüge und Kalenderzüge werden gleich behandelt ----
         closure_hit = None
-        if flag("trainClosure") and mode in ("normal", "night") and (train_cfg or reise_cfg):
-            closure_hit = sperrung.find(now, tz, train_cfg, (lambda day: reise.first_on(events, day)) if reise_cfg else None,
-                                        reise_cfg, known=opt("trainClosureKnown"))
+        if jobs.gestartet("Sperrung"):
+            closure_hit = jobs.holen("Sperrung")
         if train_now:
-            params["train"] = bahn.load(reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg, now, tz,
-                                        client_id=device_config.load_env_key("DB_CLIENT_ID"),
-                                        api_key=device_config.load_env_key("DB_API_KEY"))
+            params["train"] = jobs.holen("Zug")
             closure_card = (self.closure_plan(closure_hit, now, tz, params["train"], settings, flag, device_config)
                             if closure_hit and mode == "normal" else None)
             if closure_card:
                 params["planb"] = closure_card
             elif planb.read_config(flag) and params["train"].get("state") not in ("unknown", "gone"):
                 # Plan B (seit 1.83); die Streckenlage (seit 1.84) wertet OpenBoards/IRIS für alle Züge der Strecke aus
-                plan_cfg = reise.bahn_config(fahrt, reise_cfg) if fahrt else train_cfg
+                plan_cfg = train_run
                 lage = streckenlage.load(requests.Session(), plan_cfg, bahn.planned_time(plan_cfg, now, tz), now, tz,
-                                         params["train"],
-                                         client_id=device_config.load_env_key("DB_CLIENT_ID"),
-                                         api_key=device_config.load_env_key("DB_API_KEY"))
+                                         params["train"], **db_keys,
+                                         collected=(lambda: jobs.holen("Streckenlage"))
+                                         if jobs.gestartet("Streckenlage") else None)
                 streckenlage.log_record(streckenlage.log_path(device_config), plan_cfg,
                                         bahn.planned_time(plan_cfg, now, tz), now, tz, lage, params["train"])
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),
                                               lage=lage, qr=planb.read_qr(flag), recover=planb.read_recover(opt),
-                                              client_id=device_config.load_env_key("DB_CLIENT_ID"),
-                                              api_key=device_config.load_env_key("DB_API_KEY"),
+                                              **db_keys,
                                               verlauf=planb.verlauf_path(device_config))
                 if params["planb"] and params["planb"].get("note"):
                     # Stufe „Vorwarnung“ oder „Zug nehmen“ (seit 1.102): kleine Notiz neben der Zugkarte, keine Plan-B-Karte
@@ -954,14 +997,14 @@ class Tagesdashboard(BasePlugin):
         river_info = None
         if mode == "night" and flag("nightArt") and flag("pegelEnabled") and is_bonn:
             try:
-                river_info = pegel.load(now)
+                river_info = jobs.holen("Pegel")
             except Exception:  # Zusatz: nie das ganze Bild verlieren
                 logger.exception("Pegel konnte nicht geladen werden")
         # ---- Polarlicht (seit 1.37, nur Nachtbild mit Silhouette): Kp-Vorhersage der NOAA, vor commit ----
         polar_values = None
         if mode == "night" and flag("nightArt") and flag("polarEnabled"):
             try:
-                polar_values = polarlicht.load_values()
+                polar_values = jobs.holen("Polarlicht")
             except Exception:  # Zusatz: nie das ganze Bild verlieren
                 logger.exception("Polarlicht konnte nicht geladen werden")
         # ---- Warnungen aus NINA (seit 1.38, Leons Wahl „B Band“): Band unter dem Kopf in der normalen
@@ -1144,11 +1187,17 @@ class Tagesdashboard(BasePlugin):
                 logger.exception("Meilenstein fürs Nachtbild konnte nicht bestimmt werden")
         self.log_overview(params, mode, flag)
         zeichensatz.utf8_templates(self)  # sonst rät Chromium den Zeichensatz (Akzente → „Ã©“)
-        image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
+        t_data = time_mod.monotonic()
+        image, parts = self.render_gemessen(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:
             raise RuntimeError("Bild konnte nicht erzeugt werden – siehe Logs.")
+        t_image = time_mod.monotonic()
         if eink is not None:
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
+        # Zeiten im Journal (seit 1.109): Die Abrufe in Klammern liefen gleichzeitig, ihre Summe ist größer als „Daten“
+        logger.info("Dashboard: Zeiten – Daten %.1f s (%s), Bild %.1f s%s, Farbwandlung %.1f s", t_data - t_start,
+                    ", ".join(f"{name} {sec:.1f}" for name, sec in sorted(jobs.dauer.items(), key=lambda x: -x[1])),
+                    t_image - t_data, self.bild_teile(parts), time_mod.monotonic() - t_image)
         if mode == "night" and flag("nightFreeze") and not stale_wx:
             # Einmal pro Nacht zeichnen: bis zum Ende des Nachtfensters bleibt das Bild stehen
             _NIGHT_CACHE.clear()
@@ -1757,9 +1806,13 @@ class Tagesdashboard(BasePlugin):
         confirm()
         calendars = helper.select_calendars(found, settings.get("calendars", ""))
         events = []
-        for cal in calendars:
+        # Kalender gleichzeitig abfragen (seit 1.109), ausgewertet wird in fester Reihenfolge
+        fetched = parallel.abbilden(lambda cal: client.events(cal["url"], start, end), calendars, threads=3)
+        for cal, (data, error) in zip(calendars, fetched):
             try:
-                for ics in client.events(cal["url"], start, end):
+                if error is not None:
+                    raise error
+                for ics in data:
                     events.extend(helper.parse_events(ics, cal, tz, start, end, client.own_addresses))
             except RuntimeError as exc:
                 logger.warning("Kalender %s nicht lesbar: %s", cal["name"], exc)
@@ -1956,15 +2009,14 @@ class Tagesdashboard(BasePlugin):
             # für 8 Tage geholt, damit Haupt-, Wochen- und Wetterseite denselben Eintrag nutzen.
             "cache_ttl": WETTER_CACHE, "fetch_days": max(days, 8),
         }
-        uv_pool = uv_future = None
-        if fast:
-            uv_pool = ThreadPoolExecutor(max_workers=1)
-            uv_future = uv_pool.submit(self.fetch_uv_entries, now)
+        uv_job = parallel.Aufgaben(threads=1) if fast else None  # fällt das Wetter aus, zählt der UV-Index nicht
+        if uv_job:
+            uv_job.start("UV", self.fetch_uv_entries, now)
         try:
             data = w.fetch_data(lat, lon, tz, now, opts)
         except Exception:
-            if uv_pool:
-                uv_pool.shutdown(wait=False)
+            if uv_job:
+                uv_job.ende()
             raise
         base = w.build_template_params(data, lat, lon, tz, now, opts, settings)
 
@@ -1986,10 +2038,11 @@ class Tagesdashboard(BasePlugin):
         records.sort(key=lambda r: r["dt"])
 
         offset = (focus - now.date()).days  # 0 = heute, 1 = morgen
-        if uv_future is not None:
+        if uv_job:
             names = [n.strip() for n in (settings.get("uvCity", ""), base["title"]) if n and n.strip()]
-            uv = self.pick_uv(uv_future.result(), names) if names else None
-            uv_pool.shutdown(wait=False)
+            entries = uv_job.holen("UV")
+            uv = self.pick_uv(entries, names) if names else None
+            uv_job.ende()
         else:
             uv = self.load_uv(settings.get("uvCity", ""), base["title"], now)
         uv_value = None

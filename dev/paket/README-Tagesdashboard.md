@@ -226,6 +226,7 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Bild ändert sich nicht | Das Dashboard zeichnet nur im eingestellten Abstand neu (Abschnitt „Aktualisierung“); Hilfsbild (D) zeigt letzte und nächste Zeichnung |
 | Neue Nextcloud-Adresse wird nicht angenommen | Erst speichern, dann aktualisieren; nach einem Umzug `sudo rm /usr/local/inkypi/src/config/nextcloud_pin.json` und neu speichern |
 | Seite „Abfahrt“ ohne Kartenausschnitt | Kacheln nicht ladbar: `journalctl -u inkypi.service | grep Kachel`; der Pi braucht Zugriff auf `tile.openstreetmap.org`; geladene Kacheln liegen 30 Tage in `kartenkacheln/` |
+| Hauptbild erscheint langsam | Zeiten im Log: `journalctl -u inkypi.service \| grep "Dashboard: Zeiten"` (Daten = Netz, Bild, Farbwandlung) |
 | Seite „Abfahrt“ erscheint langsam | Zeiten im Log: `journalctl -u inkypi.service \| grep "Weiter: Zeiten"` (Daten = Netz, Karte, Bild, Farbwandlung) |
 | Zugkarte einer Kalenderfahrt erscheint nicht | Termin muss in der Beschreibung entweder eine Zeile mit Zugnummer (`ICE 316`) und darunter `Ab 9:43 <Bahnhof>` haben (Export aus dem DB Navigator) oder die Zeilen `Zug: RB48` und `Abfahrt: <Bahnhof> um 11.12.2026, 08:54`; `journalctl -u inkypi.service \| grep Reise` zeigt erkannte Fahrten mit dem Beginn der Karte |
 | Welche Funktionen laufen wirklich? | Auf dem Pi `bash pi_pruefliste.sh 7` (Ordner `aktualisierung/`): je Funktion „läuft“, „FEHLER“, „unklar“ oder „keine Spur“ aus dem Journal der letzten 7 Tage |

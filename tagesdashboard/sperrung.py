@@ -93,27 +93,31 @@ def select(data):
     return out
 
 
-def fetch(session=None):
-    """Sperr-Meldungen aus dem Feed, 30 Minuten im Speicher. None, wenn die Auskunft nicht antwortet."""
+def fetch(session=None, lines=()):
+    """Sperr-Meldungen aus dem Feed, 30 Minuten im Speicher. None, wenn die Auskunft nicht antwortet.
+    lines: Linienschlüssel, für die strecke.py denselben Feed gleich mit auswertet (seit 1.109)."""
     status.use(NAME)
-    if _cache["at"] is not None and _time.monotonic() - _cache["at"] < CACHE_SECONDS:
-        return _cache["msgs"]
-    msgs = None
-    try:
-        r = (session or requests.Session()).get(strecke.URL, params=strecke.PARAMS, headers=strecke.HEADERS,
-                                      timeout=strecke.TIMEOUT)
-        if r.status_code == 200:
-            msgs = select(r.json())
-            logger.info("Sperrung: %d Meldungen mit Sperr-Wörtern im Feed (%d kB)", len(msgs), len(r.content) // 1024)
-            status.ok(NAME)
-        else:
-            logger.warning("Sperrung: VRR-Auskunft antwortet mit HTTP %s", r.status_code)
-            status.fail(NAME, f"HTTP {r.status_code}")
-    except (requests.RequestException, ValueError) as exc:
-        logger.warning("Sperrung: VRR-Auskunft nicht erreichbar (%s)", type(exc).__name__)
-        status.fail(NAME, type(exc).__name__)
-    _cache.update(at=_time.monotonic(), msgs=msgs)
-    return msgs
+    with strecke.FEED_LOCK:
+        if _cache["at"] is not None and _time.monotonic() - _cache["at"] < CACHE_SECONDS:
+            return _cache["msgs"]
+        msgs = None
+        try:
+            r = (session or requests.Session()).get(strecke.URL, params=strecke.PARAMS, headers=strecke.HEADERS,
+                                                    timeout=strecke.TIMEOUT)
+            if r.status_code == 200:
+                data = r.json()
+                msgs = select(data)
+                strecke.remember(data, lines)
+                logger.info("Sperrung: %d Meldungen mit Sperr-Wörtern im Feed (%d kB)", len(msgs), len(r.content) // 1024)
+                status.ok(NAME)
+            else:
+                logger.warning("Sperrung: VRR-Auskunft antwortet mit HTTP %s", r.status_code)
+                status.fail(NAME, f"HTTP {r.status_code}")
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Sperrung: VRR-Auskunft nicht erreichbar (%s)", type(exc).__name__)
+            status.fail(NAME, type(exc).__name__)
+        _cache.update(at=_time.monotonic(), msgs=msgs)
+        return msgs
 
 
 # ----------------------------------------------------------------------
@@ -342,7 +346,7 @@ def find(now, tz, train_cfg, trip_on, reise_cfg, known="", session=None):
         cands = candidates(now, tz, train_cfg, trip_on, reise_cfg)
         if not cands:
             return None
-        msgs = fetch(session)
+        msgs = fetch(session, {strecke.line_key(c["cat"], c["num"]) for _, c, _ in cands if c.get("route")})
         manual = parse_manual(known, tz)
         if msgs is None and not manual:
             return None

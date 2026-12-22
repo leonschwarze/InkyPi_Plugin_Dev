@@ -239,7 +239,11 @@ def parse_product(raw_zip):
         if len(t) < 3:
             continue
         try:
-            d = datetime.strptime(t[col["MESS_DATUM"]], "%Y%m%d").date()
+            # ohne strptime (seit 1.109): bei ~25.000 Zeilen je Station deutlich schneller
+            raw = t[col["MESS_DATUM"]]
+            if len(raw) != 8:
+                continue
+            d = date(int(raw[:4]), int(raw[4:6]), int(raw[6:]))
         except ValueError:
             continue
         out[d] = {"tn": val(t, "TNK"), "tx": val(t, "TXK"), "rsk": val(t, "RSK"), "rskf": val(t, "RSKF"),

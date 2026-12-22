@@ -27,8 +27,9 @@ from email.utils import parsedate_to_datetime
 import requests
 
 try:
-    from . import status, ort
+    from . import parallel, status, ort
 except ImportError:  # Tests importieren die Module ohne Paket
+    import parallel
     import status
     import ort
 
@@ -206,18 +207,27 @@ def pick(candidates, chosen, now, n, link_filter="", must_contain=""):
     return out
 
 
-def load(cfg, now, session=None):
-    """Liefert [{"label", "source", "items": [{"title", "source"}]}] für die gefundenen Ebenen."""
-    session = session or requests.Session()
+def load_feeds(cfg, session=None):
+    """Alle Feeds gleichzeitig (seit 1.109): {ebene: Einträge oder None}."""
     feeds = {}
-    for key, (_, source, url) in cfg["feeds"].items():
-        try:
-            feeds[key] = fetch(url, session)
+    results = parallel.abbilden(lambda feed: fetch(feed[2], session or requests.Session()), cfg["feeds"].values())
+    for (key, (_, source, url)), (items, exc) in zip(cfg["feeds"].items(), results):
+        if exc is None:
             status.ok(source)  # der Zwischenspeicher hält nur Erfolge
-        except (requests.RequestException, RuntimeError, ET.ParseError) as exc:
+        elif isinstance(exc, (requests.RequestException, RuntimeError, ET.ParseError)):
             logger.warning("Nachrichten-Feed %s nicht verfügbar: %s", url, exc)
             status.fail(source, exc)
-            feeds[key] = None
+        else:
+            raise exc
+        feeds[key] = items
+    return feeds
+
+
+def load(cfg, now, session=None, feeds=None):
+    """Liefert [{"label", "source", "items": [{"title", "source"}]}] für die gefundenen Ebenen.
+    feeds: Ergebnis von load_feeds, wenn die Feeds schon geladen sind."""
+    if feeds is None:
+        feeds = load_feeds(cfg, session)
 
     # Auswahlreihenfolge Bonn, Bund, NRW: Ein bundesweites Thema bleibt bei der tagesschau,
     # auch wenn der WDR es mit NRW-Bezug ebenfalls bringt. Angezeigt wird Bonn, NRW, Bund.

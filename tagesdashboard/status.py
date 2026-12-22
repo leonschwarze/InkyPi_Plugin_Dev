@@ -26,6 +26,7 @@ sonst stünde „Zug seit Dienstag letzter Woche …“ da.
 Der Zustand liegt nur im Speicher: Nach einem Neustart von InkyPi beginnt die Zählung neu.
 """
 
+import contextvars
 import logging
 from datetime import timedelta
 
@@ -41,20 +42,42 @@ _state = {}    # quelle -> {"since": datetime, "last": datetime, "detail": str}
 _used = []     # Quellen der letzten Runde, in der Reihenfolge der ersten Meldung
 
 
+# Abrufe in eigenen Threads (parallel.py, seit 1.109) sammeln ihre Meldungen getrennt; sonst hinge die Reihenfolge
+# in _used – und damit die Anzeige bei Gleichstand – davon ab, welcher Abruf zuerst fertig ist.
+_sammler = contextvars.ContextVar("status_sammler", default=None)
+
+
+def _melden(eintrag):
+    liste = _sammler.get()
+    (_events if liste is None else liste).append(eintrag)
+
+
+def sammeln():
+    """Ab hier landen die Meldungen dieses Kontexts in einer eigenen Liste (Rückgabe)."""
+    liste = []
+    _sammler.set(liste)
+    return liste
+
+
+def uebernehmen(meldungen):
+    for eintrag in meldungen:
+        _melden(eintrag)
+
+
 def begin():
     _events.clear()
 
 
 def use(source):
-    _events.append((source, "use", ""))
+    _melden((source, "use", ""))
 
 
 def ok(source):
-    _events.append((source, "ok", ""))
+    _melden((source, "ok", ""))
 
 
 def fail(source, detail=""):
-    _events.append((source, "fail", str(detail)[:200]))
+    _melden((source, "fail", str(detail)[:200]))
 
 
 def commit(now):

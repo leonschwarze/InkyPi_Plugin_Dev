@@ -28,6 +28,17 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.109] – Schnelleres Hauptbild
+### ÄNDERUNG
+- Das Hauptbild fragt seine Datenquellen gleichzeitig ab statt nacheinander: zuerst Wetter, Kalender, Nachrichten, Regenradar und Pollen, danach Anfahrt, Luft, Sperrungen und Zug. Auch die einzelnen Kalender, Nachrichten-Feeds und Bahnhofstafeln laufen nebeneinander. Bild und Statusanzeige bleiben gleich.
+- Der große Feed der VRR-Auskunft wird für Sperrungen und Streckenmeldungen nur noch einmal geladen und ausgewertet.
+- Die Tageswerte des Deutschen Wetterdienstes für die Klimaeinordnung werden mit weniger Rechenaufwand eingelesen.
+- Neue Zeile im Journal mit den Teilzeiten jedes Hauptbilds: `journalctl -u inkypi.service | grep "Dashboard: Zeiten"`.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Ordner `tagesdashboard/` ersetzen und `sudo systemctl restart inkypi.service`; Updates laufen über das signierte Tag.
+
+---
+
 ## [1.108] – Urlaubsbild wartet auf die Zugabfahrt
 ### ÄNDERUNG
 - An einem Urlaubstag mit Zugfahrt im Kalender (Zugfahrten aus dem Kalender) bleibt das normale Bild samt Zugkarte stehen, bis der Zug abgefahren ist; erst danach erscheint das Urlaubsbild. Bei mehreren Fahrten am Tag zählt die letzte noch ausstehende.

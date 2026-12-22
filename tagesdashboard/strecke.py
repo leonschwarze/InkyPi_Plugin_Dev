@@ -31,6 +31,7 @@ führen nur zu einer Logzeile, die Zugkarte erscheint wie bisher.
 import html
 import logging
 import re
+import threading
 import time as _time
 from datetime import datetime, timedelta, timezone
 
@@ -55,6 +56,8 @@ NB = "\u00a0"                # geschütztes Leerzeichen: „seit 6:40“ und „
 
 NAME = "Strecke"            # Name in der Statusanzeige (seit 1.21)
 _cache = {}                  # Linienschlüssel -> (Zeitpunkt, Liste oder None)
+_preloaded = set()          # Linien, deren Meldungen sperrung.py mitgeladen hat und die noch niemand gelesen hat
+FEED_LOCK = threading.Lock()  # nie zwei Kopien des großen Feeds zugleich im Speicher (seit 1.109)
 
 _LETTER = "A-Za-zÄÖÜäöüß"
 
@@ -104,28 +107,41 @@ def select(data, key):
     return out
 
 
+def remember(data, keys):
+    """Antwort der Auskunft, die ein anderer Baustein (sperrung.py) gerade geladen hat, gleich für diese Linien
+    auswerten (seit 1.109): Der Feed ist ~4 MB groß, zweimal laden kostet Zeit und Speicher."""
+    for key in keys:
+        _cache[key] = (_time.monotonic(), select(data, key))
+        _preloaded.add(key)
+
+
 def fetch(session, key):
     """Meldungen zur Linie, 10 Minuten zwischengespeichert. None, wenn die Auskunft nicht antwortet."""
     status.use(NAME)
-    hit = _cache.get(key)
-    if hit and _time.monotonic() - hit[0] < CACHE_SECONDS:
-        return hit[1]
-    result = None
-    try:
-        r = session.get(URL, params=PARAMS, headers=HEADERS, timeout=TIMEOUT)
-        if r.status_code == 200:
-            result = select(r.json(), key)
-            logger.info("Strecke: %d Meldungen zur %s aus der VRR-Auskunft (%d kB)",
-                        len(result), key, len(r.content) // 1024)
-            status.ok(NAME)
-        else:
-            logger.warning("Strecke: VRR-Auskunft antwortet mit HTTP %s", r.status_code)
-            status.fail(NAME, f"HTTP {r.status_code}")
-    except (requests.RequestException, ValueError) as exc:
-        logger.warning("Strecke: VRR-Auskunft nicht erreichbar (%s)", type(exc).__name__)
-        status.fail(NAME, type(exc).__name__)
-    _cache[key] = (_time.monotonic(), result)
-    return result
+    with FEED_LOCK:  # lädt sperrung.py den Feed gerade, darauf warten statt ihn ein zweites Mal zu holen
+        hit = _cache.get(key)
+        if hit and _time.monotonic() - hit[0] < CACHE_SECONDS:
+            if key in _preloaded:  # erste Nutzung nach dem Laden: Die Auskunft hat geantwortet
+                _preloaded.discard(key)
+                status.ok(NAME)
+            return hit[1]
+        result = None
+        try:
+            r = session.get(URL, params=PARAMS, headers=HEADERS, timeout=TIMEOUT)
+            if r.status_code == 200:
+                result = select(r.json(), key)
+                logger.info("Strecke: %d Meldungen zur %s aus der VRR-Auskunft (%d kB)",
+                            len(result), key, len(r.content) // 1024)
+                status.ok(NAME)
+            else:
+                logger.warning("Strecke: VRR-Auskunft antwortet mit HTTP %s", r.status_code)
+                status.fail(NAME, f"HTTP {r.status_code}")
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Strecke: VRR-Auskunft nicht erreichbar (%s)", type(exc).__name__)
+            status.fail(NAME, type(exc).__name__)
+        _preloaded.discard(key)
+        _cache[key] = (_time.monotonic(), result)
+        return result
 
 
 # ----------------------------------------------------------------------

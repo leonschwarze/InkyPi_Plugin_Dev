@@ -217,8 +217,30 @@ def observations_openboards(boards, target_eva, planned_dt, now, tz):
             delay = 0 if p["cancelled"] else max(0, round((p["actual"] - p["planned"]).total_seconds() / 60))
             seen[key] = {"planned": p["planned"], "delay": delay, "cancelled": p["cancelled"],
                          "line": _display(line), "ids": openboards.idents(e), "long": _is_long(cat) or _is_long(line[:3]),
-                         "known": p["realtime"] or p["planned"] <= now, "source": "OpenBoards"}
+                         "known": p["realtime"] or p["planned"] <= now, "source": "OpenBoards",
+                         "causes": causes_of(openboards.messages(e, data.get("messages")))}
     return list(seen.values())
+
+
+def causes_of(msgs):
+    """Meldungen im Format von bahn.find_messages / openboards.messages -> Ursachen [{k, c, text}] (seit 1.120):
+    Verspätungsgründe (k „d“), Qualität (q) und Störungstexte (h, r). Erledigte (pr 4) und gelöschte entfallen."""
+    out = []
+    for m in msgs or []:
+        try:
+            if m.get("pr") == "4" or m.get("del") == "1" or m.get("t") not in ("d", "q", "h", "r"):
+                continue
+            code = m.get("c") or ""
+            if m["t"] in ("d", "q"):
+                text = bahn.CODES.get(int(code), "") if code.isdigit() else ""
+                text = text or (f"Code {code}" if code else "")
+            else:
+                text = bahn.clean(m.get("ext") or "")[:100]
+            if text and not any(o["k"] == m["t"] and o["c"] == code and o["text"] == text for o in out):
+                out.append({"k": m["t"], "c": code, "text": text})
+        except (ValueError, TypeError, KeyError):
+            continue
+    return out[:6]
 
 
 def _display(line):
@@ -230,12 +252,15 @@ def _display(line):
 # ----------------------------------------------------------------------
 def observations_iris(plan_xmls, changes_xml, planned_dt, target, now, tz):
     """Sollfahrpläne (Stunden um den Pendelzug) + fchg des Startbahnhofs -> Beobachtungen in Richtung `target`."""
-    changed = {}
+    changed, why = {}, {}
     if changes_xml:
         for s in ET.fromstring(changes_xml).iter("s"):
             dp = s.find("dp")
             if dp is not None and (dp.get("ct") or dp.get("cs") == "c"):
                 changed[s.get("id")] = (dp.get("ct"), dp.get("cs") == "c")
+            if dp is not None:
+                msgs = [{k: m.get(k) or "" for k in ("id", "t", "c", "ext", "pr", "del")} for m in s.iter("m")]
+                why[s.get("id")] = causes_of(msgs)
     want = bahn.short_name(target).lower()
     lo, hi = planned_dt - timedelta(minutes=BACK_MIN), planned_dt + timedelta(minutes=FWD_MIN)
     seen = {}
@@ -268,7 +293,8 @@ def observations_iris(plan_xmls, changes_xml, planned_dt, target, now, tz):
                         pass
             seen[s.get("id")] = {"planned": planned, "delay": 0 if cancelled else delay, "cancelled": cancelled,
                                  "line": _display(lname), "cat": cat, "ids": ids, "long": _is_long(cat),
-                                 "known": has_ist or cancelled or planned <= now, "source": "IRIS"}
+                                 "known": has_ist or cancelled or planned <= now, "source": "IRIS",
+                                 "causes": why.get(s.get("id"), [])}
     return list(seen.values())
 
 

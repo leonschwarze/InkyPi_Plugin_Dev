@@ -514,6 +514,33 @@ class Tagesdashboard(BasePlugin):
         train_now = train_now or bool(fahrt)
         protokoll.warum(logger, "Zug: Fenster %s (%s)", "aktiv" if train_now else "nicht aktiv",
                         "Kalenderfahrt" if fahrt else ("fester Zug" if train_cfg else "kein Zug eingerichtet"))
+        if train_cfg and not train_now:
+            # Stilles Mitschreiben außerhalb des Zugfensters (seit 1.120): eigener Thread, das Bild ändert sich nicht
+            try:
+                keys = {"client_id": device_config.load_env_key("DB_CLIENT_ID"),
+                        "api_key": device_config.load_env_key("DB_API_KEY")}
+
+                def _zug_laden(cfg=train_cfg, keys=keys, now=now):
+                    status.sammeln()   # Meldungen dieses Threads gehören keiner Runde (Statusanzeige bleibt wie sie ist)
+                    return bahn.load(cfg, now, tz, **keys)
+
+                zugbilanz.starten(zugbilanz.path(device_config), train_cfg, bahn.planned_time(train_cfg, now, tz), now,
+                                  _zug_laden)
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.info("Zugbilanz: Hintergrundlauf nicht gestartet")
+        if train_cfg and train_cfg.get("station") and train_cfg.get("target"):
+            # Alle Züge Richtung Ausstieg den ganzen Tag mitschreiben, mit Ursachen (seit 1.120)
+            try:
+                keys2 = {"client_id": device_config.load_env_key("DB_CLIENT_ID"),
+                         "api_key": device_config.load_env_key("DB_API_KEY")}
+
+                def _tag_laden(cfg=train_cfg, keys=keys2, now=now):
+                    status.sammeln()
+                    return streckenlage.collect(requests.Session(), cfg, now + timedelta(minutes=45), now, tz, **keys)
+
+                zugbilanz.tag_starten(zugbilanz.line_path(device_config), now, _tag_laden)
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.info("Zugbilanz: Tageslauf nicht gestartet")
         news_cfg = nachrichten.read_config(opt, flag, bahn.parse_hhmm, state=self.home_state(settings), bonn=is_bonn)
         news_now = bool(news_cfg) and nachrichten.in_window(now, news_cfg)
         laundry_win = None

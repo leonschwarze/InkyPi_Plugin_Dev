@@ -93,4 +93,83 @@ z.record_line(pl, obs, t0)
 check("Höchstwert bleibt, aktueller Wert gilt", json.load(open(pl))["2026-12-29 07:40 RE5"]["d"] == 4 and json.load(open(pl))["2026-12-29 07:40 RE5"]["dmax"] == 12)
 check("Linie ohne Pfad/leer: False", z.record_line(None, obs, t0) is False and z.record_line(pl, [], t0) is False)
 check("Linie wirft nie", z.record_line(pl, [{"known": True}], t0) is False)
+
+# ---- Mitschreiben außerhalb des Zugfensters (seit 1.120) ----
+import time as _t
+cfg_bg = {"cat": "RE", "num": "5", "days": [1]}   # Dienstag
+plan_bg = datetime(2026, 12, 29, 7, 52, tzinfo=tz)
+def faellig(now): return z.hintergrund_faellig(cfg_bg, plan_bg, now)
+check("BG: 3 h vorher fällig", faellig(plan_bg - timedelta(hours=3)))
+check("BG: 5 h vorher nicht", not faellig(plan_bg - timedelta(hours=5)))
+check("BG: 1 h nach Abfahrt fällig", faellig(plan_bg + timedelta(hours=1)))
+check("BG: 3 h nach Abfahrt nicht", not faellig(plan_bg + timedelta(hours=3)))
+check("BG: falscher Wochentag nicht", not z.hintergrund_faellig({"cat": "RE", "num": "5", "days": [0]}, plan_bg, plan_bg - timedelta(hours=1)))
+pb = os.path.join(d, "bg.json")
+z._bg_last[0] = None
+n1 = plan_bg - timedelta(hours=2)
+zug = {"state": "slight", "delay": 6, "arrival": {"delay": 8, "cancelled": False},
+       "alerts": [{"kind": "reason", "level": "info", "text": "Reparatur an einem Signal"}]}
+check("BG: startet", z.starten(pb, cfg_bg, plan_bg, n1, lambda: zug))
+for _ in range(50):
+    if z._bg_lock.acquire(blocking=False): z._bg_lock.release(); break
+    _t.sleep(0.05)
+_t.sleep(0.1)
+e = json.load(open(pb))["2026-12-29 RE5 07:52"]
+check("BG: Eintrag mit bg, verlauf, why_log", e["bg"] == 1 and e["verlauf"] == [["05:52", 6, 8]] and e["why_log"][0]["text"] == "Reparatur an einem Signal" and e["why_log"][0]["arr"] == 8)
+check("BG: Takt 10 min (zu früh: nein)", not z.starten(pb, cfg_bg, plan_bg, n1 + timedelta(minutes=5), lambda: zug))
+check("BG: nach 10 min wieder", z.starten(pb, cfg_bg, plan_bg, n1 + timedelta(minutes=11), lambda: dict(zug, delay=9, alerts=zug["alerts"] + [{"kind": "acute", "level": "info", "text": "Strecke gesperrt"}])))
+_t.sleep(0.3)
+e = json.load(open(pb))["2026-12-29 RE5 07:52"]
+check("BG: Verlauf wächst, zweite Ursache gemerkt, erste nicht doppelt", len(e["verlauf"]) == 2 and [w["text"] for w in e["why_log"]] == ["Reparatur an einem Signal", "Strecke gesperrt"] and e["dep_max"] == 9)
+check("BG: abgefahrener Zug überschreibt nichts", z.record(pb, cfg_bg, plan_bg, plan_bg + timedelta(hours=1), {"state": "gone", "delay": 0}, hintergrund=True) is False)
+z._bg_last[0] = None
+check("BG: Ladefehler wirft nie", z.starten(pb, cfg_bg, plan_bg, n1, lambda: 1 / 0) in (True, False))
+_t.sleep(0.2)
+check("BG: Sperre wird nach Fehler frei", z._bg_lock.acquire(blocking=False) and (z._bg_lock.release() or True))
+check("BG: ohne Pfad nichts", z.starten(None, cfg_bg, plan_bg, n1, lambda: zug) is False)
+
+# ---- ganzer Tag, alle Züge, mit Ursachen (seit 1.120) ----
+import streckenlage as sl  # noqa: E402
+ur = sl.causes_of([{"t": "d", "c": "34", "pr": "2"}, {"t": "d", "c": "34", "pr": "2"}, {"t": "h", "ext": "<b>Streckensperrung</b> zwischen  A und B", "pr": "1"},
+                   {"t": "d", "c": "43", "pr": "4"}, {"t": "f", "c": "9"}, {"t": "q", "c": "85", "del": "1"}, {"t": "d", "c": "99", "pr": "2"}])
+check("Ursachen: Code→Text, doppelt/erledigt/gelöscht/Qualität f weg", [(u["k"], u["text"]) for u in ur] == [("d", "Defekt an einem Signal"), ("h", "Streckensperrung zwischen A und B"), ("d", "Verzögerungen im Betriebsablauf")])
+xml_plan = ('<timetable><s id="1-A-1"><tl c="RE" n="10418"/><dp pt="2612290800" pp="2" l="5" ppth="Bonn Hbf|Köln Hbf|Düsseldorf Hbf"/></s>'
+            '<s id="2-B-1"><tl c="RB" n="12345"/><dp pt="2612290830" l="48" ppth="Bonn Hbf|Köln Hbf|Düsseldorf Hbf"/></s></timetable>')
+xml_chg = ('<timetable><s id="1-A-1"><dp ct="2612290812"><m id="m1" t="d" c="34" pr="2"/></dp></s>'
+           '<s id="2-B-1"><dp ct="2612290830"/></s></timetable>')
+t_plan = datetime(2026, 12, 29, 8, 0, tzinfo=tz)
+obs_i = sl.observations_iris([xml_plan], xml_chg, t_plan, "Düsseldorf Hbf", t_plan, tz)
+byl = {o["line"]: o for o in obs_i}
+check("IRIS: Ursache am verspäteten Zug, keine am pünktlichen", byl["5"]["causes"] == [{"k": "d", "c": "34", "text": "Defekt an einem Signal"}] and byl["48"]["causes"] == [])
+pt = os.path.join(d, "tag_linie.json")
+obs_i[0]["cat"] = "RE"
+t1 = t_plan + timedelta(minutes=2)
+check("Linie: schreibt mit Ursache", z.record_line(pt, obs_i, t1))
+ld = json.load(open(pt))
+k5 = [k for k in ld if k.endswith(" RE5")][0]
+check("Linie: why mit Uhrzeit, Art, Code, Text, Verspätung", ld[k5]["why"] == [{"t": "08:02", "k": "d", "c": "34", "text": "Defekt an einem Signal", "d": 12}])
+check("Linie: gleiche Ursache gleicher Stand: nichts geschrieben", z.record_line(pt, obs_i, t1 + timedelta(minutes=5)) is False)
+obs_i[0]["causes"] = obs_i[0]["causes"] + [{"k": "h", "c": "", "text": "Streckensperrung"}]
+z.record_line(pt, obs_i, t1 + timedelta(minutes=10))
+ld = json.load(open(pt))
+check("Linie: neue Ursache angehängt, alte nicht doppelt", [w["text"] for w in ld[k5]["why"]] == ["Defekt an einem Signal", "Streckensperrung"])
+board = {"messages": {"risCauseCodes": [{"messageID": 7, "code": 36}], "disruptions": [{"messageID": 8, "text": "Weichenstörung", "effect": "X"}]},
+         "departures": [{"journeyId": "j1", "timeSchedule": "2026-12-29T08:00:00+01:00", "time": "2026-12-29T08:10:00+01:00", "timeType": "REAL",
+                         "transport": {"category": "RE", "line": {"name": "RE5"}, "via": [{"evaNumber": "8000085"}]},
+                         "journeyInfo": {"destination": {"evaNumber": "8000085"}}, "messages": [7, 8]}], "stopPlaces": []}
+try:
+    obs_o = sl.observations_openboards([board], "8000085", t_plan, t_plan, tz)
+    check("OpenBoards: Ursachen aus risCauseCodes und disruptions", obs_o and {u["text"] for u in obs_o[0]["causes"]} >= {"Technische Störung am Zug"})
+except Exception as exc:
+    check("OpenBoards: Ursachen (%s)" % type(exc).__name__, False)
+z._tag_last[0] = None
+pt2 = os.path.join(d, "tag2.json")
+check("Tag: 3 Uhr nicht", not z.tag_faellig(datetime(2026, 12, 29, 3, 0, tzinfo=tz)))
+check("Tag: 12 Uhr fällig, startet", z.tag_starten(pt2, datetime(2026, 12, 29, 12, 0, tzinfo=tz), lambda: obs_i))
+_t.sleep(0.3)
+check("Tag: Datei geschrieben", os.path.exists(pt2))
+check("Tag: nach 5 min nicht, nach 11 min ja", not z.tag_starten(pt2, datetime(2026, 12, 29, 12, 5, tzinfo=tz), lambda: obs_i) and z.tag_starten(pt2, datetime(2026, 12, 29, 12, 11, tzinfo=tz), lambda: obs_i))
+_t.sleep(0.3)
+z._tag_last[0] = None
+check("Tag: Ladefehler wirft nie, Sperre frei", z.tag_starten(pt2, datetime(2026, 12, 29, 13, 0, tzinfo=tz), lambda: 1 / 0) in (True, False) and (_t.sleep(0.3) or True) and z._tag_lock.acquire(blocking=False) and (z._tag_lock.release() or True))
 print("\n%d Fehler" % len(fails)); sys.exit(1 if fails else 0)

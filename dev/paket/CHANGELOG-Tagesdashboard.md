@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.120] – Zugbilanz schreibt den ganzen Tag mit, samt Ursachen
+### FEATURE
+- Die Zugbilanz fragt den Pendelzug an den gewählten Wochentagen auch von 4 Stunden vor bis 2 Stunden nach der Abfahrt ab, höchstens alle 10 Minuten und ohne das Bild zu ändern; sie läuft in einem eigenen Hintergrundlauf.
+- Alle Züge Richtung Ausstieg schreibt sie jeden Tag von 4 bis 24 Uhr mit (höchstens alle 10 Minuten), jeweils mit ihren Ursachen: Verspätungsgründe, Qualitätsmeldungen und Störungstexte mit Uhrzeit der ersten Sicht und der Verspätung dabei.
+- Je Fahrt merkt sie sich den Verlauf der Verspätung (Uhrzeit, Start, Ausstieg) und jede Meldung mit Uhrzeit der ersten Sicht, Art, Stufe und der Verspätung zu diesem Zeitpunkt, damit sich später die Wirkung von Ursachen und Störungsmeldungen auswerten lässt.
+### UPGRADE
+- cfgVersion bleibt 40, kein neues Speichern nötig. Die Dateien `tagesdashboard_zugbilanz.json` und `…_linie.json` wachsen; die Liniendatei hält 120 Tage (geschätzt unter 1 MB). Dazu etwa 4 Abrufe der Abfahrtstafel je 10 Minuten.
+
 ## [1.119] – Wartung als Systemdiagnose mit Protokoll
 ### FEATURE
 - Protokoll auf dem Display: In der Wartung (Taste D) öffnet B die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden; B wechselt zwischen „Alles“ und „Warnungen/Fehler“, C blättert zu älteren Zeilen, D führt zurück (Tasten-Dienst ab 1.6).

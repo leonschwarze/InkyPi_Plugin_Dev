@@ -28,6 +28,19 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.119] – Wartung als Systemdiagnose mit Protokoll
+### FEATURE
+- Protokoll auf dem Display: In der Wartung (Taste D) öffnet B die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden; B wechselt zwischen „Alles“ und „Warnungen/Fehler“, C blättert zu älteren Zeilen, D führt zurück (Tasten-Dienst ab 1.6).
+- Selbsttest in der Wartung: Dienste, Zeitserver, WLAN-Signal, Stromversorgung, jede Datenquelle der letzten Runde und die Signatur mit `[ OK ]`, `[WARN]` oder `[FEHL]`.
+### BUGFIX
+- „Letzter Fehler“ nennt die Fehlermeldung selbst; bisher konnte dort nur „Traceback“ stehen.
+### ÄNDERUNG
+- Die Wartung heißt „Systemdiagnose“ und sieht aus wie ein Diagnoseprogramm: Balken für CPU, Last, Arbeitsspeicher und Speicherkarte, Kästen für Anzeige, Updates und Weboberfläche, unten eine Tastenleiste mit der jeweils gültigen Belegung. Alle Werte sind gemessen.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 41, Neuspeichern nicht nötig. Für das Protokoll zusätzlich den Tasten-Dienst 1.6 einspielen, am besten nach dem Dashboard; mit einem älteren Dienst zeigt die Tastenleiste weiter „Wetter groß“.
+
+---
+
 ## [1.118] – Einstellungsseite: Kacheln, Icons und Schalter
 ### ÄNDERUNG
 - Die Einstellungsseite zeigt jeden Abschnitt mit einem Icon; die Abschnitte einer Gruppe stehen als Kacheln mit Kurzstatus nebeneinander (Handy zwei, Desktop drei je Reihe), ein geöffneter Abschnitt nimmt die volle Breite ein.

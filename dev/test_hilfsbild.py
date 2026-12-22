@@ -9,7 +9,7 @@ Ruft das echte generate_image auf (render_image ist ersetzt und merkt sich nur d
   * Neuer Zähler → beide Caches werden übersprungen, danach wieder Cache
   * Hilfsbild: wird gezeichnet, steht nicht im Bild-Cache, danach einmal frisch gezeichnet
   * Nacht: kein Hilfsbild, Nachtbild bleibt eingefroren, auch bei neuem Zähler
-  * pi_lines(): höchstens MAX_ZEILEN Zeilen, Probleme zuerst
+  * Protokoll (seit 1.119): B auf der Wartung, Filter und Seite aus der Datei, Vorrang, Ablauf, nie im Cache, nachts nichts
   * Nachtfenster-Standardwerte des Dienstes = Standardwerte des Dashboards (kein Auseinanderlaufen)
 """
 import os
@@ -112,7 +112,7 @@ def go(minutes=0, extra=None):
     plugin.generate_image(dict(BASE, **(extra or {})), cfg())
     if len(calls) == n:
         return "cache"
-    return "hilfe" if "hilfe" in calls[-1][1] else "neu"
+    return next((k for k in ("hilfe", "protokoll") if k in calls[-1][1]), "neu")
 
 
 # ---------------------------------------------------------------- check() einzeln
@@ -167,8 +167,13 @@ go()
 state(neu=1, hilfe_bis=clock["now"].timestamp() + 180)
 check(go(1) == "hilfe", "D: Hilfsbild gezeichnet")
 hp = calls[-1][1]["hilfe"]
-check(hp["version"] == "9.99" and [t["key"] if "key" in t else t for t in hp["tasten"]] and len(hp["tasten"]) == 4,
-      "D: Version und vier Tasten im Hilfsbild")
+check(hp["version"] == "9.99" and [t["letter"] for t in hp["tasten"]] == list("ABCD"), "D: Version und vier Tasten in der Wartung")
+check(hp["tasten"][1]["title"] == "Wetter groß", "D: Tasten-Dienst ohne Protokoll → die Leiste verspricht es auch nicht")
+state(neu=1, dienst="1.6", hilfe_bis=clock["now"].timestamp() + 180)
+go()
+check(calls[-1][1]["hilfe"]["tasten"][1]["title"] == "Protokoll", "D: Tasten-Dienst 1.6 → „B Protokoll“")
+quellen = [t["name"] for t in calls[-1][1]["hilfe"]["tests"]]
+check(any("Wetter" in q or "Datenquellen" in q for q in quellen), f"D: Datenquellen der letzten echten Runde im Selbsttest ({quellen})")
 check(go(1) == "hilfe", "D: weitere Runde im Hilfsbild zeichnet wieder (kein Cache – der Pi-Zustand ändert sich)")
 state(neu=2, hilfe_bis=0)
 check(go(1) == "neu", "D schließt: Dashboard frisch, nicht das Hilfsbild aus dem Cache")
@@ -201,15 +206,28 @@ clock["now"] = START.replace(hour=6, minute=5)
 state(neu=1, hilfe_bis=0)
 check(go(0, NACHT) == "neu", "Morgens ist alles normal")
 
-# ---------------------------------------------------------------- pi_lines
-many = [{"text": f"Problem {i}", "kind": "warn"} for i in range(8)] if False else None
-try:
-    import pizustand
-except ImportError:
-    pizustand = __import__("plugins.tagesdashboard.pizustand", fromlist=["x"])
-parts = pizustand.parts(START, str(TMP / "pi.json"))
-lines = hb.pi_lines(parts)
-check(len(lines) <= hb.MAX_ZEILEN + 1, f"pi_lines: höchstens {hb.MAX_ZEILEN} (+1 „weitere“) Zeilen, hier {len(lines)}")
+# ---------------------------------------------------------------- Protokoll (seit 1.119)
+fresh()
+clock["now"] = START
+go()
+bis = clock["now"].timestamp() + 180
+state(dienst="1.6", hilfe_bis=bis, protokoll_bis=bis, protokoll_filter="warn", protokoll_seite=3, protokoll_ab=bis - 180)
+check(hb.protokoll_wunsch(str(STATE)) == {"filter": "warn", "seite": 3, "ab": bis - 180}, "Protokoll: Filter, Seite, Zeitpunkt aus der Datei")
+check(go(1) == "protokoll", "Protokoll geht der Wartung vor")
+check(calls[-1][1]["protokoll"]["warn"] is True and [t["letter"] for t in calls[-1][1]["protokoll"]["tasten"]] == list("ABCD"),
+      "Protokoll: Filter kommt an, Tastenleiste da")
+check(go(1) == "protokoll", "Protokoll: nie aus dem Cache")
+check(go(2) == "neu" and go(1) == "cache", "Protokoll abgelaufen: einmal frisch, dann wieder Cache")
+state(protokoll_filter="Quatsch", protokoll_seite="x", protokoll_ab=True)
+check(hb.protokoll_wunsch(str(STATE)) == {"filter": "alle", "seite": 1, "ab": None}, "Protokoll: Unsinn in der Datei → alles, Seite 1")
+for v, soll in (("1.6", True), ("1.10", True), ("2.0", True), ("1.5", False), (None, False), ("x", False)):
+    state(dienst=v)
+    check(hb.protokoll_moeglich(str(STATE)) is soll, f"Protokoll möglich mit Dienst {v}: {soll}")
+fresh()
+clock["now"] = START.replace(hour=0, minute=30)
+go(0, NACHT)
+state(protokoll_bis=clock["now"].timestamp() + 180)
+check(go(1, NACHT) == "cache", "Protokoll: nachts nichts")
 
 # ---------------------------------------------------------------- Standardwerte gleich
 import tasten  # noqa: E402
@@ -245,8 +263,8 @@ import json as _json  # noqa: E402
 check(_json.loads(APT_PFAD.read_text())["n"] == 2, "Pi-Updates: Datei enthält die Zahl (2)")
 state(neu=9, hilfe_bis=clock["now"].timestamp() + 60)
 plugin.generate_image(dict(BASE), c)
-upd = [x["text"] for a in calls[-1][1]["hilfe"]["abschnitte"] if a["key"] == "updates" for x in a["lines"]]
-check("hilfe" in calls[-1][1] and upd[:1] == ["Pi: 2 Updates (1 Sicherheit)"], f"Pi-Updates: Hilfsbild zeigt die Zahl aus der Datei ({upd[:1]})")
+upd = [f"{x['name']}: {x['wert']}" for x in calls[-1][1]["hilfe"]["updates"]]
+check("hilfe" in calls[-1][1] and "Raspberry Pi: 2 offen" in upd and "davon Sicherheit: 1" in upd, f"Pi-Updates: Hilfsbild zeigt die Zahl aus der Datei ({upd})")
 check(len(apt_calls) == 1, "Pi-Updates: Taste D fragt apt nicht noch einmal")
 c2 = cfg()   # ohne config_file (Entwicklungsrechner): keine Abfrage, keine Zeile
 n = len(apt_calls)

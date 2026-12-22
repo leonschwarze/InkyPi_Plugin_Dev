@@ -20,57 +20,51 @@
 <style>
   body { --ru: min(1vw, 1.667vh); }
   body:has(> .container > .portrait) { --ru: min(1.45vw, 0.98vh); }
-  body:has(> .container > :is(.db, .wk, .mo, .hf, .nt:not(.has-art))) {
+  body:has(> .container > :is(.db, .wk, .mo, .nt:not(.has-art))) {
     padding: {{ edge('top') }} {{ edge('right') }} {{ edge('bottom') }} {{ edge('left') }} !important;
     margin: 0 !important;
   }
 </style>
+{% if hilfe or protokoll %}
+<!-- ===================== Wartung (Taste D): Startseite „Systemdiagnose“ und Protokoll (seit 1.119; vorher Hilfsbild, seit 1.49) ===================== -->
+<style>
+  @font-face { font-family: "DG Mono"; font-weight: 700; src: url({{ mono_font }}) format("truetype"); }
+  body:has(> .container > .dg) { padding: 0 !important; margin: 0 !important; }  /* randlos wie das Nachtbild */
+</style>
+{% macro row(r) %}<div class="dg-row"><span>{{ r.name }}</span><span{% if r.art %} class="{{ r.art }}"{% endif %}>{{ r.wert }}</span></div>{% endmacro %}
+<div lang="de" class="dg {{ orientation }}{% if protokoll %} dg-prot{% endif %}">
 {% if hilfe %}
-<!-- ===================== Hilfsbild der Tasten (seit 1.49, Taste D; seit 1.50 mit Zugang, Zeichnen, Updates, Quellen, Netz, Fehler) ===================== -->
-<div lang="de" class="hf {{ orientation }}">
-  <header class="hf-head">
-    <span class="hf-title">Wartung</span>
-    <span class="hf-ver">{% if hilfe.version %}Version {{ hilfe.version }} · {% endif %}Stand {{ hilfe.stand }}</span>
-  </header>
-  <div class="hf-body">
-    <ul class="hf-keys">
-      {% for k in hilfe.tasten %}
-      <li class="hf-key{% if not k.title %} free{% endif %}">
-        <span class="hf-cap">{{ k.letter }}</span>
-        <span class="hf-txt">{% if k.title %}<b>{{ k.title }}</b>{% if k.lang %}<em>{{ hilfe.lang_s }} s: {{ k.lang }}</em>{% endif %}<small>{{ k.sub }}</small>{% else %}<b>nicht belegt</b>{% endif %}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    <div class="hf-info">
-      {% if hilfe.zugang %}
-      <section class="hf-sec hf-web">
-        <h2>Weboberfläche</h2>
-        <div class="hf-webrow">
-          {% if hilfe.zugang.svg %}<div class="hf-qr">{{ hilfe.zugang.svg | safe }}</div>{% endif %}
-          <div class="hf-addr">
-            {% for n in hilfe.zugang.namen %}<p class="hf-url">{{ n }}</p>{% endfor %}
-            <small>im Heimnetz im Browser öffnen</small>
-          </div>
-        </div>
-      </section>
-      {% endif %}
-      {% for sec in hilfe.abschnitte %}
-      <section class="hf-sec hf-{{ sec.key }}">
-        <h2>{{ sec.title }}</h2>
-        {% for line in sec.lines %}<p{% if line.bad %} class="bad"{% endif %}>{{ line.text }}</p>{% endfor %}
-      </section>
-      {% endfor %}
-      {% if not hilfe.abschnitte %}
-      <section class="hf-sec hf-pi">
-        <h2>Zustand des Pi</h2>
-        {% for line in hilfe.pi %}<p>{{ line }}</p>{% endfor %}
-      </section>
-      {% endif %}
-    </div>
+  <header class="dg-top"><b>SYSTEMDIAGNOSE</b><span>{% if hilfe.version %}{{ hilfe.version }} · {% endif %}{% if hilfe.host %}{{ hilfe.host }} · {% endif %}{{ hilfe.zeit }}</span></header>
+  <div class="dg-body">
+    <section class="dg-box dg-hw"><h2>HARDWARE</h2>
+      {% for b in hilfe.hardware %}<div class="dg-row"><span>{{ b.name }}</span><span{% if b.bad %} class="bad"{% endif %}>{{ b.wert }}</span></div>
+      <div class="dg-bar{% if b.bad %} bad{% endif %}"><i style="width: {{ b.pct }}%"></i></div>{% endfor %}
+      {% if not hilfe.hardware %}<div class="dg-row">keine Messwerte</div>{% endif %}
+    </section>
+    <section class="dg-box dg-test"><h2>SELBSTTEST</h2>
+      {% for t in hilfe.tests %}<div class="dg-row dg-t-{{ t.zustand }}"><span>{{ t.name }}</span><i class="dg-dots">{{ "." * 120 }}</i><span>{{ t.wert }}</span><b>{{ t.marke }}</b></div>{% endfor %}
+    </section>
+    <section class="dg-box dg-anz"><h2>ANZEIGE</h2>{% for r in hilfe.anzeige %}{{ row(r) }}{% endfor %}</section>
+    <section class="dg-box dg-upd"><h2>UPDATES</h2>
+      {% for r in hilfe.updates %}{{ row(r) }}{% endfor %}
+      {% if not hilfe.updates %}<div class="dg-row">keine Angaben</div>{% endif %}
+      {% if hilfe.fehler %}<div class="dg-err{% if hilfe.fehler.wann is none %} none{% endif %}">{% if hilfe.fehler.wann is not none %}<div class="bad">Letzter Fehler {{ hilfe.fehler.wann }}</div>{% endif %}<div class="dg-errt">{{ hilfe.fehler.text }}</div></div>{% endif %}
+    </section>
+    <section class="dg-box dg-web"><h2>WEB</h2>
+      {% if hilfe.zugang and hilfe.zugang.svg %}<div class="dg-qr">{{ hilfe.zugang.svg | safe }}</div>{% endif %}
+      <div class="dg-ip">{{ hilfe.adresse or "kein Netz" }}</div>
+    </section>
   </div>
-  <footer class="hf-foot">
-    <span><i class="hf-led"></i>Die LED leuchtet, solange das Display arbeitet.</span>
-    {% if hilfe.night_text %}<span>{{ hilfe.night_text }}</span>{% endif %}
+{% else %}
+  <header class="dg-top"><span>inkypi-diag · Protokoll</span><span>Seite {{ protokoll.seite }}/{{ protokoll.seiten }} · {{ protokoll.zeit }}</span></header>
+  <div class="dg-chips"><span class="{{ '' if protokoll.warn else 'on' }}">ALLES</span><span class="{{ 'on' if protokoll.warn else '' }}">WARNUNGEN/FEHLER</span></div>
+  <div class="dg-log">
+    {% if protokoll.leer %}<div>{{ protokoll.leer }}</div>{% endif %}
+    {% for z in protokoll.zeilen %}{% for teil in z.teile %}<div>{% if loop.first %}{{ z.zeit }} <span class="{{ z.art }}">{{ "%-5s" | format(z.wort) }}</span> {% else %}{{ " " * 15 }}{% endif %}{{ teil }}</div>{% endfor %}{% endfor %}
+  </div>
+{% endif %}
+  <footer class="dg-keys">
+    {% for k in (hilfe or protokoll).tasten %}<div class="dg-key{% if k.hell %} hell{% endif %}"><b>{{ k.letter }}</b><span>{{ k.title }}{% if k.sub %}<small>{{ k.sub }}</small>{% endif %}</span></div>{% endfor %}
   </footer>
 </div>
 {% elif weiter %}

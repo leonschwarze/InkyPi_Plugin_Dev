@@ -54,7 +54,7 @@ try:
     from . import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt, festtage, radar, luft,
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
-                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
+                   xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, diagnose, logseite, tageskunst, weiter, ort,
                    kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken, geschenkt)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
@@ -62,7 +62,7 @@ except ImportError:  # pragma: no cover
                                         status, urlaub, wahlkampf, iss, ostereier, livestream, pegel, pizustand, advent,
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
-                                        hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
+                                        hilfsdaten, diagnose, logseite, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
                                         planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken, geschenkt)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
@@ -550,7 +550,9 @@ class Tagesdashboard(BasePlugin):
             seite = None
             logger.exception("Zustand der Tasten konnte nicht gelesen werden")
         if seite == "hilfe":
-            return self.hilfe_image(settings, device_config, now, dimensions, night_win, flag, week_win, month_win)
+            return self.hilfe_image(settings, device_config, now, dimensions, night_win, flag)
+        if seite == "protokoll":
+            return self.protokoll_image(settings, device_config, now, dimensions, flag)
         if seite == "wetter":
             try:
                 image = self.wetter_image(settings, device_config, now, dimensions, tz, flag)
@@ -1507,33 +1509,31 @@ class Tagesdashboard(BasePlugin):
             image = eink.prepare(image, device_config, enabled=flag("einkSnap"))
         return image
 
-    def hilfe_image(self, settings, device_config, now, dimensions, night_win, flag, week_win=None, month_win=None):
-        """Hilfsbild (seit 1.49, Taste D): Belegung der Tasten, Version, Zustand des Pi. Ohne Datenabrufe, geht
+    def hilfe_image(self, settings, device_config, now, dimensions, night_win, flag):
+        """Startseite der Wartung (Taste D; seit 1.49 als Hilfsbild, seit 1.119 „Systemdiagnose“). Ohne Datenabrufe, geht
         deshalb schnell; weder im Bild-Cache noch in der Statusanzeige (die Ansicht ist keine Datenrunde)."""
-        try:
-            pi_parts = pizustand.parts(now, pizustand.state_path(device_config))
-        except Exception:  # Zusatz: das Hilfsbild braucht den Pi-Zustand nicht
-            pi_parts = []
-            logger.exception("Zustand des Pi konnte für das Hilfsbild nicht gelesen werden")
-        hilfe = hilfsbild.build(self.config.get("version"), now, pi_parts, hilfsbild.night_text(night_win))
-        try:  # Zusatzdaten (seit 1.50): Zugang mit QR-Code, Zeichnen, Updates, Quellen, Netz, Dienste, Fehler
-            hilfe["zugang"] = hilfsdaten.zugang_mit_qr(hilfsdaten.zugang())
-            apt_datei = hilfsdaten.apt_pfad(device_config)
-            hilfsdaten.apt_anstossen(apt_datei)  # nur falls noch nie abgefragt/überfällig; das Hilfsbild liest nur die Datei
-            hilfe["abschnitte"] = hilfsdaten.abschnitte(
-                now, hilfe["pi"], draw=hilfsbild.last_draw(), apt_datei=apt_datei,
-                update_info=freigabe.status(self.config.get("version")), status_snapshot=status.snapshot(),
-                night_win=night_win, week_win=week_win, month_win=month_win, week_day=WEEK_DAY)
-        except Exception:  # das Hilfsbild bleibt auch ohne diese Zeilen brauchbar
-            logger.exception("Zusatzdaten fürs Hilfsbild nicht gelesen")
-            hilfe.setdefault("zugang", None)
-            hilfe.setdefault("abschnitte", [])
-        params = {
-            "hilfe": hilfe,
-            "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
-            "plugin_settings": settings,
-        }
-        logger.info("Tasten: Hilfsbild")
+        apt_datei = hilfsdaten.apt_pfad(device_config)
+        hilfsdaten.apt_anstossen(apt_datei)  # nur falls noch nie abgefragt/überfällig; die Seite liest nur die Datei
+        orientation = "portrait" if dimensions[1] > dimensions[0] else "landscape"
+        hilfe = diagnose.build(
+            self.config.get("version"), now, orientation, draw=hilfsbild.last_draw(), night_win=night_win,
+            update_info=freigabe.status(self.config.get("version")), uebersicht=status.uebersicht(), apt_datei=apt_datei,
+            protokoll_moeglich=hilfsbild.protokoll_moeglich(hilfsbild.state_path(device_config)))
+        logger.info("Tasten: Wartung")
+        return self._diagnose_bild(device_config, dimensions, flag, {
+            "hilfe": hilfe, "orientation": orientation, "plugin_settings": settings})
+
+    def protokoll_image(self, settings, device_config, now, dimensions, flag):
+        """Protokollseite der Wartung (seit 1.119): B auf der Startseite. Wie sie ohne Datenabrufe und nie im Cache."""
+        wunsch = hilfsbild.protokoll_wunsch(hilfsbild.state_path(device_config))
+        seite = logseite.build(now, wunsch, dimensions)
+        logger.info("Tasten: Protokoll, Seite %d/%d (%s)", seite["seite"], seite["seiten"], wunsch["filter"])
+        return self._diagnose_bild(device_config, dimensions, flag, {
+            "protokoll": seite, "orientation": "portrait" if dimensions[1] > dimensions[0] else "landscape",
+            "plugin_settings": settings})
+
+    def _diagnose_bild(self, device_config, dimensions, flag, params):
+        params["mono_font"] = os.path.join(self.render_dir, "fonts", "DejaVuSansMono-Bold.ttf")
         zeichensatz.utf8_templates(self)
         image = self.render_image(dimensions, "tagesdashboard.html", "tagesdashboard.css", params)
         if not image:

@@ -7,6 +7,7 @@ Geprüft wird (alles gegen Attrappen: Schein-InkyPi per `post`, Schein-LED, fest
   * Aktive Instanz wie ausschaltbild.active_instance (kürzeste aktive Playlist, current_plugin_index)
   * Taste A: Zähler +1, Hilfsbild geschlossen, POST an InkyPi mit der richtigen Instanz, LED an/aus
   * Taste D: Hilfsbild auf (Zustandsdatei), zweiter Druck schließt, Ablauf stößt einmal frisch an
+  * Protokoll (seit 1.6): B nur in der Wartung, Filter, Blättern, zurück, A schließt, Ablauf, Fehler, lange Drücke gleich
   * Nachts, ohne Playlist, ohne Dashboard, B/C, InkyPi lehnt ab / nicht erreichbar: nichts kaputt, LED aus
   * Zustandsdatei atomar und lesbar fürs Dashboard (hilfsbild.load), Konstanten stimmen mit hilfsbild.py überein
   * gpiod-Attrappe: drain() verwirft Ereignisse, run() zählt nur fallende Flanken und verwirft Drücke im Auftrag
@@ -239,6 +240,51 @@ w.state.write_text("[1,2]")
 check(tasten.read_state(w.state) == {}, "Zustandsdatei ohne Wörterbuch → leer")
 
 # ---------------------------------------------------------------- Konstanten wie im Dashboard
+# ---------------------------------------------------------------- Protokoll (seit 1.6)
+w = Welt([pl("Tag", "00:00", "24:00", [DASH])], at(19), "protokoll")
+z = lambda *k: tuple(w.zustand().get(x) for x in k)  # noqa: E731
+check(w.dienst.press("B") == "wetter-auf", "B ohne Wartung: Wetterseite wie bisher")
+check(w.dienst.press("D") == "hilfe-auf" and z("dienst") == (tasten.VERSION,), "D: Wartung auf, der Dienst nennt seine Version")
+w.t += 60
+check(w.dienst.press("B") == "protokoll-auf", "B in der Wartung: Protokoll statt Wetter")
+auf = w.t
+check(z("protokoll_filter", "protokoll_seite", "protokoll_ab", "protokoll_bis") == ("alle", 1, auf, auf + 180)
+      and z("hilfe_bis", "wetter_bis") == (0, 0), "Protokoll: alles, Seite 1, 180 s; die Wartung ist zu")
+w.t += 100
+check(w.dienst.press("C") == "protokoll-aelter" and z("protokoll_seite", "protokoll_ab", "protokoll_bis") == (2, auf, w.t + 180),
+      "C blättert: Seite 2, gleicher Zeitpunkt, die Zeit läuft neu")
+check(w.dienst.press("C") == "protokoll-aelter" and z("protokoll_seite", "weiter_bis") == (3, 0), "C noch einmal: Seite 3, keine Abfahrtsseite")
+check(w.dienst.press("B") == "protokoll-filter" and z("protokoll_filter", "protokoll_seite", "protokoll_ab") == ("warn", 1, auf),
+      "B: nur Warnungen, wieder Seite 1")
+check(w.dienst.press("B") == "protokoll-filter" and z("protokoll_filter") == ("alle",), "B: wieder alles")
+check(w.dienst.press("C", lang=True) == "ruhig-auf" and z("protokoll_bis") == (0,), "C lang bleibt das ruhige Bild, auch im Protokoll")
+w.dienst.press("D"), w.dienst.press("B")
+check(w.dienst.press("D") == "hilfe-auf" and z("protokoll_bis") == (0,), "D im Protokoll: zurück zur Wartung, nicht zu")
+check(w.dienst.press("D") == "hilfe-zu", "D noch einmal: Wartung zu")
+w.dienst.press("D"), w.dienst.press("B")
+n = w.zustand().get("neu")
+check(w.dienst.press("A") == "neu" and z("protokoll_bis", "hilfe_bis") == (0, 0) and w.zustand()["neu"] == n + 1, "A schließt das Protokoll und zeichnet neu")
+check(w.dienst.press("B") == "wetter-auf", "danach ist B wieder das Wetter")
+w.dienst.press("D"), w.dienst.press("B"), w.dienst.press("B")
+zweit = tasten.Dienst(w.device, w.state, "http://x", clock=lambda: w.t, post=w.post, now=lambda: w.now)
+check(zweit.press("C") == "protokoll-aelter" and z("protokoll_filter", "protokoll_seite") == ("warn", 2), "Neustart des Dienstes: das offene Protokoll geht weiter")
+w.dienst.press("D"), w.dienst.press("B")
+w.t += 181
+check(w.dienst.due() == "protokoll-ende" and z("protokoll_bis") == (0,) and w.dienst.due() is None, "Ablauf: einmal neu zeichnen, dann Ruhe")
+w.dienst.press("D")
+w.t += 181
+check(w.dienst.press("B") == "wetter-auf", "Wartung gerade abgelaufen: B ist das Wetter")
+w.dienst.press("D")
+w.fail = "net"
+check(w.dienst.press("B") == "fehler" and z("protokoll_bis") == (0,), "InkyPi antwortet nicht: das Protokoll gilt nicht als offen")
+w.fail = None
+w.dienst.press("D")
+w.now = at(23, 30)
+check(w.dienst.press("B") == "nacht" and z("protokoll_bis") == (0,), "nachts kein Protokoll")
+check(tasten.PROTOKOLL_SEKUNDEN == hilfsbild.PROTOKOLL_SEKUNDEN, "PROTOKOLL_SEKUNDEN gleich im Dienst und im Dashboard")
+check(tuple(map(int, tasten.VERSION.split("."))) >= hilfsbild.PROTOKOLL_DIENST, "das Dashboard erkennt diesen Dienst als protokollfähig")
+check(set(tasten.SEITEN) == {k for k, _ in hilfsbild.SEITEN}, "Dienst und Dashboard kennen dieselben Seiten")
+
 check(tasten.HILFE_SEKUNDEN == hilfsbild.HILFE_SEKUNDEN, "HILFE_SEKUNDEN gleich im Dienst und im Dashboard")
 check(tasten.STATE_FILE.name == hilfsbild.STATE_FILE, "Dateiname der Zustandsdatei gleich")
 check(tasten.PINS == {"A": 5, "B": 6, "C": 16, "D": 24} and tasten.LED_PIN == 13, "Pins wie im erfolgreichen Tastentest")

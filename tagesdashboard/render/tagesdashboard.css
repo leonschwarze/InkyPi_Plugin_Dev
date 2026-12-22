@@ -974,64 +974,70 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 .mono .fb-ck circle { fill: currentColor; }
 .mono .fb-ck path { stroke: var(--bg); }
 
-/* ======================= Hilfsbild der Tasten (seit 1.49) ======================= */
-/* Belegte Tasten schwarz gefüllt, freie nur als gestrichelter Rahmen; Hierarchie nur über die Größe (kein Grau). */
-.hf {
+/* ======================= Wartung: Systemdiagnose und Protokoll (seit 1.119, Taste D) ======================= */
+/* Aussehen eines Diagnoseprogramms: dicktengleiche Schrift (liegt bei, render/fonts), Kästen mit Titel auf der Linie.
+   Kein Grau; Rot = braucht Aufmerksamkeit, Grün = in Ordnung. Maße der Protokollseite: siehe logseite.MASSE. */
+.dg {
   --u: min(1vw, 1.667vh);
-  --line: calc(var(--u) * 0.35);
-  width: 100%; height: 100%; box-sizing: border-box;
-  display: flex; flex-direction: column;
-  padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6) calc(var(--u) * 1.2);
+  --line: calc(var(--u) * 0.375);
+  width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;
   color: #000; background: #fff;
-  font-family: "Jost", sans-serif; font-weight: 600; line-height: 1.12;
+  font: 700 calc(var(--u) * 1.7)/calc(var(--u) * 2.25) "DG Mono", "DejaVu Sans Mono", monospace;
 }
-.hf.portrait { --u: min(1.45vw, 0.98vh); }
-.hf-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--u) * 2);
-  padding-bottom: calc(var(--u) * 0.8); border-bottom: var(--line) solid currentColor; }
-.hf-title { font-size: calc(var(--u) * 4); }
-.hf-ver { font-size: calc(var(--u) * 1.9); white-space: nowrap; }
-.hf-body { flex: 1 1 auto; min-height: 0; display: grid; column-gap: calc(var(--u) * 3); padding: calc(var(--u) * 1.2) 0;
-  overflow: hidden; }
-.hf-keys { list-style: none; margin: 0; padding: 0; display: grid; row-gap: calc(var(--u) * 1); min-height: 0; }
-.hf-key { display: flex; align-items: center; gap: calc(var(--u) * 1.6); min-height: 0; min-width: 0; }
-.hf-cap { flex: 0 0 auto; box-sizing: border-box; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6);
-  display: flex; align-items: center; justify-content: center; border-radius: calc(var(--u) * 1);
-  background: #000; color: #fff; border: var(--line) solid #000; font-size: calc(var(--u) * 3.2); line-height: 1; }
-.hf-key.free .hf-cap { background: #fff; color: #000; border-style: dashed; }
-.hf-txt { display: flex; flex-direction: column; min-width: 0; }
-.hf-txt b { font-size: calc(var(--u) * 2.5); line-height: 1.1; }
-.hf-txt em { font-style: normal; font-size: calc(var(--u) * 1.7); line-height: 1.15; margin-top: calc(var(--u) * 0.2); }
-.hf-txt small { font-size: calc(var(--u) * 1.7); line-height: 1.15; margin-top: calc(var(--u) * 0.2); }
-.hf-key.free .hf-txt b { font-size: calc(var(--u) * 1.9); }
-.hf-info { min-width: 0; min-height: 0; }
-.hf-sec { box-sizing: border-box; break-inside: avoid; margin: 0 0 calc(var(--u) * 0.9); }
-.hf-sec h2 { margin: 0 0 calc(var(--u) * 0.3); font-size: calc(var(--u) * 2); font-weight: 600;
-  border-bottom: var(--line) solid currentColor; padding-bottom: calc(var(--u) * 0.2); }
-.hf-sec p { margin: 0; font-size: calc(var(--u) * 1.75); line-height: 1.2; padding-top: calc(var(--u) * 0.15);
-  padding-left: calc(var(--u) * 1.5); position: relative; }
-.hf-sec p.bad::before { content: ""; position: absolute; left: 0; top: calc(var(--u) * 1.05); width: calc(var(--u) * 0.95);
-  height: calc(var(--u) * 0.95); border-radius: 50%; background: #E3001B; }
-.hf-web .hf-webrow { display: flex; align-items: center; gap: calc(var(--u) * 1.6); padding-top: calc(var(--u) * 0.5); }
-.hf-qr { flex: 0 0 auto; line-height: 0; }
-.hf-qr svg.qr { display: block; width: calc(var(--u) * 15); height: calc(var(--u) * 15); }
-.hf-addr { min-width: 0; }
-.hf-addr p.hf-url { padding-left: 0; font-size: calc(var(--u) * 2.1); line-height: 1.2; }
-.hf-addr small { display: block; font-size: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 0.4); }
-/* quer: oben die Tasten in einer Reihe, darunter alles andere in drei Spalten (seit 1.50) */
-.hf .hf-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; row-gap: calc(var(--u) * 1.6); }
-.hf .hf-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: calc(var(--u) * 1.4); }
-.hf .hf-txt small { display: none; }
-.hf .hf-info { column-count: 3; column-gap: calc(var(--u) * 2.2); }
-/* hochkant: zwei Reihen Tasten (mit Erklärung), darunter alles in einer Spalte */
-.hf.portrait .hf-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; row-gap: calc(var(--u) * 2); }
-.hf.portrait .hf-keys { grid-template-columns: 1fr 1fr; grid-template-rows: none; column-gap: calc(var(--u) * 2); }
-.hf.portrait .hf-txt small { display: block; }
-.hf.portrait .hf-info { column-count: 1; }
-.hf-foot { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: calc(var(--u) * 2);
-  padding-top: calc(var(--u) * 0.8); border-top: var(--line) solid currentColor; font-size: calc(var(--u) * 1.75);
-  line-height: 1.25; }
-.hf-led { display: inline-block; width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.4); border-radius: 50%;
-  background: #E3001B; margin-right: calc(var(--u) * 0.8); vertical-align: -0.1em; }
+.dg.portrait { --u: min(1.45vw, 0.98vh); --line: calc(var(--u) * 0.43); font-size: calc(var(--u) * 1.9); line-height: calc(var(--u) * 2.7); }
+.dg * { box-sizing: border-box; }
+.dg .gut { color: #2E9E3F; }
+.dg .bad { color: #E3001B; }
+.dg-top { flex: 0 0 auto; height: calc(var(--u) * 4.5); padding: 0 calc(var(--u) * 1.75); background: #000; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; white-space: nowrap; }
+.dg-top b { font: 600 calc(var(--u) * 3.1)/1 "Jost", sans-serif; letter-spacing: 0.12em; }
+.dg.portrait:not(.dg-prot) .dg-top { font-size: calc(var(--u) * 1.75); }  /* Version, Name und Uhrzeit neben dem Titel */
+.dg.portrait .dg-top b { font-size: calc(var(--u) * 2.7); letter-spacing: 0.06em; }
+.dg-body { flex: 1 1 auto; min-height: 0; padding: calc(var(--u) * 2.4) calc(var(--u) * 1.75) calc(var(--u) * 1.6); display: grid;
+  gap: calc(var(--u) * 2.5) calc(var(--u) * 1.5); grid-template: "hw test test" 1.28fr "anz upd web" 1fr / 29.5% 1fr 20%; }
+.dg.portrait .dg-body { grid-template: "hw anz" auto "test test" 1fr "upd web" auto / 1fr 1fr; padding-top: calc(var(--u) * 2.8); }
+.dg-hw { grid-area: hw; } .dg-test { grid-area: test; } .dg-anz { grid-area: anz; } .dg-upd { grid-area: upd; } .dg-web { grid-area: web; }
+.dg-box { position: relative; min-width: 0; min-height: 0; border: var(--line) solid #000;
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 1.1) calc(var(--u) * 0.5); }
+.dg-box h2 { position: absolute; top: calc(var(--u) * -1.4); left: calc(var(--u) * 1); margin: 0; padding: 0 calc(var(--u) * 0.9);
+  background: #000; color: #fff; font: inherit; line-height: calc(var(--u) * 2.25); }
+.dg-row { display: flex; justify-content: space-between; gap: 1ch; white-space: nowrap; }
+.dg-row > span:first-child { flex: 0 0 auto; }
+.dg-row > span:last-child { min-width: 0; overflow: hidden; }
+.dg-hw, .dg-test { display: flex; flex-direction: column; justify-content: space-around; }
+.dg-bar { height: calc(var(--u) * 1.25); border: calc(var(--u) * 0.3) solid #000; }
+.dg-bar i { display: block; height: 100%; background: #000; }
+.dg-bar.bad i { background: #E3001B; }
+.dg-dots { flex: 1 1 0; min-width: 0; overflow: hidden; font-style: normal; }
+.dg-row b { font-weight: 700; margin-left: 1ch; }
+.dg-t-ok b { color: #2E9E3F; }
+.dg-t-warn b, .dg-t-fehl b, .dg-t-warn span, .dg-t-fehl span { color: #E3001B; }
+.dg-err { margin: calc(var(--u) * 0.6) calc(var(--u) * -1.1) 0; padding: calc(var(--u) * 0.4) calc(var(--u) * 1.1) 0; border-top: var(--line) solid #000; }
+.dg-err > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-web { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 0.4); }
+.dg-qr { line-height: 0; }
+.dg-qr svg.qr { display: block; width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
+.dg-ip { white-space: nowrap; }
+/* Tastenleiste: sagt immer, was die Tasten gerade tun */
+.dg-keys { flex: 0 0 auto; border-top: var(--line) solid #000; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dg-key { height: calc(var(--u) * 7.4); padding-left: calc(var(--u) * 1.4); display: flex; align-items: center; gap: calc(var(--u) * 1.1);
+  white-space: nowrap; font: 600 calc(var(--u) * 2.4)/1 "Jost", "DG Mono", sans-serif; }
+.dg-key + .dg-key { border-left: var(--line) solid #000; }
+.dg-key.hell { background: #FFC400; }
+.dg-key b { flex: 0 0 auto; width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); border-radius: calc(var(--u) * 0.6); background: #000;
+  color: #fff; display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 2.75); font-weight: 600; }
+.dg-key small { display: block; font-size: calc(var(--u) * 1.75); line-height: 1.15; }
+.dg.portrait .dg-keys { grid-template-columns: 1fr 1fr; }
+.dg.portrait .dg-key:nth-child(3) { border-left: 0; }
+.dg.portrait .dg-key:nth-child(n+3) { border-top: var(--line) solid #000; }
+/* Protokoll: Schriftgröße, Zeilenhöhe und Rand stehen auch in logseite.MASSE */
+.dg-prot .dg-top { height: calc(var(--u) * 3.5); }
+.dg-chips { flex: 0 0 auto; padding: calc(var(--u) * 1) calc(var(--u) * 1.75) calc(var(--u) * 0.8); display: flex; gap: calc(var(--u) * 0.8); }
+.dg-chips span { border: var(--line) solid #000; padding: calc(var(--u) * 0.15) calc(var(--u) * 1.25); }
+.dg-chips .on { background: #000; color: #fff; }
+.dg-log { flex: 1 1 auto; min-height: 0; padding: 0 calc(var(--u) * 1.75); font-size: calc(var(--u) * 1.7); line-height: calc(var(--u) * 2.5); }
+.dg-log > div { white-space: pre; }  /* nur die Zeilen selbst: sonst zählen die Umbrüche des Templates als Leerzeilen */
+.dg.portrait .dg-log { padding: 0 calc(var(--u) * 1.6); font-size: calc(var(--u) * 1.8); line-height: calc(var(--u) * 2.6); }
 
 /* ===== Wetterseite „Wetter groß“ (seit 1.56, Taste B): Symbole statt Text, Zahlen daneben ===== */
 .wg { --u: min(1vw, 1.667vh); --line: calc(var(--u) * 0.35);
@@ -1086,7 +1092,6 @@ body:has(> .container > .ur) > .container { width: 100vw; height: 100vh; }
 .wg.portrait .wg-dl { flex: 0 0 22%; flex-direction: column; align-items: flex-start; gap: 0; }
 .wg.portrait .wg-r { min-height: 0; }
 .wg.portrait .wg-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: calc(var(--u) * 1); }
-.hf.portrait .hf-txt em { display: none; }
 
 /* ===================== Ruhiges Bild (seit 1.57, Taste C): Tageskunst + Wetterkarte unten links ===================== */
 body:has(> .container > .ru) { padding: 0 !important; margin: 0 !important; }

@@ -7,7 +7,7 @@ installierte Pakete zählen nicht, unbrauchbare Ausgabe = unbekannt statt „0�
 Neustart (gleiche Art, neuere Version, ABI-Nummer, fremde Kernelarten, Hinweisdatei), Alter der Paketlisten,
 Zeilen (Einzahl, rot nur bei Sicherheit/Neustart/alten Listen), Ergebnisdatei (seit 1.55: dreimal am Tag, atomar
 geschrieben, Lesen während des Schreibens, Rückfall auf den letzten Stand), Abfrage im Hintergrund, Zusammenbau
-im Abschnitt „Updates“, Fehler werfen nie.
+im Kasten „Updates“ der Wartung (diagnose.updates).
 """
 import json
 import os
@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tagesdashboard import hilfsdaten as hd  # noqa: E402
+from tagesdashboard import diagnose, hilfsdaten as hd  # noqa: E402
 
 FAILED = []
 NOW = datetime(2026, 11, 25, 15, 41, tzinfo=ZoneInfo("Europe/Berlin"))
@@ -46,6 +46,11 @@ def check(name, condition):
     print(f"[{'ok' if condition else 'FEHLER'}] {name}")
     if not condition:
         FAILED.append(name)
+
+
+def paare(zeilen):
+    """Zeilen des Kastens „Updates“ (seit 1.119: Name und Wert) als „Name: Wert“."""
+    return [f"{x['name']}: {x['wert']}" for x in zeilen]
 
 
 def fake(answers):
@@ -125,15 +130,14 @@ check("Müll in der Ausgabe stört nicht", abs(hd.listen_alter_tage(NOW, fake({"
 # ------------------------------------------------------------------------------------------ Zeilen
 z = hd.apt_zeilen({"n": 12, "sicher": 3, "neustart": "kernel", "alter": 1})
 check("Zeilen: Updates mit Sicherheit (rot) und Neustart (rot)",
-      [(x["text"], x["bad"]) for x in z] == [("Pi: 12 Updates (3 Sicherheit)", True),
-                                              ("Neustart nötig (neuer Kernel)", True)])
-check("ohne Sicherheit nicht rot", hd.apt_zeilen({"n": 5, "sicher": 0, "neustart": None, "alter": 0})[0]
-      == {"text": "Pi: 5 Updates", "bad": False})
-check("Einzahl", hd.apt_zeilen({"n": 1, "sicher": 0})[0]["text"] == "Pi: 1 Update")
-check("0 → aktuell", hd.apt_zeilen({"n": 0, "sicher": 0})[0] == {"text": "Pi: aktuell", "bad": False})
-check("alte Listen: Hinweis rot", hd.apt_zeilen({"n": 0, "alter": 12.4})[1] == {"text": "Paketlisten 12 Tage alt, Zahl unsicher", "bad": True})
+      paare(z) == ["Raspberry Pi: 12 offen", "davon Sicherheit: 3", "Neustart nötig: Kernel"]
+      and [x["bad"] for x in z] == [False, True, True])
+check("ohne Sicherheit nur eine Zeile, nicht rot", hd.apt_zeilen({"n": 5, "sicher": 0, "neustart": None, "alter": 0})
+      == [{"name": "Raspberry Pi", "wert": "5 offen", "bad": False}])
+check("0 → aktuell", hd.apt_zeilen({"n": 0, "sicher": 0})[0] == {"name": "Raspberry Pi", "wert": "aktuell", "bad": False})
+check("alte Listen: Hinweis rot", hd.apt_zeilen({"n": 0, "alter": 12.4})[1] == {"name": "Paketlisten", "wert": "12 Tage alt", "bad": True})
 check("7 Tage alt noch ohne Hinweis", len(hd.apt_zeilen({"n": 0, "alter": 7.0})) == 1)
-check("Neustart auch ohne bekannte Zahl", [x["text"] for x in hd.apt_zeilen({"n": None, "neustart": "hinweis"})] == ["Neustart nötig"])
+check("Neustart auch ohne bekannte Zahl", paare(hd.apt_zeilen({"n": None, "neustart": "hinweis"})) == ["Neustart nötig: ja"])
 check("nichts bekannt → keine Zeilen", hd.apt_zeilen({"n": None, "neustart": None, "alter": None}) == [])
 check("alte Listen ohne bekannte Zahl: kein Hinweis", hd.apt_zeilen({"n": None, "alter": 30}) == [])
 
@@ -171,12 +175,12 @@ check("Fehlschlag behält die alte Zahl und vermerkt den Versuch", (d["n"], d["s
 check("nach einem Fehlschlag in 1 Stunde wieder dran, vorher nicht",
       hd.apt_faellig(d, d["versuch"] + 3500) is False and hd.apt_faellig(d, d["versuch"] + 3700) is True)
 check("alte Zahl wird weiter angezeigt (kein „nicht ermittelt“)",
-      [x["text"] for x in hd.apt_zeilen(hd.apt_lage(NOW, bad, lambda p: None, PFAD))][0] == "Pi: 7 Updates (1 Sicherheit)")
+      paare(hd.apt_zeilen(hd.apt_lage(NOW, bad, lambda p: None, PFAD)))[:2] == ["Raspberry Pi: 7 offen", "davon Sicherheit: 1"])
 reset()
 hd.apt_anstossen(PFAD, bad)
 l = hd.apt_lage(NOW, bad, lambda p: None, PFAD)
 check("nie eine Zahl und Fehlschlag: „nicht ermittelt“ statt Schweigen",
-      l["n"] is None and l["fehler"] and [x["text"] for x in hd.apt_zeilen(l)] == ["Pi: Updates nicht ermittelt"])
+      l["n"] is None and l["fehler"] and paare(hd.apt_zeilen(l)) == ["Raspberry Pi: nicht ermittelt"])
 reset()
 check("Ausnahme in apt: Versuch trotzdem vermerkt, Sperre frei",
       hd.apt_anstossen(PFAD, lambda cmd, timeout=3: (_ for _ in ()).throw(RuntimeError("x"))) is True
@@ -185,8 +189,8 @@ check("Ausnahme in apt: Versuch trotzdem vermerkt, Sperre frei",
 # Zahl älter als 30 h → rote Zeile mit Datum
 reset()
 hd.apt_speichern(PFAD, {"v": 1, "t": time.time() - 40 * 3600, "versuch": time.time(), "ok": False, "n": 5, "sicher": 0})
-zl = [(x["text"], x["bad"]) for x in hd.apt_zeilen(hd.apt_lage(NOW, bad, lambda p: None, PFAD))]
-check("Zahl über 30 Stunden alt: Datum und Warnung", zl[0] == ("Pi: 5 Updates", False) and zl[-1][1] and zl[-1][0].startswith("Zahl vom "))
+zl = hd.apt_zeilen(hd.apt_lage(NOW, bad, lambda p: None, PFAD))
+check("Zahl über 30 Stunden alt: Datum und Warnung", paare(zl)[0] == "Raspberry Pi: 5 offen" and not zl[0]["bad"] and zl[-1]["bad"] and zl[-1]["name"] == "Zahl vom")
 
 # ------------------------------------------------------------------------------------------ Lesen beim Schreiben
 reset()
@@ -219,7 +223,7 @@ reset()
 with open(PFAD, "w") as f:
     f.write("kein json")
 check("beschädigt und nie etwas gelesen: None, kein Absturz", hd.apt_lesen(PFAD) is None)
-check("… und die Zeile fehlt einfach (Hilfsbild bleibt brauchbar)", hd.pi_updates(NOW, fake({}), lambda p: None, PFAD) == [])
+check("… und die Zeile fehlt einfach (Hilfsbild bleibt brauchbar)", hd.apt_zeilen(hd.apt_lage(NOW, fake({}), lambda p: None, PFAD)) == [])
 reset()
 check("Datei fehlt: None", hd.apt_lesen(PFAD) is None)
 
@@ -274,14 +278,14 @@ t0 = time.time()
 check("anstoßen kehrt sofort zurück", hd.apt_anstossen(PFAD, langsam) is True and time.time() - t0 < 1)
 begonnen.wait(2)
 l1 = hd.apt_lage(NOW, langsam, lambda p: None, PFAD)
-check("während der ersten Abfrage: „werden geprüft“, Zahl unbekannt",
-      l1["n"] is None and l1["laeuft"] is True and [x["text"] for x in hd.apt_zeilen(l1)] == ["Pi: Updates werden geprüft …"])
+check("während der ersten Abfrage: „wird geprüft“, Zahl unbekannt",
+      l1["n"] is None and l1["laeuft"] is True and paare(hd.apt_zeilen(l1)) == ["Raspberry Pi: wird geprüft"])
 check("zweites Anstoßen startet keine zweite Abfrage", hd.apt_anstossen(PFAD, langsam) is False)
 tor.set()
 warte_auf_ende()
 l3 = hd.apt_lage(NOW, langsam, lambda p: None, PFAD)
 check("danach steht die Zahl in der Datei und im Bild",
-      l3["n"] == 4 and not l3["laeuft"] and [x["text"] for x in hd.apt_zeilen(l3)][0] == "Pi: 4 Updates (3 Sicherheit)")
+      l3["n"] == 4 and not l3["laeuft"] and paare(hd.apt_zeilen(l3))[:2] == ["Raspberry Pi: 4 offen", "davon Sicherheit: 3"])
 
 d = datei(); d["versuch"] = time.time() - 9 * 3600; hd.apt_speichern(PFAD, d)
 tor.clear(); begonnen.clear()
@@ -289,7 +293,7 @@ hd.apt_anstossen(PFAD, langsam)
 begonnen.wait(2)
 l4 = hd.apt_lage(NOW, langsam, lambda p: None, PFAD)
 check("beim Erneuern bleibt der alte Stand sichtbar", l4["n"] == 4 and l4["laeuft"] is True
-      and [x["text"] for x in hd.apt_zeilen(l4)][0] == "Pi: 4 Updates (3 Sicherheit)")
+      and paare(hd.apt_zeilen(l4))[:2] == ["Raspberry Pi: 4 offen", "davon Sicherheit: 3"])
 tor.set()
 warte_auf_ende()
 
@@ -301,28 +305,16 @@ reset()
 reset()
 hd.apt_speichern(PFAD, {"v": 1, "t": time.time(), "versuch": time.time(), "ok": True, "n": 4, "sicher": 3})
 run = fake({"apt-get": APT, "uname": RPI, "ls": f"{RPI}\n6.6.62+rpt-rpi-v8", "find": vor(1), "systemctl": None})
-sec = {s["key"]: s for s in hd.abschnitte(NOW, [], run=run, read=lambda p: None, apt_datei=PFAD)}
-check("Abschnitt „Updates“ enthält die Pi-Zeilen auch ohne signierte Updates",
-      [x["text"] for x in sec["updates"]["lines"]] == ["Pi: 4 Updates (3 Sicherheit)", "Neustart nötig (neuer Kernel)"])
+check("Kasten „Updates“ enthält die Pi-Zeilen auch ohne signierte Updates",
+      paare(diagnose.updates(None, hd.apt_lage(NOW, run, lambda p: None, PFAD)))
+      == ["Raspberry Pi: 4 offen", "davon Sicherheit: 3", "Neustart nötig: Kernel"])
 reset()
 hd.apt_speichern(PFAD, {"v": 1, "t": time.time(), "versuch": time.time(), "ok": True, "n": 0, "sicher": 0})
 info = {"eingerichtet": True, "installiert": {"version": "1.52", "wann": "Mi 3:40"}, "bereit": None, "fremd": False}
-sec = {s["key"]: s for s in hd.abschnitte(NOW, [], update_info=info, run=fake({}), read=lambda p: None, apt_datei=PFAD)}
-check("Pi-Zeilen stehen vor den Zeilen der signierten Updates",
-      [x["text"] for x in sec["updates"]["lines"]][:2] == ["Pi: aktuell", "Installiert v1.52 · Mi 3:40"])
+upd = diagnose.updates(info, hd.apt_lage(NOW, fake({}), lambda p: None, PFAD))
+check("beides aktuell: zwei grüne Zeilen", paare(upd) == ["Dashboard: aktuell", "Raspberry Pi: aktuell"] and {x["art"] for x in upd} == {"gut"})
 reset()
-sec = {s["key"]: s for s in hd.abschnitte(NOW, [], run=fake({}), read=lambda p: None)}
-check("ohne apt und ohne Updates-Info fehlt der Abschnitt (wie in 1.52)", "updates" not in sec)
-
-
-def boom(cmd, timeout=3):
-    raise RuntimeError("kaputt")
-
-
-reset()
-check("Fehler in run werfen nie", hd.pi_updates(NOW, boom, lambda p: None, PFAD) == [])
-reset()
-check("Programm ohne timeout-Argument (alte Attrappe) wirft nie", hd.pi_updates(NOW, lambda cmd: None, lambda p: None, PFAD) == [])
+check("ohne apt und ohne Updates-Info keine Zeilen", diagnose.updates(None, hd.apt_lage(NOW, fake({}), lambda p: None, None)) == [])
 check("anstoßen mit alter Attrappe wirft nie", hd.apt_anstossen(PFAD, lambda cmd: None) in (True, False))
 warte_auf_ende()
 

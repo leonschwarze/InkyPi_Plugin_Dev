@@ -13,6 +13,11 @@ device.json (STATE_FILE), die der Dienst schreibt und dieses Modul liest:
               bliebe unsichtbar.
   hilfe_bis   Unix-Zeit, bis zu der das Hilfsbild (Taste D) stehen soll; 0 oder in der Vergangenheit =
               kein Hilfsbild.
+  protokoll_bis  dasselbe für das Protokoll (seit 1.119: Taste B, während das Hilfsbild steht). Dazu gehören
+              protokoll_filter „alle“ | „warn“, protokoll_seite 1, 2, … (1 = neueste) und protokoll_ab, die
+              Unix-Zeit des Öffnens: Gezeigt werden nur Zeilen bis dahin, sonst verschöbe jeder Tastendruck
+              (der selbst Zeilen schreibt) die Seiten beim Blättern.
+  dienst      Version des Tasten-Dienstes (seit Dienst 1.6); ältere Dienste kennen das Protokoll nicht.
   wetter_bis  dasselbe für die Seite „Wetter groß“ (Taste B, seit 1.56).
   weiter_bis  dasselbe für die Seite „Weiter“ (Taste C kurz, seit 1.64).
   ruhig_bis   dasselbe für das ruhige Bild, die Tageskunst mit Wetterkarte (Taste C, seit 1.57); seit 1.58 ohne Ablauf (zehn Jahre).
@@ -40,8 +45,10 @@ HILFE_SEKUNDEN = 180   # so lange steht das Hilfsbild (der Dienst setzt hilfe_bi
                        # Zeichnen und Display brauchen davon etwa eine Minute – zu sehen ist es rund zwei
 WETTER_SEKUNDEN = 180  # ebenso für die Wetterseite (Taste B, seit 1.56); muss zu tasten.WETTER_SEKUNDEN passen
 WEITER_SEKUNDEN = 180  # ebenso für die Seite „Weiter“ (Taste C kurz, seit 1.64); muss zu tasten.WEITER_SEKUNDEN passen
+PROTOKOLL_SEKUNDEN = 180   # ebenso für das Protokoll (seit 1.119); jeder Druck darin zählt neu; muss zu tasten.PROTOKOLL_SEKUNDEN passen
+PROTOKOLL_DIENST = (1, 6)  # ab dieser Version öffnet der Tasten-Dienst das Protokoll
 RUHIG_SEKUNDEN = 10 * 365 * 86400   # das ruhige Bild (Taste C) hat kein Ende, bis C noch einmal gedrückt wird (seit 1.58); muss zu tasten.RUHIG_SEKUNDEN passen
-SEITEN = [("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("weiter_bis", "weiter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
+SEITEN = [("protokoll_bis", "protokoll"), ("hilfe_bis", "hilfe"), ("wetter_bis", "wetter"), ("weiter_bis", "weiter"), ("ruhig_bis", "ruhig")]   # Schlüssel in der Datei -> Seite; Rangfolge: die erste laufende gewinnt
 LANG_SEKUNDEN = 5      # so lange hält man eine Taste für den langen Druck (seit 1.56); muss zu tasten.LANG_SEKUNDEN passen
 
 _seen_neu = None       # zuletzt gesehener Zähler (Modulspeicher; nach einem Neustart zählt der erste Blick als neu)
@@ -75,7 +82,7 @@ def _bis(state, key, now):
 def pruefen(path, now, night=False):
     """Was haben die Tasten dem Dashboard aufgetragen? -> (seite, frisch)   (seit 1.56)
 
-    seite     None (normales Bild), "hilfe" (Taste D), "wetter" (Taste B) oder "ruhig" (Taste C, seit 1.57) – nie im
+    seite     None (normales Bild), "protokoll" (B im Hilfsbild, seit 1.119), "hilfe" (Taste D), "wetter" (Taste B) oder "ruhig" (Taste C, seit 1.57) – nie im
               Nachtbild
     frisch    Bild-Caches diesmal überspringen (neuer Zähler, oder eine Seite ist gerade vorbei)
 
@@ -96,6 +103,23 @@ def pruefen(path, now, night=False):
         _hilfe_war = False
         frisch = frisch or not night   # nach einer Seite einmal frisch zeichnen – nachts gilt wie immer der Cache
     return None, frisch
+
+
+def protokoll_wunsch(path):
+    """Was das Protokoll zeigen soll: {"filter": "alle" | "warn", "seite": ab 1, "ab": Unix-Zeit oder None}."""
+    state = load(path)
+    seite, ab = state.get("protokoll_seite"), state.get("protokoll_ab")
+    zahl = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    return {"filter": "warn" if state.get("protokoll_filter") == "warn" else "alle",
+            "seite": max(1, int(seite)) if zahl(seite) else 1, "ab": ab if zahl(ab) and ab > 0 else None}
+
+
+def protokoll_moeglich(path):
+    """Kennt der laufende Tasten-Dienst das Protokoll? Sonst stünde auf der Tastenleiste etwas Falsches."""
+    try:
+        return tuple(int(x) for x in str(load(path).get("dienst") or "").split(".")) >= PROTOKOLL_DIENST
+    except ValueError:
+        return False
 
 
 def check(path, now, night=False):
@@ -131,51 +155,3 @@ def reset():
     """Nur für Tests: Modulspeicher zurücksetzen."""
     global _seen_neu, _hilfe_war, _last_draw
     _seen_neu, _hilfe_war, _last_draw = None, False, None
-
-
-KEYS = [
-    # (Buchstabe, Titel, Zusatz, Titel bei langem Druck) – Titel None = nicht belegt
-    ("A", "Neu zeichnen", f"Holt frische Daten, dauert etwa eine Minute. {LANG_SEKUNDEN} s halten: Update jetzt", "Update"),
-    ("B", "Wetter groß", f"Noch einmal drücken schließt es, sonst nach {WETTER_SEKUNDEN // 60} Minuten", None),
-    ("C", "Abfahrt", f"Verbindungen zu deinen Haltestellen und wann es weitergeht. Noch einmal drücken schließt sie, sonst nach {WEITER_SEKUNDEN // 60} Minuten. {LANG_SEKUNDEN} s halten: ruhiges Bild", "Ruhiges Bild"),
-    ("D", "Diese Hilfe", f"Noch einmal drücken schließt sie, sonst nach {HILFE_SEKUNDEN // 60} Minuten. {LANG_SEKUNDEN} s halten: Pi herunterfahren", "Ausschalten"),
-]
-
-
-MAX_LANG = 3     # bis zu so vielen Problemen steht die ausführliche Zeile („Kalender 3× weg (1 Std. 20 min, …)“)
-MAX_ZEILEN = 4   # darüber nur noch die Kurzformen, höchstens so viele, dann „+ N weitere“
-
-
-def pi_lines(pi_parts):
-    """Zeilen des Kastens „Zustand des Pi“ aus pizustand.parts(): Probleme zuerst, dann die Fakten (online, Temperatur,
-    Speicher). Das Hilfsbild hat viel weniger Platz als die Fußzeile der Wochenvorschau und kürzt deshalb nicht
-    mit Auslassungspunkten, sondern nimmt bei vielen Problemen die Kurzform und zählt den Rest."""
-    parts = pi_parts or []
-    problems = [p for p in parts if p.get("kind") == "problem"]
-    facts = [p["text"] for p in parts if p.get("kind") != "problem"]
-    if len(problems) <= MAX_LANG:
-        return [p["text"] for p in problems] + facts
-    lines = [p.get("short") or p["text"] for p in problems[:MAX_ZEILEN]]
-    if len(problems) > MAX_ZEILEN:
-        lines.append(f"+ {len(problems) - MAX_ZEILEN} weitere")
-    return lines + facts
-
-
-def build(version, now, pi_parts, night_text=None):
-    """Alles, was das Template fürs Hilfsbild braucht."""
-    return {
-        "tasten": [{"letter": k, "title": t, "sub": s, "lang": lg} for k, t, s, lg in KEYS],
-        "lang_s": LANG_SEKUNDEN,
-        "version": version or "",
-        "stand": f"{now.hour}:{now.minute:02d}",
-        "pi": pi_lines(pi_parts),
-        "night_text": night_text,
-    }
-
-
-def night_text(night_win):
-    """„Im Nachtbild (23:00–6:00 Uhr) ruhen die Tasten.“ – leer, wenn es kein Nachtbild gibt."""
-    if not night_win:
-        return None
-    a, b = night_win
-    return f"Im Nachtbild ({a.hour}:{a.minute:02d}–{b.hour}:{b.minute:02d} Uhr) ruhen die Tasten."

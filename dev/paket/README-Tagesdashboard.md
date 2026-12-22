@@ -94,7 +94,7 @@ Eine kleine **Katze** wählt bei jeder Aktualisierung einen anderen Platz und pa
 
 ### Mit dem Zusatzdienst „Tasten“
 
-Hilfsbild (D), Neuzeichnen (A), Wetterseite (B), Abfahrtsseite (C kurz) und ruhiges Bild „Tageskunst“ (C lang). Lange Drücke starten Update (A) und Herunterfahren (D). Siehe die README des Tasten-Pakets.
+Wartung „Systemdiagnose“ mit Protokoll (D, dann B), Neuzeichnen (A), Wetterseite (B), Abfahrtsseite (C kurz) und ruhiges Bild „Tageskunst“ (C lang). Lange Drücke starten Update (A) und Herunterfahren (D). Siehe die README des Tasten-Pakets.
 
 ## Voraussetzungen
 
@@ -170,9 +170,11 @@ Mit dem Zusatzdienst **Tasten** (eigenes Paket):
 | A | Sofort neu zeichnen, ohne Cache | Update jetzt |
 | B | Wetterseite „Wetter groß“ | – |
 | C | Seite „Abfahrt“ | Ruhiges Bild „Tageskunst“ |
-| D | Hilfsbild „Wartung“ | Pi herunterfahren |
+| D | Wartung „Systemdiagnose“: Hardware, Selbsttest, Updates, letzter Fehler, Adresse der Weboberfläche | Pi herunterfahren |
 
-Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), das Hilfsbild nach 3 Minuten. Nachts tun die Tasten nichts. Ohne den Zusatzdienst zeichnet das Dashboard wie gewohnt.
+In der Wartung öffnet **B** das **Protokoll** (Tasten-Dienst ab 1.6): die Zeilen von InkyPi und dem Tasten-Dienst der letzten 24 Stunden. Dort wechselt B zwischen „Alles“ und „Warnungen/Fehler“, C blättert zu älteren Zeilen, D führt zurück. Unten im Bild steht immer, was die Tasten gerade tun. Das Protokoll blendet nichts aus, auch keine Orte und Adressen. Wer das Display an einem öffentlichen Platz aufhängt, sollte das wissen.
+
+Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), Wartung und Protokoll nach 3 Minuten. Nachts tun die Tasten nichts. Ohne den Zusatzdienst zeichnet das Dashboard wie gewohnt.
 
 ## Signierte Updates
 
@@ -216,6 +218,8 @@ Eine Seite endet mit erneutem Druck derselben Taste (oder A/B/C/D), das Hilfsbil
 | Sonntagscomic | [xkcd](https://xkcd.com) (CC BY-NC 2.5, Randall Munroe) | nein |
 | Sternschnuppen | International Meteor Organization (feste Tabelle) | nein |
 
+Wartung und Protokoll nutzen die mitgelieferte Schrift DejaVu Sans Mono (freie Lizenz, siehe `tagesdashboard/render/fonts/DejaVu-LICENSE.txt`).
+
 Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen und müssen nach ihrem Ende aufgefrischt werden. Luftqualität: „Umweltbundesamt mit Daten der Messnetze der Länder und des Bundes“.
 
 ## Fehlersuche
@@ -223,7 +227,7 @@ Mondfinsternisse und helle Planeten stammen aus von Hand recherchierten Tabellen
 | Beobachtung | Hinweis |
 |---|---|
 | Roter Punkt im Kopf | Datenquelle nicht erreichbar; Name steht daneben, nach etwa 2 Stunden mit Uhrzeit |
-| Bild ändert sich nicht | Das Dashboard zeichnet nur im eingestellten Abstand neu (Abschnitt „Aktualisierung“); Hilfsbild (D) zeigt letzte und nächste Zeichnung |
+| Bild ändert sich nicht | Das Dashboard zeichnet nur im eingestellten Abstand neu (Abschnitt „Aktualisierung“); die Wartung (D) zeigt letzte und nächste Zeichnung |
 | Neue Nextcloud-Adresse wird nicht angenommen | Erst speichern, dann aktualisieren; nach einem Umzug `sudo rm /usr/local/inkypi/src/config/nextcloud_pin.json` und neu speichern |
 | Seite „Abfahrt“ ohne Kartenausschnitt | Kacheln nicht ladbar: `journalctl -u inkypi.service | grep Kachel`; der Pi braucht Zugriff auf `tile.openstreetmap.org`; geladene Kacheln liegen 30 Tage in `kartenkacheln/` |
 | Hauptbild erscheint langsam | Zeiten im Log: `journalctl -u inkypi.service \| grep "Dashboard: Zeiten"` (Daten = Netz, Bild, Farbwandlung) |
@@ -269,6 +273,7 @@ Alle Bilder in `docs/` entstehen mit simulierten Daten (Beispieltermine, Beispie
 | `stadt_*`, `gipfel_*`, `schnee_nacht_*`, `pegel_*`, `iss_*`, `polarlicht_*` | Nachtbild-Varianten |
 | `katze_*`, `gaeste_*` | Katze: Posen, Anlässe, Gäste |
 | `status_*` | Statusanzeige |
+| `wartung_*`, `protokoll_*` | Wartung „Systemdiagnose“ und Protokoll |
 | `nachrichten-frankreich_*` | Morgen-Schlagzeilen |
 
 Ältere Bilder zeigen noch frühere Stände (z. B. breiteren Rand vor 1.48).

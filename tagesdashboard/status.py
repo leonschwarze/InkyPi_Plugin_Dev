@@ -137,6 +137,12 @@ def snapshot():
     return {src: (st["since"], st["last"]) for src, st in _state.items()}
 
 
+def uebersicht():
+    """[(Quelle, Ausfall seit oder None)] der letzten Runde – für den Selbsttest der Wartungsseite (seit 1.119).
+    Quellen, die gerade nicht gebraucht werden (z. B. der Zug außerhalb des Fensters), fehlen: Über sie weiß niemand etwas."""
+    return [(src, _state[src]["since"] if src in _state else None) for src in _used]
+
+
 def reset():
     """Alles vergessen (Tests)."""
     _events.clear()

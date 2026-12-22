@@ -10,8 +10,12 @@ Belegung (kurz = unter 1 s, lang = 5 s halten):
   B  kurz  Wetterseite        – „Wetter groß“ (Dashboard, seit 1.56); noch einmal B schließt sie, sonst nach 3 Minuten
   C  kurz  Seite Abfahrt      – Verbindungen von zu Hause zu festen Haltestellen und Aufbruchzeiten (Dashboard, seit 1.64 / Tasten 1.5); noch einmal C schließt sie, sonst nach 3 Minuten
      lang  Ruhiges Bild       – Tageskunst mit Wetterkarte (Dashboard, seit 1.57); noch einmal C lang schließt es, ebenso der Beginn des Nachtbilds (kein Zeitablauf)
-  D  kurz  Hilfsbild          – Belegung, Version, Zustand des Pi; noch einmal D schließt es, sonst nach 3 Minuten
+  D  kurz  Wartung            – Systemdiagnose: Hardware, Selbsttest, Updates; noch einmal D schließt sie, sonst nach 3 Minuten
      lang  Ausschalten        – `systemctl poweroff` (das Ausschaltbild zeigt dann „Bis bald“); die LED bleibt an
+Solange die Wartung offen ist, führt B kurz ins Protokoll (seit 1.6, braucht Dashboard 1.119): die Zeilen aus dem
+Journal. Dort wechselt B den Filter (alles / nur Warnungen und Fehler), C blättert zu älteren Zeilen, D geht zurück
+zur Wartung, A zeichnet neu und schließt. Jeder Druck gibt wieder 3 Minuten. Was die Tasten gerade tun, steht unten
+im Bild.
 Der lange Druck (seit 1.1): Wer eine Taste länger als 1 s hält, bei dem blinkt die LED – das heißt „langer Druck
 läuft“. Loslassen vor 5 s bricht ab (es passiert nichts); nach 5 s löst die Aktion aus, noch bevor man loslässt.
 Nachts (im Nachtbild des Dashboards) tun die Tasten nichts, auch nicht lang.
@@ -49,7 +53,7 @@ import urllib.request
 from datetime import datetime, timedelta, time as dtime
 from pathlib import Path
 
-VERSION = "1.5"
+VERSION = "1.6"
 INKYPI = Path("/usr/local/inkypi")
 DEVICE_JSON = INKYPI / "src" / "config" / "device.json"
 STATE_FILE = DEVICE_JSON.with_name("tasten_zustand.json")   # muss zu hilfsbild.STATE_FILE im Dashboard passen
@@ -61,6 +65,7 @@ PINS = {"A": 5, "B": 6, "C": 16, "D": 24}   # BCM-Nummern, von oben nach unten (
 LED_PIN = 13                                # LED des Boards (Pimoroni-Beispiel: an, solange das Display arbeitet)
 DEBOUNCE_MS = 20                            # Kontaktprellen
 HILFE_SEKUNDEN = 180                        # muss zu hilfsbild.HILFE_SEKUNDEN im Dashboard passen
+PROTOKOLL_SEKUNDEN = 180                    # ebenso hilfsbild.PROTOKOLL_SEKUNDEN (Protokoll der Wartung, seit 1.6)
 WETTER_SEKUNDEN = 180                       # ebenso hilfsbild.WETTER_SEKUNDEN (Wetterseite, Taste B, seit 1.1)
 WEITER_SEKUNDEN = 180                       # ebenso hilfsbild.WEITER_SEKUNDEN (Seite „Weiter“, Taste C kurz, seit 1.5)
 RUHIG_SEKUNDEN = 10 * 365 * 86400               # „ohne Ende“ (zehn Jahre): das ruhige Bild (Taste C) bleibt, bis C noch einmal gedrückt wird (seit 1.3); ebenso hilfsbild.RUHIG_SEKUNDEN
@@ -212,7 +217,8 @@ def _http(url, data=None, timeout=10):
 
 
 SEITEN = {  # Schlüssel in der Zustandsdatei -> (Name im Protokoll und im Rückgabewort, Dauer in s)
-    "hilfe_bis": ("hilfe", "Hilfsbild", lambda: HILFE_SEKUNDEN),
+    "hilfe_bis": ("hilfe", "Wartung", lambda: HILFE_SEKUNDEN),
+    "protokoll_bis": ("protokoll", "Protokoll", lambda: PROTOKOLL_SEKUNDEN),   # seit 1.6, nur aus der Wartung heraus
     "wetter_bis": ("wetter", "Wetterseite", lambda: WETTER_SEKUNDEN),
     "weiter_bis": ("weiter", "Seite Abfahrt", lambda: WEITER_SEKUNDEN),
     "ruhig_bis": ("ruhig", "Ruhiges Bild", lambda: RUHIG_SEKUNDEN),
@@ -222,6 +228,10 @@ BELEGUNG = {   # (Taste, lang?) -> Aktion; alles andere ist nicht belegt
     ("B", False): "wetter",
     ("C", False): "weiter", ("C", True): "ruhig",   # seit 1.5: C kurz = Weiter, C lang = ruhiges Bild
     ("D", False): "hilfe", ("D", True): "ausschalten",
+}
+KONTEXT = {    # offene Seite -> was ein kurzer Druck dort stattdessen tut (seit 1.6); alles andere wie in BELEGUNG
+    "hilfe_bis": {"B": "protokoll"},
+    "protokoll_bis": {"B": "filter", "C": "aelter", "D": "hilfe"},
 }
 
 
@@ -248,7 +258,7 @@ class Dienst:
 
     @property
     def help_end(self):
-        """Ende des Hilfsbilds (wie bis 1.0; die Wetterseite hat `ends["wetter_bis"]`)."""
+        """Ende der Wartung (wie bis 1.0; die Wetterseite hat `ends["wetter_bis"]`)."""
         return self.ends["hilfe_bis"]
 
     @help_end.setter
@@ -262,6 +272,7 @@ class Dienst:
     def _set_state(self, **changes):
         state = read_state(self.state_path)
         state["v"] = 1
+        state["dienst"] = VERSION   # daran erkennt das Dashboard, ob es „B Protokoll“ anbieten darf (seit 1.6)
         state.update(changes)
         write_state(state, self.state_path)
         return state
@@ -307,7 +318,7 @@ class Dienst:
     def press(self, letter, lang=False):
         """Aktion einer Taste (lang = 5 s gehalten). Gibt ein Stichwort zurück (fürs Protokoll und die Tests):
         „neu“, „hilfe-auf“, „hilfe-zu“, „wetter-auf“, „wetter-zu“, „weiter-auf“, „weiter-zu“, „ruhig-auf“, „ruhig-zu“, „update“, „update-laeuft“, „kein-update“, „aus“,
-        „nacht“, „frei“, „keine-playlist“, „kein-dashboard“, „fehler“."""
+        „protokoll-auf“, „protokoll-filter“, „protokoll-aelter“, „nacht“, „frei“, „keine-playlist“, „kein-dashboard“, „fehler“."""
         art = "lang" if lang else "kurz"
         aktion = BELEGUNG.get((letter, bool(lang)))
         if not aktion:
@@ -323,6 +334,9 @@ class Dienst:
         if dash and is_night(dash[3], now):   # ohne Dashboard gibt es kein Nachtbild, an dem man sich richten könnte
             log(f"Taste {letter} ({art}): Nachtbild – nichts getan")
             return "nacht"
+        aktion = aktion if lang else self._kontext(letter, aktion)
+        if aktion in ("protokoll", "filter", "aelter"):
+            return self._protokoll(aktion, dash)
         if aktion == "neu":
             return self._neu(device, now)
         if aktion == "update":
@@ -330,6 +344,43 @@ class Dienst:
         if aktion == "ausschalten":
             return self._ausschalten()
         return self._seite(f"{aktion}_bis", dash)  # „hilfe“ -> hilfe_bis, „wetter“ -> wetter_bis, „ruhig“ -> ruhig_bis
+
+    def _kontext(self, letter, aktion):
+        """Auf manchen Seiten tut ein kurzer Druck etwas anderes als sonst (KONTEXT)."""
+        for key, tasten in KONTEXT.items():
+            if self.ends[key] and self.ends[key] > self.clock():
+                return tasten.get(letter, aktion)
+        return aktion
+
+    def _protokoll(self, aktion, dash):
+        """Protokoll der Wartung: öffnen, Filter wechseln oder zu älteren Zeilen blättern (seit 1.6).
+
+        `protokoll_ab` hält den Zeitpunkt des Öffnens fest: Das Dashboard zeigt nur Zeilen bis dahin. Sonst rückten
+        beim Blättern ständig neue nach (jeder Druck schreibt selbst welche), und Seite 2 finge jedes Mal woanders an.
+        Die Seitenzahl zählt einfach hoch; wie viele Seiten es gibt, weiß nur das Dashboard (es fängt danach vorn an)."""
+        if not dash or not dash[4]:
+            log("Protokoll: kein Dashboard in der aktiven Playlist – keine Seite")
+            return "kein-dashboard"
+        now_ts = self.clock()
+        alt = read_state(self.state_path)
+        filter_, seite, ab = alt.get("protokoll_filter"), alt.get("protokoll_seite"), alt.get("protokoll_ab")
+        filter_ = filter_ if filter_ in ("alle", "warn") else "alle"
+        seite = seite if isinstance(seite, int) and not isinstance(seite, bool) and seite > 0 else 1
+        if aktion == "protokoll":
+            filter_, seite, ab = "alle", 1, now_ts
+        elif aktion == "filter":
+            filter_, seite = "warn" if filter_ == "alle" else "alle", 1
+        else:
+            seite += 1
+        changes = self._seiten_zu()
+        self.ends["protokoll_bis"] = changes["protokoll_bis"] = now_ts + PROTOKOLL_SEKUNDEN
+        self._set_state(**changes, protokoll_filter=filter_, protokoll_seite=seite, protokoll_ab=ab)
+        log(f"Protokoll: {'nur Warnungen und Fehler' if filter_ == 'warn' else 'alles'}, Seite {seite}")
+        if not self._display(*dash[:3]):
+            self.ends["protokoll_bis"] = None
+            self._set_state(protokoll_bis=0)
+            return "fehler"
+        return {"protokoll": "protokoll-auf", "filter": "protokoll-filter", "aelter": "protokoll-aelter"}[aktion]
 
     def _neu(self, device, now):
         target = active_instance(device, now)
@@ -342,7 +393,7 @@ class Dienst:
         return "neu" if self._display(playlist, plugin_id, name) else "fehler"
 
     def _seite(self, key, dash):
-        """Hilfsbild (Taste D) oder Wetterseite (Taste B): auf, wenn zu; zu, wenn schon offen. Es steht nur eine."""
+        """Wartung (Taste D) oder Wetterseite (Taste B): auf, wenn zu; zu, wenn schon offen. Es steht nur eine."""
         wort, titel, dauer = SEITEN[key]
         if not dash or not dash[4]:
             log(f"{titel}: kein Dashboard in der aktiven Playlist – keine Seite")
@@ -409,7 +460,7 @@ class Dienst:
 
     # -- Zeit
     def due(self):
-        """Fällige Arbeit ohne Tastendruck: Eine Seite (Hilfsbild, Wetter) ist abgelaufen → das Dashboard einmal frisch
+        """Fällige Arbeit ohne Tastendruck: Eine Seite (Wartung, Wetter) ist abgelaufen → das Dashboard einmal frisch
         zeichnen. Der Zeitpunkt sitzt in der Zustandsdatei; hier muss nur noch jemand InkyPi anstoßen."""
         now_ts = self.clock()
         if self.ends.get("ruhig_bis"):   # das ruhige Bild hat kein Ablaufdatum – aber die Nacht beendet es (seit 1.4)
@@ -608,7 +659,7 @@ def run(dienst_factory=Dienst, mono=time.monotonic):
         halter.vergessen()
 
     log(f"Tasten {VERSION}: A=GPIO {PINS['A']} neu zeichnen/Update, B=GPIO {PINS['B']} Wetter, "
-        f"C=GPIO {PINS['C']} Weiter/ruhiges Bild, D=GPIO {PINS['D']} Hilfsbild/Ausschalten – bereit")
+        f"C=GPIO {PINS['C']} Weiter/ruhiges Bild, D=GPIO {PINS['D']} Wartung/Ausschalten – bereit")
     try:
         while not stop:
             timeout = POLL

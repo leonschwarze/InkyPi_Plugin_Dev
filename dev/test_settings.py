@@ -484,6 +484,14 @@ DB_CASES.update({
     "v40 Trocken ankommen an": {**_V39, "cfgVersion": "40", "tripDry": "true"},
 })
 
+_V40 = {**_V39, "cfgVersion": "40", "tripDry": "true"}
+# 1.115: Geschenkte Minuten (cfgVersion 41) – bei v40 unbekannt, also Standard an; bei v41 abgewählt = aus
+DB_CASES.update({
+    "v40 Geschenkte Minuten noch unbekannt": dict(_V40),
+    "v41 Geschenkte Minuten aus": {**_V40, "cfgVersion": "41", "trainGift": None},
+    "v41 Geschenkte Minuten an": {**_V40, "cfgVersion": "41", "trainGift": "true"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

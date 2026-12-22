@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="40" />
+<input type="hidden" name="cfgVersion" value="41" />
 
 <div class="st">
 
@@ -290,6 +290,7 @@
                     <div class="st-hint">Quelle ist die Fahrplanauskunft des VRR (Open Service, ganz NRW). Gezeigt werden Meldungen zu deiner Linie, die einen Bahnhof oder eine Stadt auf dem Weg deines Zuges bis zum Ausstieg nennen – auch vor deinem Einstieg (z. B. Koblenz–Remagen). Abschnitte hinter dem Ausstieg und gleichnamige Linien anderswo bleiben draußen. Die Zeile mit dem Gleis-Symbol ist eine Vorwarnung und immer gelb; rot wird es erst, wenn die Bahn den Zug selbst als verspätet meldet. „Störung beendet“ steht eine Stunde lang da. Der Ausstieg muss eingetragen sein.</div>
                 </details>
             </div>
+            <label class="st-check"><input type="checkbox" class="db-check" name="trainGift" value="true" data-default="true" data-since="41"><span>Geschenkte Minuten: bei sicherer Verspätung später losgehen <span class="st-note">die Zugkarte nennt „Los erst 7:57 statt 7:43“ (Weg mit dem Rad zum Bahnhof, 5 min Puffer; erst ab 6 min Verspätung, 3 min bleiben als Reserve)</span></span></label>
             <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanB" value="true" data-default="true" data-since="34"><span>Plan B zeigen, wenn der Zug wackelt: Ausweichverbindung von zu Hause, ICE hervorgehoben</span></label>
             <div class="st-sub" data-parent="trainPlanB">
                 <label class="st-check"><input type="checkbox" class="db-check" name="trainPlanBQr" value="true" data-default="true" data-since="35"><span>QR-Code unter Plan B: öffnet die Verbindungssuche der Bahn (DB Navigator) mit Start, Ziel und Abfahrt der ersten Zeile</span></label>

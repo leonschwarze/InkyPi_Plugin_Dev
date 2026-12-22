@@ -612,6 +612,8 @@
             {%- else %}an {{ arr.name }} {% if arr.delay >= 5 %}<span class="tr-new">{{ arr.actual }}</span>{% else %}{{ arr.actual }}{% endif %}{% if arr.delay and arr.delay < 5 %} (+{{ arr.delay }}){% endif %}{% if arr.platform_changed %} · <span class="tr-pl changed">Gleis {{ arr.platform }}</span>{% endif %}{% endif -%}
           </div>
           {% endif %}
+          {# Geschenkte Minuten (seit 1.115): später losgehen, weil der Zug sicher verspätet ist #}
+          {% if train.gift %}<div class="tr-sub tr-gift">{{ train.gift }}</div>{% endif %}
           {# Zugbilanz (seit 1.114): nur bei Auffälligkeit, z. B. „Di oft spät · meist +9 min“ #}
           {% if train.bilanz %}<div class="tr-sub tr-bil">{{ train.bilanz }}</div>{% endif %}
           {# Folgezüge (seit 1.101): die nächsten Züge derselben Linie, rot bei Verspätung ab 5 Minuten #}

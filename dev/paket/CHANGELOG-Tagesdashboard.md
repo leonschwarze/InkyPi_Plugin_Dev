@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.115] – Geschenkte Minuten
+### FEATURE
+- Ist der Pendelzug sicher verspätet, nennt die Zugkarte eine spätere Zeit zum Losgehen: „Los erst 7:58 statt 7:54“ in Grün. Sie gilt ab 6 Minuten Verspätung, 3 Minuten bleiben als Reserve, falls der Zug wieder aufholt. Der Weg zum Bahnhof wird beim festen Zug mit dem Rad gerechnet (Radroute, sonst Luftlinie), plus 5 Minuten Puffer; bei Zugfahrten aus dem Kalender gilt der Weg, der schon fürs Zugfenster berechnet wurde. Holt der Zug auf, springt die Zeit beim nächsten Zeichnen zurück. Bei Ausfall, Teilausfall und Plan B erscheint die Zeile nicht (Einstellungen → Zug → „Geschenkte Minuten“).
+### UPGRADE
+- `cfgVersion` 41 (neuer Schalter, Standard an). Neu speichern ist nicht nötig. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.114] – Zugbilanz in der Zugkarte
 ### FEATURE
 - Die Zugkarte nennt eine Auffälligkeit aus den gesammelten Tagen, zum Beispiel „Di oft spät · meist +9 min“ in Rot. Sie erscheint nur, wenn mindestens 3 der letzten 8 gleichen Wochentage spät (ab 5 min) oder ausgefallen waren, und erst ab 5 Vergleichstagen; Sperrtage zählen nicht mit. Sonst bleibt die Karte unverändert.

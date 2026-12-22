@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken, geschenkt)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken)
+                                        planb, streckenlage, sperrung, protokoll, parallel, zugbilanz, trocken, geschenkt)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -270,6 +270,7 @@ DEFAULTS = {
     "kurzEnabled": "true",      # Kurz raus: Lücke zwischen zwei Terminen bei gutem Wetter (seit cfgVersion 37)
     "umschwungEnabled": "true",  # Wetterumschwung-Karte eine Stunde vorher (seit cfgVersion 38)
     "tripDry": "true",          # Trocken ankommen: Radar + Anfahrt, früher losgehen (seit cfgVersion 40)
+    "trainGift": "true",        # Geschenkte Minuten: bei sicherer Zugverspätung später losgehen (seit cfgVersion 41)
     "verboseLog": "false",       # ausführliches Protokoll der Entscheidungen im Journal (seit cfgVersion 39)
     "iceEnabled": "true",
     "polarEnabled": "true",
@@ -327,8 +328,9 @@ SINCE_VERSION["trainClosure"] = 36
 SINCE_VERSION["kurzEnabled"] = 37
 SINCE_VERSION["umschwungEnabled"] = 38
 SINCE_VERSION["tripDry"] = 40
+SINCE_VERSION["trainGift"] = 41
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 40  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 41  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -1004,6 +1006,25 @@ class Tagesdashboard(BasePlugin):
         elif closure_hit and mode == "normal":
             # Vorabend oder früher Morgen, noch kein Zugfenster: nur die Karte zur Sperrung
             params["planb"] = self.closure_plan(closure_hit, now, tz, None, settings, flag, device_config)
+        # ---- Geschenkte Minuten (seit 1.115): sichere Verspätung schiebt auch die Zeit zum Losgehen nach hinten ----
+        if train_now and mode == "normal" and flag("trainGift") and params.get("train") and not params.get("planb"):
+            try:
+                tr = params["train"]
+                if tr.get("state") == "late" and int(tr.get("delay") or 0) >= geschenkt.MIN_DELAY:
+                    planned_dep = bahn.planned_time(train_run, now, tz)
+                    if fahrt:   # Kalenderfahrt: der Weg zum Abfahrtsbahnhof steht schon fürs Zugfenster fest
+                        walk, buf = fahrt.get("walk"), reise_cfg["buffer"]
+                    else:       # fester Pendelzug: im Regelfall mit dem Rad zum Bahnhof
+                        got = geschenkt.bike_to_station(train_run.get("station"), self.home_position(settings),
+                                                        planned_dep - timedelta(minutes=geschenkt.BUFFER_MIN), tz)
+                        walk, buf = (got[0] if got else None), geschenkt.BUFFER_MIN
+                    gift = geschenkt.hint(tr, planned_dep, walk, now, buf)
+                    if gift:
+                        tr["gift"] = geschenkt.text(gift)
+                        logger.info("Geschenkte Minuten: %d min (Los %s statt %s, Verspätung +%d)", gift["gift"],
+                                    geschenkt.hm(gift["go"]), geschenkt.hm(gift["was"]), tr["delay"])
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.exception("Geschenkte Minuten nicht berechnet")
         # ---- Sperrung vorbei (seit 1.100): gemerkte Sperrung, grüne Karte am ersten Pendeltag danach ----
         if flag("trainClosure") and mode == "normal":
             try:

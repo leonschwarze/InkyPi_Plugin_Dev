@@ -1201,3 +1201,7 @@ text.wr-bl { font-family: "Jost", sans-serif; font-weight: 600; font-size: 15px;
 .pb-port .pb-qrbox { grid-column: 2; grid-row: 3 / span 6; align-self: center; }
 .pb-port > .pb-rights { width: auto; }
 .pb-port .pb-gohead { margin-top: calc(var(--u) * 0.4); }
+
+/* Zugbilanz (seit 1.114): rot wie eine Verspätung, nur bei Auffälligkeit */
+.tr-bil { margin-top: 0.3em; color: #E3001B; }
+.train.has-alerts .tr-bil, .train.st-cancelled .tr-bil { margin-top: 0.2em; }

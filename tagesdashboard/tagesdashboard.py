@@ -973,6 +973,11 @@ class Tagesdashboard(BasePlugin):
             params["train"] = jobs.holen("Zug")
             zugbilanz.record(zugbilanz.path(device_config), train_run, bahn.planned_time(train_run, now, tz), now,
                              params["train"], closure=bool(closure_hit))   # stilles Mitschreiben (seit 1.112)
+            try:   # Erfahrungswert (seit 1.114): nur bei Auffälligkeit, sonst bleibt die Karte wie sie war
+                params["train"]["bilanz"] = zugbilanz.note(zugbilanz.stats(
+                    zugbilanz.path(device_config), train_run, bahn.planned_time(train_run, now, tz), now.date()))
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.info("Zugbilanz: Auswertung fehlgeschlagen")
             closure_card = (self.closure_plan(closure_hit, now, tz, params["train"], settings, flag, device_config)
                             if closure_hit and mode == "normal" else None)
             if closure_card:

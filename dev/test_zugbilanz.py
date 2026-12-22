@@ -63,6 +63,11 @@ dt = base + timedelta(weeks=5); run((dt.year, dt.month, dt.day), "7:52", 10, 10)
 check("5 Tage reichen", (z.stats(p, cfg, plan2, datetime(2026, 12, 29).date()) or {}).get("n") == 5)
 p = z_old
 
+# Anzeigetext (Variante C)
+check("Text: Di oft spät · meist +N", z.note(s) == "Di oft spät · meist +9 min")
+check("Text: nichts bei 2 von 8", z.note({"late": 2, "wd": 1, "late_median": 9}) is None and z.note(None) is None)
+check("Text: nur Ausfälle", z.note({"late": 3, "wd": 4, "late_median": None}) == "Fr oft ausgefallen")
+
 # Robustheit
 check("ohne Pfad: False", z.record(None, cfg, plan2, plan2, {"state": "ok"}) is False)
 check("unbekannter Zug: nichts", z.record(p, cfg, plan2, plan2, {"state": "unknown"}) is False)

@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.114] – Zugbilanz in der Zugkarte
+### FEATURE
+- Die Zugkarte nennt eine Auffälligkeit aus den gesammelten Tagen, zum Beispiel „Di oft spät · meist +9 min“ in Rot. Sie erscheint nur, wenn mindestens 3 der letzten 8 gleichen Wochentage spät (ab 5 min) oder ausgefallen waren, und erst ab 5 Vergleichstagen; Sperrtage zählen nicht mit. Sonst bleibt die Karte unverändert.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 40. Bis genug Tage gesammelt sind, sieht das Bild genau aus wie vorher. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.113] – Trocken ankommen
 ### FEATURE
 - Die Aufbruch-Karte nennt eine frühere Zeit, wenn der geplante Weg laut Regenradar im Regen läge und ein früherer Aufbruch trocken bleibt: „Geh 7:44“ mit der durchgestrichenen geplanten Zeit, darunter der Weg und der Regenbeginn. Bei Bus und Bahn zählen Fußweg und Warten an der Haltestelle sowie der Fußweg am Ziel, die frühere Verbindung kommt aus derselben Auskunft; beim Rad der ganze Weg. Der Hinweis erscheint nur, wenn der Weg mindestens 3 Minuten nass wäre und höchstens 25 Minuten früher reicht (Einstellungen → Anfahrt → „Trocken ankommen“).

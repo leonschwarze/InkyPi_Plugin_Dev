@@ -117,10 +117,13 @@ def stats(p, cfg, planned_dt, today):
         if len(rows) < MIN_DAYS:
             return None
         vals = sorted(0 if e.get("cancelled") else max(e.get("dep", 0), e.get("arr", 0)) for _, e in rows)
-        return {"n": len(rows), "late": sum(1 for _, e in rows if e.get("cancelled") or
+        lates = sorted(v for v in (max(e.get("dep", 0), e.get("arr", 0)) for _, e in rows
+                                   if not e.get("cancelled")) if v >= LATE_MIN)
+        return {"n": len(rows), "late_median": lates[len(lates) // 2] if lates else None, "late": sum(1 for _, e in rows if e.get("cancelled") or
                                             max(e.get("dep", 0), e.get("arr", 0)) >= LATE_MIN),
                 "cancelled": sum(1 for _, e in rows if e.get("cancelled")),
                 "median": vals[len(vals) // 2], "wd": planned_dt.weekday()}
+
     except Exception:
         return None
 
@@ -166,3 +169,18 @@ def record_line(p, obs, now):
     except Exception as exc:  # Zusatz: nie das ganze Bild verlieren
         logger.info("Zugbilanz (Linie) nicht geschrieben (%s)", type(exc).__name__)
         return False
+
+
+WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+SHOW_MIN = 3   # Anzeige erst, wenn mindestens so viele der letzten Vergleichstage spät oder ausgefallen waren
+
+
+def note(st):
+    """Text der Zugkarte (Variante C, Leons Wahl): nur bei Auffälligkeit, sonst None.
+    „Di oft spät · meist +9 min“, bei lauter Ausfällen „Di oft ausgefallen“."""
+    if not st or st["late"] < SHOW_MIN:
+        return None
+    day = WEEKDAYS[st["wd"]]
+    if st.get("late_median") is None:
+        return f"{day} oft ausgefallen"
+    return f"{day} oft spät · meist +{st['late_median']} min"

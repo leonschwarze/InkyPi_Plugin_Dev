@@ -58,6 +58,20 @@ check("ohne Bahnhof kein Radweg", geschenkt.bike_to_station("", (50.7, 7.1), DEP
 h = geschenkt.hint(tr(20), DEP, 45, NOW, buffer=10)
 check("Kalenderfahrt: Weg 45 + Puffer 10 → war 7:09, Los 7:26", h and geschenkt.hm(h["was"]) == "7:09" and geschenkt.hm(h["go"]) == "7:26")
 
+# 1.117: „Los jetzt“ nur, solange der Zug noch sicher zu schaffen ist (Fehler aus 1.116: stand bis zur Abfahrt)
+DEP7 = datetime(2026, 11, 10, 8, 4, tzinfo=TZ)   # +7 → fährt um 8:11
+t738, t742 = datetime(2026, 11, 10, 7, 38, tzinfo=TZ), datetime(2026, 11, 10, 7, 42, tzinfo=TZ)
+h = geschenkt.hint(tr(7), DEP7, 30, t738)
+check("Weg 30 min, 7:38: noch zu schaffen → „Los jetzt“", h and h["now"])
+check("Weg 30 min, 7:42: Ankunft 8:12 nach der Abfahrt 8:11 → gar kein Hinweis", geschenkt.hint(tr(7), DEP7, 30, t742) is None)
+check("Grenze: 7:39 + 30 + 2 = 8:11 passt gerade noch", geschenkt.hint(tr(7), DEP7, 30, datetime(2026, 11, 10, 7, 39, tzinfo=TZ)) is not None)
+check("Grenze: 7:40 + 30 + 2 = 8:12 zu spät", geschenkt.hint(tr(7), DEP7, 30, datetime(2026, 11, 10, 7, 40, tzinfo=TZ)) is None)
+check("Rad 6 min: 8:03 noch ok, 8:04 nicht", geschenkt.hint(tr(7), DEP7, 6, datetime(2026, 11, 10, 8, 3, tzinfo=TZ)) is not None
+      and geschenkt.hint(tr(7), DEP7, 6, datetime(2026, 11, 10, 8, 4, tzinfo=TZ)) is None)
+check("Fußweg 8 min: 8:01 ok, 8:02 nicht", geschenkt.hint(tr(7), DEP7, 8, datetime(2026, 11, 10, 8, 1, tzinfo=TZ)) is not None
+      and geschenkt.hint(tr(7), DEP7, 8, datetime(2026, 11, 10, 8, 2, tzinfo=TZ)) is None)
+check("vor der verschobenen Zeit nie betroffen", geschenkt.hint(tr(7), DEP7, 30, datetime(2026, 11, 10, 7, 20, tzinfo=TZ))["now"] is False)
+
 # ---- Rad im Regelfall, bei Regen zu Fuß (Leons Wunsch 22.12.) ----
 from datetime import timedelta as _td  # noqa: E402
 import anfahrt  # noqa: E402

@@ -11,7 +11,8 @@ Zugfenster berechnet wurde (reise.py).
 Sicherheit gegen „der Zug holt wieder auf“: Es zählt nur eine Verspätung ab `MIN_DELAY` Minuten, und von ihr
 bleiben `SAFETY` Minuten als Reserve unberührt. Das Bild wird im Zugfenster nur etwa alle fünf Minuten neu
 gezeichnet; holt der Zug auf, springt die Zeit beim nächsten Zeichnen zurück. Deshalb steht eine Uhrzeit auf der
-Karte, kein Minutenzähler. Bei Ausfall, Teilausfall und abgefahrenem Zug gibt es keinen Hinweis.
+Karte, kein Minutenzähler. Bei Ausfall, Teilausfall und abgefahrenem Zug gibt es keinen Hinweis, ebenso wenig, sobald der Zug auch mit sofortigem
+Losgehen nicht mehr sicher zu schaffen ist (Weg + `MARGIN_MIN` nach der Abfahrt).
 """
 import logging
 import math
@@ -31,6 +32,7 @@ SAFETY = 3             # Minuten Reserve, die nie verschenkt werden
 MIN_GIFT = 3           # Minuten: kleinere Gewinne sind keine Zeile wert
 WALK_LONG = 35         # Minuten: ein längerer Fußweg bei Regen lohnt nicht, dann gilt der ÖPNV-Weg
 WALK_KMH = 4.5         # Schätzung des Fußwegs aus der Luftlinie (Umweg 30 %)
+MARGIN_MIN = 2         # Minuten: „Los jetzt“ nur, solange man mit dieser Reserve noch vor der Abfahrt am Bahnhof ist
 BUFFER_MIN = 5         # Puffer vor der Abfahrt (wie die Kalenderfahrten, reise.DEFAULTS["buffer"])
 WEG_TTL = 6 * 3600     # Radweg je Bahnhof und Standort so lange merken
 GUESS_TTL = 900
@@ -136,8 +138,9 @@ def hint(train, planned_dt, walk_min, now, buffer=BUFFER_MIN, how="Rad"):
         return None
     was = planned_dt - timedelta(minutes=walk_min + buffer)
     go = was + timedelta(minutes=gift)
-    if now >= planned_dt + timedelta(minutes=delay):   # Zug sollte schon weg sein
-        return None
+    actual = planned_dt + timedelta(minutes=delay)
+    if now + timedelta(minutes=walk_min + MARGIN_MIN) > actual:
+        return None   # auch mit „Los jetzt“ wäre der Zug nicht mehr sicher zu schaffen: gar kein grüner Hinweis
     return {"go": go, "was": was, "gift": gift, "now": now >= go, "how": how}
 
 

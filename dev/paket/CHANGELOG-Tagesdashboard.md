@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.117] – Geschenkte Minuten: kein „Los jetzt“ zu spät
+### BUGFIX
+- „Los jetzt“ in der Zugkarte stand nach Ablauf der verschobenen Zeit bis zur Abfahrt, auch wenn der Zug nicht mehr zu schaffen war. Jetzt erscheint der grüne Hinweis nur, solange man mit Weg und 2 Minuten Reserve noch vor der Abfahrt am Bahnhof ist; danach verschwindet er ganz.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 41. Version 1.116 nicht freigeben, 1.117 ersetzt sie. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.116] – Geschenkte Minuten: bei Regen zu Fuß
 ### ÄNDERUNG
 - Die Zeit zum Losgehen („Los erst 7:58 statt 7:54“) rechnet beim festen Zug bei Regen, Regenrisiko, Sturm oder Glätte auf dem Weg mit dem Fußweg statt dem Rad, weil die Busverbindung zum Bahnhof über staubelastete Straßen führt; die Zeile nennt dann „· zu Fuß“. Ist der Fußweg länger als 35 Minuten, gilt der ÖPNV-Weg („· ÖPNV“). Die Schwelle fürs Regenrisiko ist die der Anfahrt (Einstellungen → Anfahrt).

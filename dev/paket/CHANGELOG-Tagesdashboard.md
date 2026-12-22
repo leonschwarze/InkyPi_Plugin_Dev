@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.111] – Kalender lädt schneller
+### ÄNDERUNG
+- Das Dashboard merkt sich die Kalenderliste der Nextcloud (Adressen, Namen, Farben) bis zu einer Stunde und spart damit drei Anfragen je Bild. Termine werden weiterhin jedes Mal frisch geladen.
+- Neue Kalender und geänderte Farben erscheinen nach spätestens einer Stunde, über „Jetzt aktualisieren“ oder Taste A sofort.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.110] – Strengere Prüfung von Eingaben
 ### BUGFIX
 - Sehr lange Texte in Terminen (Titel, Ort, Beschreibung) werden gekürzt und können die Aktualisierung nicht mehr ausbremsen.

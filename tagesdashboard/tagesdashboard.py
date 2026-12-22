@@ -134,6 +134,8 @@ NINA_ICON = ('<svg class="{cls}" viewBox="0 0 48 48" aria-hidden="true">'
 KALENDER_CACHE_SEKUNDEN = 300  # Seite „Abfahrt“ (seit 1.76): Kalender so lange im Speicher halten (Taste C mehrfach hintereinander)
 _WEITER_KALENDER = {}          # {"key", "t", "events", "calendars"} – nur für die Seite „Abfahrt“
 _RENDER_MESSEN = threading.Lock()  # render_gemessen (seit 1.77): höchstens eine Messung zugleich (siehe dort)
+KALENDER_LISTE_SEKUNDEN = 3600  # Adressen, Namen und Farben der Kalender so lange merken (seit 1.111), Termine nie
+_KALENDER_LISTE = {}            # {"key", "t", "found", "own"}; siehe load_calendar
 _HISTORY = {}  # Wochenlast: Termine der vergangenen Wochen, einmal am Tag abgefragt (seit 1.38)
 
 WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
@@ -575,6 +577,8 @@ class Tagesdashboard(BasePlugin):
         if tasten_frisch:
             logger.info("Tasten: neu gezeichnet, Bild-Caches übersprungen")
         forced = tasten_frisch or self._manual_refresh()  # „Jetzt aktualisieren“ oder Taste A: nie den Cache nutzen
+        if forced:
+            _KALENDER_LISTE.clear()  # neue Kalender und Farben sofort zeigen
 
         # Bild-Cache außerhalb des Zugfensters – auch ohne Zug bzw. ohne gewählten Wochentag: Steht
         # die Playlist noch auf dem schnellen Zug-Takt (5 min), gilt sonst „Sonst alle … min“ nie
@@ -1802,13 +1806,49 @@ class Tagesdashboard(BasePlugin):
         end = start + timedelta(days=max(days, 2, min_days) + 1)
 
         helper = nc.NextcloudKalender({"id": "nextcloud_kalender"})
-        found = client.calendars()  # wirft bei falscher Anmeldung – erst danach die Nextcloud merken
-        confirm()
-        calendars = helper.select_calendars(found, settings.get("calendars", ""))
+        wanted = settings.get("calendars", "")
+
+        def abrufen(calendars, abbruch):
+            """Termine je Kalender, gleichzeitig (seit 1.109). abbruch: nach dem ersten Fehler nichts mehr anfragen."""
+            fehler = []
+
+            def einer(cal):
+                if abbruch and fehler:
+                    raise fehler[0]
+                try:
+                    return client.events(cal["url"], start, end)
+                except RuntimeError as exc:
+                    fehler.append(exc)
+                    raise
+            return parallel.abbilden(einer, calendars, threads=3)
+
+        # Kalenderliste bis zu einer Stunde merken (seit 1.111): spart drei Anfragen nacheinander. Klappt damit nicht
+        # alles (Kalender gelöscht, Passwort geändert, Nextcloud weg), gilt sie nicht mehr und alles läuft wie ohne
+        # Speicher; ein Ausfall wird also weiter gemeldet und sieht nie wie ein leerer Kalender aus.
+        key = (client.root, user)
+        merk, calendars, fetched = dict(_KALENDER_LISTE), None, None
+        if merk.get("key") == key and time_mod.monotonic() - merk["t"] < KALENDER_LISTE_SEKUNDEN:
+            try:
+                calendars = helper.select_calendars(merk["found"], wanted)
+                fetched = abrufen(calendars, True)
+            except RuntimeError:  # eingetragener Kalender fehlt in der gemerkten Liste: vielleicht neu angelegt
+                pass
+            if fetched is None or any(error is not None for _, error in fetched):
+                logger.info("Kalender: gemerkte Kalenderliste passt nicht mehr, frage neu")
+                fetched = None
+                _KALENDER_LISTE.clear()
+            else:
+                client.own_addresses = set(merk["own"])
+                confirm()
+        if fetched is None:
+            found = client.calendars()  # wirft bei falscher Anmeldung – erst danach die Nextcloud merken
+            confirm()
+            calendars = helper.select_calendars(found, wanted)
+            fetched = abrufen(calendars, False)
+            if all(error is None for _, error in fetched):
+                _KALENDER_LISTE.update(key=key, t=time_mod.monotonic(), found=found, own=set(client.own_addresses))
         events = []
-        # Kalender gleichzeitig abfragen (seit 1.109), ausgewertet wird in fester Reihenfolge
-        fetched = parallel.abbilden(lambda cal: client.events(cal["url"], start, end), calendars, threads=3)
-        for cal, (data, error) in zip(calendars, fetched):
+        for cal, (data, error) in zip(calendars, fetched):  # ausgewertet wird in fester Reihenfolge
             try:
                 if error is not None:
                     raise error

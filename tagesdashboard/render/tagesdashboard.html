@@ -58,26 +58,23 @@
 {% elif telemetrie %}
   {% set t = telemetrie %}
   <header class="dg-top"><b>TELEMETRIE</b><span>{% if t.version %}{{ t.version }} · {% endif %}{{ t.zeit }}</span></header>
-  <div class="tf">
-    <h2 class="tf-h1">DATENQUELLEN</h2><h2 class="tf-h2">RASPBERRY PI</h2>
-    <h2 class="tf-h3">{% if t.pipeline %}<span>BILD {{ t.pipeline.um }}</span><span>{{ t.pipeline.gesamt }}</span>{% else %}BILD{% endif %}</h2>
-    <div class="tf-src">
-      {% for a in t.antworten %}<div class="tf-q{% if a.bad %} bad{% endif %}{% if a.text == "Fehler" %} weg{% endif %}"><span>{{ a.name }}</span><span>{{ a.text }}</span></div>{% endfor %}
-      {% if t.mehr %}<div class="tf-q"><span>+ {{ t.mehr }} schnellere</span></div>{% elif not t.antworten %}<div class="tf-q"><span>noch kein Abruf</span></div>{% endif %}
-    </div>
-    <div class="tf-pi">{% for r in t.pi %}<div class="dg-row{% if r.bad %} warn{% endif %}"><span>{{ r.name }}</span><span>{{ r.wert }}</span></div>{% else %}<div class="dg-row">keine Angaben</div>{% endfor %}</div>
-    {% if t.pipeline %}<i class="tf-pf tf-pf1"></i>{% for s in t.pipeline.stufen %}<div class="tf-st p-{{ s.key }}"><b>{{ s.name }}</b><b>{{ s.sek }}</b>{% if s.mittel %}<span>Ø {{ s.mittel }}</span>{% endif %}
-      {% if s.key == "display" %}{% for z in t.bilder %}<em>{{ z.name | replace("Bilder ", "") }}{% if loop.first %} {% else %}<br>{% endif %}{{ z.wert }}</em>{% endfor %}{% else %}<i class="tf-pf"></i>{% endif %}</div>{% endfor %}
-    {% else %}<div class="tf-leer">seit dem Start noch kein Bild gemessen</div>{% endif %}
-  </div>
-  <div class="tk">
-    {% for k in t.verlauf or [] %}<section><h2><span>{{ k.name }} {{ k.jetzt }}</span><span{% if k.bad %} class="bad"{% endif %}>max {{ k.max }}</span></h2>
-      <div class="tk-p"><svg viewBox="0 0 100 24" preserveAspectRatio="none">
-        {% for s in k.skala[1:] %}<path class="ra" d="M0,{{ s.y }}H100"/>{% endfor %}{% for u in t.uhrzeiten %}<path class="ra" d="M{{ u.x }},0V24"/>{% endfor %}
-        {% if k.grenze is not none %}<path class="gr" d="M0,{{ k.grenze }}H100"/>{% endif %}<path d="{{ k.pfad }}"/></svg>
-        {% for s in k.skala %}<span class="tk-y" style="top: {{ s.pct }}%">{{ s.wert }}</span>{% endfor %}
-        {% for u in t.uhrzeiten %}<span class="tk-x" style="left: {{ u.x }}%">{{ u.uhr }}</span>{% endfor %}<span class="tk-u">Uhr</span></div></section>
-    {% else %}<section><h2>LETZTE 24 STUNDEN</h2><div>sammelt noch, ein Wert je halbe Stunde</div></section>{% endfor %}
+  <div class="dg-body">
+    <section class="dg-box dg-pipe"><h2>BILD-PIPELINE{% if t.pipeline %} · {{ t.pipeline.um }} · GESAMT {{ t.pipeline.gesamt }}{% endif %}</h2>
+      {% if t.pipeline %}<div class="dg-stack">{% for s in t.pipeline.segmente %}<i class="p-{{ s.key }}" style="flex-grow: {{ s.pct }}"></i>{% endfor %}</div>
+      <div class="dg-leg">{% for s in t.pipeline.segmente %}<div><i class="p-{{ s.key }}"></i><span>{{ s.name }} <b>{{ s.sek }}</b></span>{% if t.pipeline.n > 1 %}<small>Ø {{ s.mittel }}</small>{% endif %}</div>{% endfor %}</div>
+      {% else %}<div class="dg-row">seit dem Start noch kein Bild gemessen</div>{% endif %}
+    </section>
+    <section class="dg-box dg-verl"><h2>VERLAUF 24 H</h2>
+      {% for k in t.verlauf or [] %}<div class="dg-kurve"><div class="dg-kn"><span>{{ k.name }} {{ k.jetzt }}</span><span{% if k.bad %} class="bad"{% endif %}>max {{ k.max }}</span></div>
+      <svg viewBox="0 0 100 24" preserveAspectRatio="none">{% if k.grenze is not none %}<path class="gr" d="M0,{{ k.grenze }}H100"/>{% endif %}<path d="{{ k.pfad }}"/></svg></div>{% endfor %}
+      {% if t.verlauf %}<div class="dg-achse"><span>-24 h</span><span>-12 h</span><span>jetzt</span></div>{% else %}<div class="dg-row">sammelt noch, ein Wert je halbe Stunde</div>{% endif %}
+    </section>
+    <section class="dg-box dg-antw"><h2>ANTWORTZEITEN</h2>
+      {% for a in t.antworten %}<div class="dg-aw{% if a.bad %} bad{% endif %}"><span>{{ a.name }}</span><i><u style="width: {{ a.pct }}%"></u></i><span>{{ a.text }}</span></div>{% endfor %}
+      {% if t.mehr %}<div>+ {{ t.mehr }} schnellere</div>{% elif not t.antworten %}<div class="dg-row">noch kein Abruf</div>{% endif %}
+    </section>
+    <section class="dg-box dg-proz"><h2>PROZESSOR</h2>{% for r in t.prozessor %}<div class="dg-row"><span>{{ r.name }}</span><span{% if r.bad %} class="bad"{% endif %}>{{ r.wert }}</span></div>{% else %}<div class="dg-row">keine Angaben</div>{% endfor %}</section>
+    <section class="dg-box dg-zahl"><h2>ZÄHLWERK</h2>{% for r in t.zaehlwerk %}<div class="dg-row"><span>{{ r.name }}</span><span>{{ r.wert }}</span></div>{% endfor %}</section>
   </div>
 {% else %}
   <header class="dg-top"><span>inkypi-diag · Protokoll</span><span>Seite {{ protokoll.seite }}/{{ protokoll.seiten }} · {{ protokoll.zeit }}</span></header>

@@ -28,14 +28,6 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
-## [1.122] – Telemetrie als Schaltplan
-### ÄNDERUNG
-- Die Telemetrie zeigt den Weg eines Bilds als Schaltplan in einem festen Raster: Datenquellen, Raspberry Pi, die Schritte Daten, Browser und Farben, dann das Display. Ausgefallene Quellen hängen an einer roten gestrichelten Leitung.
-- Die Kurven für Temperatur, Last und Arbeitsspeicher haben links eine Skala und unten Uhrzeiten; die Warngrenzen (70 °C, 92 %) sind rot gestrichelt.
-- Fehlt die Zeit des Displays noch, steht dort „–“. Der farbige Balken der Bild-Pipeline und die Balken der Antwortzeiten entfallen, die Zeiten stehen als Zahlen da.
-### UPGRADE
-- cfgVersion bleibt 41, kein neues Speichern nötig. Der Tasten-Dienst bleibt bei 1.7; der gesammelte Verlauf bleibt erhalten.
-
 ## [1.121] – Telemetrie in der Wartung
 ### FEATURE
 - Neue Seite „Telemetrie“: In der Wartung (Taste D) öffnet C sie (Tasten-Dienst ab 1.7). Alle Werte sind gemessen; was der Pi nicht verrät, fehlt.

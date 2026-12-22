@@ -1574,7 +1574,7 @@ class Tagesdashboard(BasePlugin):
     def telemetrie_image(self, settings, device_config, now, dimensions, flag):
         """Telemetrie-Seite der Wartung (seit 1.121): C auf der Startseite. Wie sie ohne Datenabrufe und nie im Cache."""
         orientation = "portrait" if dimensions[1] > dimensions[0] else "landscape"
-        seite = telemetrie.build(now, self.config.get("version"), pizustand.read_system().get("uptime"))
+        seite = telemetrie.build(now, orientation, self.config.get("version"), pizustand.read_system().get("uptime"))
         logger.info("Tasten: Telemetrie")
         return self._diagnose_bild(device_config, dimensions, flag, {
             "telemetrie": seite, "orientation": orientation, "plugin_settings": settings})

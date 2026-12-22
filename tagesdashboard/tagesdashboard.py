@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel, zugbilanz)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb, streckenlage, sperrung, protokoll, parallel)
+                                        planb, streckenlage, sperrung, protokoll, parallel, zugbilanz)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -956,6 +956,8 @@ class Tagesdashboard(BasePlugin):
             closure_hit = jobs.holen("Sperrung")
         if train_now:
             params["train"] = jobs.holen("Zug")
+            zugbilanz.record(zugbilanz.path(device_config), train_run, bahn.planned_time(train_run, now, tz), now,
+                             params["train"], closure=bool(closure_hit))   # stilles Mitschreiben (seit 1.112)
             closure_card = (self.closure_plan(closure_hit, now, tz, params["train"], settings, flag, device_config)
                             if closure_hit and mode == "normal" else None)
             if closure_card:
@@ -966,7 +968,9 @@ class Tagesdashboard(BasePlugin):
                 lage = streckenlage.load(requests.Session(), plan_cfg, bahn.planned_time(plan_cfg, now, tz), now, tz,
                                          params["train"], **db_keys,
                                          collected=(lambda: jobs.holen("Streckenlage"))
-                                         if jobs.gestartet("Streckenlage") else None)
+                                         if jobs.gestartet("Streckenlage") else None,
+                                         observe=lambda o: zugbilanz.record_line(zugbilanz.line_path(device_config),
+                                                                                 o, now))
                 streckenlage.log_record(streckenlage.log_path(device_config), plan_cfg,
                                         bahn.planned_time(plan_cfg, now, tz), now, tz, lage, params["train"])
                 params["planb"] = planb.build(params["train"], plan_cfg, now, tz, self.home_position(settings),

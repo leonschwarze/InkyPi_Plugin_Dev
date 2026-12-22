@@ -267,7 +267,7 @@ def observations_iris(plan_xmls, changes_xml, planned_dt, target, now, tz):
                     except ValueError:
                         pass
             seen[s.get("id")] = {"planned": planned, "delay": 0 if cancelled else delay, "cancelled": cancelled,
-                                 "line": _display(lname), "ids": ids, "long": _is_long(cat),
+                                 "line": _display(lname), "cat": cat, "ids": ids, "long": _is_long(cat),
                                  "known": has_ist or cancelled or planned <= now, "source": "IRIS"}
     return list(seen.values())
 
@@ -331,11 +331,12 @@ def collect(session, cfg, planned_dt, now, tz, client_id=None, api_key=None):
     return obs
 
 
-def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None, collected=None):
+def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None, collected=None, observe=None):
     """Urteil über die Strecke für den Pendelzug `train` (Ergebnis von bahn.load). Wirft nie einen Fehler;
     ohne Daten kommt „unklar“ zurück (dann entfällt nur dieser Teil von Plan B).
 
-    collected (seit 1.109): Funktion, die ein schon laufendes collect abholt."""
+    collected (seit 1.109): Funktion, die ein schon laufendes collect abholt.
+    observe (seit 1.112): Funktion, der die anderen Züge übergeben werden (stilles Mitschreiben, Fehler egal)."""
     if not cfg.get("target") or not cfg.get("station"):
         return dict(NOT_RATED)
     status.use(NAME)
@@ -351,6 +352,11 @@ def load(session, cfg, planned_dt, now, tz, train, client_id=None, api_key=None,
             own = {"delay": max(train.get("delay", 0), arr.get("delay", 0)),
                    "cancelled": train.get("state") in ("cancelled", "partial")}
         res = assess(others, own_key, planned_dt, own)
+        if observe:
+            try:
+                observe(others)
+            except Exception:  # Zusatz: nie das Urteil verlieren
+                logger.info("Streckenlage: Mitschreiben fehlgeschlagen")
         status.ok(NAME)
         # seit 1.97: welche Züge zählen? (Verspätete und ausgefallene, damit ein Wert wie +84 nachvollziehbar ist)
         for o in sorted(others, key=lambda x: x["planned"]):

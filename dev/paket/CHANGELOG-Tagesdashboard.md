@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.112] – Zugbilanz sammelt still mit
+### FEATURE
+- Das Dashboard schreibt im Zugfenster mit, wie pünktlich dein Zug war: Verspätung am Start und am Ausstieg, Ausfall, Gründe der Meldungen. Zusätzlich merkt es sich die Züge in dieselbe Richtung (Linie, Verspätung, Ausfall). Die Daten bleiben auf dem Gerät. Eine Anzeige gibt es noch nicht; sie folgt, wenn genug Tage gesammelt sind.
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 39. Das Bild bleibt unverändert. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.111] – Kalender lädt schneller
 ### ÄNDERUNG
 - Das Dashboard merkt sich die Kalenderliste der Nextcloud (Adressen, Namen, Farben) bis zu einer Stunde und spart damit drei Anfragen je Bild. Termine werden weiterhin jedes Mal frisch geladen.

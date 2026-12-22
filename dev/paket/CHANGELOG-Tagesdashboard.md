@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.118] – Einstellungsseite: Kacheln, Icons und Schalter
+### ÄNDERUNG
+- Die Einstellungsseite zeigt jeden Abschnitt mit einem Icon; die Abschnitte einer Gruppe stehen als Kacheln mit Kurzstatus nebeneinander (Handy zwei, Desktop drei je Reihe), ein geöffneter Abschnitt nimmt die volle Breite ein.
+- Die Häkchen sind Schalter. Die grauen Erklärtexte unter den Schaltern stehen hinter einem kleinen i und erscheinen erst per Tipp.
+### UPGRADE
+- Nur Darstellung der Einstellungsseite, keine neuen Einstellungen, `cfgVersion` bleibt 41, Neuspeichern nicht nötig, kein Neustart des Dienstes nötig. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.117] – Geschenkte Minuten: kein „Los jetzt“ zu spät
 ### BUGFIX
 - „Los jetzt“ in der Zugkarte stand nach Ablauf der verschobenen Zeit bis zur Abfahrt, auch wenn der Zug nicht mehr zu schaffen war. Jetzt erscheint der grüne Hinweis nur, solange man mit Weg und 2 Minuten Reserve noch vor der Abfahrt am Bahnhof ist; danach verschwindet er ganz.

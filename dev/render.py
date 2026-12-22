@@ -121,6 +121,8 @@ def main():
                     "Uhrzeit (am Tag von --time, oder \"gestern 22:40\"). Ohne: Ausfall beginnt jetzt")
     ap.add_argument("--train", choices=["ok", "leicht", "spaet", "ausfall", "gleis", "kurz", "stoerung", "sev", "ohnelive", "down", "stark", "vorgaenger", "strecke", "einzel", "mittel"],
                     help="Tagesdashboard: Zuganzeige einschalten und Bahn-Daten simulieren (Zeit im Zugfenster wählen)")
+    ap.add_argument("--trip", choices=["ok", "trocken"], help="Tagesdashboard: Anfahrt einschalten, Verbindungen simulieren "
+                    "(ok = eine Verbindung, trocken = mit früheren Verbindungen für „Trocken ankommen“, seit 1.112)")
     ap.add_argument("--alt-lage", choices=["ruhig", "strecke"], default="ruhig",
                     help="Tagesdashboard mit --planb: Lage ab Siegburg/Bonn für den Risikozuschlag der Alternativen (seit 1.88; "
                          "ruhig = dort läuft alles, strecke = wie in Bonn Hbf)")
@@ -138,7 +140,7 @@ def main():
                     help="Tagesdashboard mit --train: simulierte Streckenmeldungen der VRR-Auskunft (dev/mock_vrr.py)")
     ap.add_argument("--news", choices=["normal", "ohnega", "keine"], default="normal",
                     help="Tagesdashboard: simulierte Nachrichten-Feeds (sichtbar werktags 6–9:30, Sa/So 8–10:30)")
-    ap.add_argument("--radar", choices=["schauer", "jetzt", "dauer", "trocken", "down"], default="trocken",
+    ap.add_argument("--radar", choices=["schauer", "kurz", "jetzt", "dauer", "trocken", "down"], default="trocken",
                     help="Tagesdashboard: simuliertes Regenradar (nächste zwei Stunden)")
     ap.add_argument("--air", default="gut", choices=["gut", "maessig", "schlecht", "sehrschlecht", "nebel", "ozon",
                                                      "ohnestation", "ausfall", "wenige"],
@@ -268,6 +270,12 @@ def main():
         import mock_transitous  # Weg zum Bahnhof immer erfunden (Köln Hbf: 45 min)
         mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]),
                                 fail=bool(os.environ.get("DEV_REISE_WEG")))
+    if args.trip and args.plugin == "tagesdashboard":
+        import mock_transitous  # Anfahrt: Verbindungen immer erfunden, nie echtes Netz
+        if args.trip == "trocken":
+            os.environ["DEV_TROCKEN"] = "1"
+        settings.setdefault("tripEnabled", "true")
+        mock_transitous.install(now, __import__("plugins.tagesdashboard.anfahrt", fromlist=["x"]))
     if args.planb and args.plugin == "tagesdashboard":
         import mock_transitous  # Verbindungen von zu Hause nach Düsseldorf (Plan B), nie echtes Netz
         os.environ["DEV_PLANB"] = args.planb

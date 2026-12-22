@@ -55,7 +55,7 @@ try:
                    katze, pollen, meteore, finsternisse, planeten, status, urlaub, wahlkampf, iss, ostereier, livestream,
                    pegel, pizustand, advent, zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast, laufbilanz, monat,
                    xkcd, klima, schnee, freigabe, feierabend, hilfsbild, hilfsdaten, tageskunst, weiter, ort,
-                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel)
+                   kartenausschnitt, gruss, foto, reise, planb, streckenlage, sperrung, protokoll, parallel, trocken)
 except ImportError:  # pragma: no cover
     from plugins.tagesdashboard import (kleidung, bahn, nachrichten, waesche, ansichten, nachtgrafik, anfahrt,
                                         festtage, radar, luft, katze, pollen, meteore, finsternisse, planeten,
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover
                                         zielort, laufen, kurzraus, umschwung, glaette, polarlicht, nina, wochenlast,
                                         laufbilanz, monat, xkcd, klima, schnee, freigabe, feierabend, hilfsbild,
                                         hilfsdaten, tageskunst, weiter, ort, kartenausschnitt, gruss, foto, reise,
-                                        planb, streckenlage, sperrung, protokoll, parallel)
+                                        planb, streckenlage, sperrung, protokoll, parallel, trocken)
 
 # Wahlurne (Stimmzettel mit Kreuz steckt im Schlitz)
 WAHL_ICON = ('<svg class="{cls}" viewBox="0 0 32 32" aria-hidden="true">'
@@ -269,6 +269,7 @@ DEFAULTS = {
     "runEnabled": "true", "runMinutes": str(laufen.DAUER),
     "kurzEnabled": "true",      # Kurz raus: Lücke zwischen zwei Terminen bei gutem Wetter (seit cfgVersion 37)
     "umschwungEnabled": "true",  # Wetterumschwung-Karte eine Stunde vorher (seit cfgVersion 38)
+    "tripDry": "true",          # Trocken ankommen: Radar + Anfahrt, früher losgehen (seit cfgVersion 40)
     "verboseLog": "false",       # ausführliches Protokoll der Entscheidungen im Journal (seit cfgVersion 39)
     "iceEnabled": "true",
     "polarEnabled": "true",
@@ -325,8 +326,9 @@ SINCE_VERSION["trainPlanBQr"] = 35
 SINCE_VERSION["trainClosure"] = 36
 SINCE_VERSION["kurzEnabled"] = 37
 SINCE_VERSION["umschwungEnabled"] = 38
+SINCE_VERSION["tripDry"] = 40
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 39  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 40  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -766,13 +768,26 @@ class Tagesdashboard(BasePlugin):
                 logger.exception("Anfahrt konnte nicht berechnet werden")
 
         # ---- Regenradar: Regen in den nächsten zwei Stunden (nur normale Ansicht) ----
-        nowcast = None
+        nowcast, frames = None, None
         if flag("radarEnabled") and mode == "normal" and records:
             try:
                 frames = jobs.holen("Radar")
                 nowcast = radar.summary(frames, now, word=self.precip_word(records, now))
             except Exception as exc:  # Radar ist Zusatz: nie das ganze Bild verlieren
                 logger.warning("Regenradar nicht verfügbar: %s", exc)
+
+        # ---- Trocken ankommen: Radar + Anfahrt – früher losgehen, dann bleibt der Weg trocken (seit 1.112) ----
+        if trips.get("card") and trips.get("first") and frames and flag("tripDry"):
+            try:
+                dry = trocken.hint(trips["first"], trips["first"]["mode"], trocken.wet_spans(frames, now), now)
+                if dry:
+                    trips["card"]["dry"] = dict(zip(("go", "how", "sub"), trocken.texts(dry)), was=trocken.hm(dry["was"]))
+                    trips["by_event"][id(trips["first"]["ev"])] = f"Los {trocken.hm(dry['go'])} · {dry['how']}"  # gleiche Zeit am Termin
+                    trips["edges"] = list(trips.get("edges") or []) + [dry["go"]]  # danach ist der Hinweis überholt
+                    logger.info("Trocken ankommen: %d min früher (%s statt %s, %d min im Regen), %s", dry["shift"],
+                                trocken.hm(dry["go"]), trocken.hm(dry["was"]), dry["wet"], dry["how"])
+            except Exception:  # Zusatz: nie das ganze Bild verlieren
+                logger.exception("Trocken ankommen nicht berechnet")
 
         # ---- Luftqualität: Karte nur, wenn die Luft mäßig oder schlechter ist (nur normale Ansicht) ----
         air = None

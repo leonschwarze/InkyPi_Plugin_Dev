@@ -406,8 +406,10 @@ def transit(session, a, b, arrive, tz, now):
             continue
         if first.get("cancelled"):
             continue
+        after = legs[legs.index(rides[-1]) + 1:]  # Fußweg vom letzten Halt zum Ziel (seit 1.112, für „Trocken ankommen“)
+        walk_end = round(sum(float(l.get("duration") or 0) for l in after if l.get("mode") == "WALK") / 60)
         options.append({
-            "depart": start, "arrive": end, "walk": False, "transfers": int(it.get("transfers") or 0),
+            "depart": start, "arrive": end, "walk": False, "transfers": int(it.get("transfers") or 0), "walk_end": walk_end,
             "line": line_name(first), "stop": _short_stop((first.get("from") or {}).get("name")),
             "ride_dep": dep, "delay": round((dep - plan_dep).total_seconds() / 60),
             "realtime": bool(first.get("realTime")),
@@ -422,6 +424,8 @@ def transit(session, a, b, arrive, tz, now):
         [] if rides else [o for o in options if o["walk"] and o["minutes"] > WALK_MAX])
     options = [o for o in options if o["depart"] >= now - timedelta(minutes=10)] or options
     best = max(options, key=lambda o: (o["depart"], -o.get("transfers", 0))) if options else None
+    if best and not best["walk"]:  # frühere Verbindungen derselben Auskunft: „ein paar Minuten früher“ (trocken.py)
+        best["alts"] = sorted((o for o in options if o is not best and not o["walk"]), key=lambda o: o["depart"], reverse=True)
     soon = arrive - now < timedelta(hours=3)
     _TRANSIT[k] = (_time.time() + (600 if soon else 3 * 3600), best)
     return best
@@ -553,6 +557,7 @@ def plan(events, records, now, tz, cfg, session=None):
         out["edges"] += [first["depart"] - timedelta(minutes=cfg["lead"]), first["depart"] + timedelta(minutes=10)]
         if first["depart"] - timedelta(minutes=cfg["lead"]) <= now <= first["depart"] + timedelta(minutes=5):
             cards.append(card(first, legs, mode, reason, now, home_leg, cfg))
+            out.setdefault("first", dict(first, mode=mode))  # für „Trocken ankommen“ (trocken.py)
     out["card"] = cards[0] if cards else None
     return out
 

@@ -712,9 +712,11 @@
         {%- else %}<svg class="lw-svg" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="5" width="34" height="33" rx="5" fill="#0082C9" stroke="#000" stroke-width="2.6"/><rect x="11" y="10" width="26" height="12" rx="2" fill="#fff" stroke="#000" stroke-width="2.2"/><rect x="11" y="29" width="6" height="4" fill="#fff"/><rect x="31" y="29" width="6" height="4" fill="#fff"/><rect x="10" y="38" width="7" height="6" rx="1.5" fill="#000"/><rect x="31" y="38" width="7" height="6" rx="1.5" fill="#000"/></svg>
         {%- endif %}</div>
       <div class="tr-main">
-        <div class="tr-top">{{ trip.top }}</div>
-        <div class="tr-sub">{{ trip.how }}{% if trip.delay %} <span class="tr-new">+{{ trip.delay }}</span>{% endif %}{{ trip.how_after }}</div>
-        <div class="tr-sub">{{ trip.why }}</div>
+        {% if trip.dry %}<div class="tr-top">{{ trip.dry.go }} · <s>{{ trip.dry.was }}</s></div>{% else %}<div class="tr-top">{{ trip.top }}</div>{% endif %}
+        {% if trip.dry %}<div class="tr-sub">{{ trip.dry.how }}</div>
+        <div class="tr-sub tr-dry">{{ trip.dry.sub }}</div>
+        {%- else %}<div class="tr-sub">{{ trip.how }}{% if trip.delay %} <span class="tr-new">+{{ trip.delay }}</span>{% endif %}{{ trip.how_after }}</div>
+        <div class="tr-sub">{{ trip.why }}</div>{% endif %}
       </div>
     </div>
     {% endif %}

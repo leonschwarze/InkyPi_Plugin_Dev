@@ -5,6 +5,7 @@ Regenzellen ziehen mit 30 km/h von Südwest nach Nordost; geliefert wird der ang
 (distance → (2·distance/1000 + 1)² Bildpunkte, Ort in der Mitte).
 Szenarien (render.py --radar ...):
   schauer   ein Schauer erreicht den Ort in ~25 min, dauert ~25 min; ab ~90 min eine Regenfront
+  kurz      ein kurzer Schauer (~10 min), trifft den Ort in ~26 min (seit 1.112: „Trocken ankommen“)
   jetzt     es regnet gerade, Ende in ~35 min, danach trocken
   dauer     Landregen, hält über zwei Stunden an
   trocken   Zellen ziehen vorbei, der Ort bleibt trocken
@@ -19,7 +20,7 @@ from datetime import datetime, timedelta
 
 import requests
 
-SCENARIOS = ["schauer", "jetzt", "dauer", "trocken", "down"]
+SCENARIOS = ["schauer", "kurz", "jetzt", "dauer", "trocken", "down"]
 V = (21.2, 21.2)  # km/h nach Osten, Norden (30 km/h aus Südwest)
 
 
@@ -38,6 +39,8 @@ def _cells(scenario):
                 (-8, 9, 2.5, 2.5, 3.0),          # zieht nördlich vorbei
                 (-60, 0, 6, 60, 2.6),            # Front: ab ~90 min
                 (6, -10, 2.0, 2.0, 1.5)]         # schon durchgezogen, im Südosten
+    if scenario == "kurz":
+        return [(-15, 0.5, 0.8, 3.0, 2.2)]
     if scenario == "jetzt":
         return [(-4, 0, 6, 9, 1.6), (-3, -11, 2.5, 2.5, 4.5)]
     if scenario == "dauer":

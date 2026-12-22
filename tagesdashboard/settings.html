@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="39" />
+<input type="hidden" name="cfgVersion" value="40" />
 
 <div class="st">
 
@@ -334,6 +334,7 @@
             <div class="st-line"><span>Rad nur unter</span><input type="number" min="5" max="90" step="5" id="tripRainProb" name="tripRainProb" class="form-input st-num" /><span>% Regenrisiko</span></div>
             <div class="st-line"><span>Rad nur bis</span><input type="number" min="0" max="240" step="5" id="tripBikeMax" name="tripBikeMax" class="form-input st-num" /><span>min je Weg (0 = ohne Grenze)</span></div>
             <label class="st-check"><input type="checkbox" class="db-check" name="tripHome" value="true" data-default="false" data-since="8"><span>Auch das Wetter auf dem Heimweg berücksichtigen</span></label>
+            <label class="st-check"><input type="checkbox" class="db-check" name="tripDry" value="true" data-default="true" data-since="40"><span>Trocken ankommen (nur mit Regenradar) <span class="st-note">die Aufbruch-Karte nennt eine frühere Zeit, wenn Radar und Anfahrt zeigen, dass der Weg sonst im Regen liegt und ein paar Minuten früher trocken bleiben; sonst nichts</span></span></label>
             <div class="st-line"><span>Pause unter</span><input type="number" min="0" max="600" step="15" id="tripMaxGap" name="tripMaxGap" class="form-input st-num" /><span>min = eine Kette</span></div>
             <div class="st-hint">Termine mit kürzerer Pause gehören zusammen: kein Heimweg dazwischen, ein Verkehrsmittel für alle Wege.</div>
             <div class="st-line"><span>Aufbruch-Karte</span><input type="number" min="15" max="600" step="15" id="tripLead" name="tripLead" class="form-input st-num" /><span>min vorher</span></div>

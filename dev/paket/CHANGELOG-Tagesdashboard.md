@@ -28,6 +28,15 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.112] – Trocken ankommen
+### FEATURE
+- Die Aufbruch-Karte nennt eine frühere Zeit, wenn der geplante Weg laut Regenradar im Regen läge und ein früherer Aufbruch trocken bleibt: „Geh 7:44“ mit der durchgestrichenen geplanten Zeit, darunter der Weg und der Regenbeginn. Bei Bus und Bahn zählen Fußweg und Warten an der Haltestelle sowie der Fußweg am Ziel, die frühere Verbindung kommt aus derselben Auskunft; beim Rad der ganze Weg. Der Hinweis erscheint nur, wenn der Weg mindestens 3 Minuten nass wäre und höchstens 25 Minuten früher reicht (Einstellungen → Anfahrt → „Trocken ankommen“).
+- Die Zeile am Termin zeigt dieselbe frühere Zeit.
+### UPGRADE
+- `cfgVersion` 40 (neuer Schalter, Standard an). Neu speichern ist nicht nötig. Braucht Anfahrt und Regenradar. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.111] – Kalender lädt schneller
 ### ÄNDERUNG
 - Das Dashboard merkt sich die Kalenderliste der Nextcloud (Adressen, Namen, Farben) bis zu einer Stunde und spart damit drei Anfragen je Bild. Termine werden weiterhin jedes Mal frisch geladen.

@@ -476,6 +476,14 @@ DB_CASES.update({
     "v39 ausführliches Protokoll aus": {**_V38, "cfgVersion": "39", "verboseLog": None},
 })
 
+_V39 = {**_V38, "cfgVersion": "39", "verboseLog": "true"}
+# 1.112: Trocken ankommen (cfgVersion 40) – bei v39 unbekannt, also Standard an; bei v40 abgewählt = aus
+DB_CASES.update({
+    "v39 Trocken ankommen noch unbekannt": dict(_V39),
+    "v40 Trocken ankommen aus": {**_V39, "cfgVersion": "40", "tripDry": None},
+    "v40 Trocken ankommen an": {**_V39, "cfgVersion": "40", "tripDry": "true"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""

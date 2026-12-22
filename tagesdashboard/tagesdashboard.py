@@ -1013,16 +1013,16 @@ class Tagesdashboard(BasePlugin):
                 if tr.get("state") == "late" and int(tr.get("delay") or 0) >= geschenkt.MIN_DELAY:
                     planned_dep = bahn.planned_time(train_run, now, tz)
                     if fahrt:   # Kalenderfahrt: der Weg zum Abfahrtsbahnhof steht schon fürs Zugfenster fest
-                        walk, buf = fahrt.get("walk"), reise_cfg["buffer"]
+                        walk, buf, how = fahrt.get("walk"), reise_cfg["buffer"], ""
                     else:       # fester Pendelzug: im Regelfall mit dem Rad zum Bahnhof
-                        got = geschenkt.bike_to_station(train_run.get("station"), self.home_position(settings),
-                                                        planned_dep - timedelta(minutes=geschenkt.BUFFER_MIN), tz)
-                        walk, buf = (got[0] if got else None), geschenkt.BUFFER_MIN
-                    gift = geschenkt.hint(tr, planned_dep, walk, now, buf)
+                        got = geschenkt.to_station(train_run.get("station"), self.home_position(settings), planned_dep,
+                                                   tz, now, records, anfahrt._int(opt("tripRainProb"), 30))
+                        walk, buf, how = (got[0] if got else None), geschenkt.BUFFER_MIN, (got[1] if got else "Rad")
+                    gift = geschenkt.hint(tr, planned_dep, walk, now, buf, how)
                     if gift:
                         tr["gift"] = geschenkt.text(gift)
-                        logger.info("Geschenkte Minuten: %d min (Los %s statt %s, Verspätung +%d)", gift["gift"],
-                                    geschenkt.hm(gift["go"]), geschenkt.hm(gift["was"]), tr["delay"])
+                        logger.info("Geschenkte Minuten: %d min (Los %s statt %s, Verspätung +%d, %s)", gift["gift"],
+                                    geschenkt.hm(gift["go"]), geschenkt.hm(gift["was"]), tr["delay"], how or "Kalenderfahrt")
             except Exception:  # Zusatz: nie das ganze Bild verlieren
                 logger.exception("Geschenkte Minuten nicht berechnet")
         # ---- Sperrung vorbei (seit 1.100): gemerkte Sperrung, grüne Karte am ersten Pendeltag danach ----

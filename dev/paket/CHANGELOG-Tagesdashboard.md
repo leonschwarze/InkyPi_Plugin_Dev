@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.116] – Geschenkte Minuten: bei Regen zu Fuß
+### ÄNDERUNG
+- Die Zeit zum Losgehen („Los erst 7:58 statt 7:54“) rechnet beim festen Zug bei Regen, Regenrisiko, Sturm oder Glätte auf dem Weg mit dem Fußweg statt dem Rad, weil die Busverbindung zum Bahnhof über staubelastete Straßen führt; die Zeile nennt dann „· zu Fuß“. Ist der Fußweg länger als 35 Minuten, gilt der ÖPNV-Weg („· ÖPNV“). Die Schwelle fürs Regenrisiko ist die der Anfahrt (Einstellungen → Anfahrt).
+### UPGRADE
+- Keine neuen Einstellungen, `cfgVersion` bleibt 41. Updates laufen über das signierte Tag.
+
+---
+
 ## [1.115] – Geschenkte Minuten
 ### FEATURE
 - Ist der Pendelzug sicher verspätet, nennt die Zugkarte eine spätere Zeit zum Losgehen: „Los erst 7:58 statt 7:54“ in Grün. Sie gilt ab 6 Minuten Verspätung, 3 Minuten bleiben als Reserve, falls der Zug wieder aufholt. Der Weg zum Bahnhof wird beim festen Zug mit dem Rad gerechnet (Radroute, sonst Luftlinie), plus 5 Minuten Puffer; bei Zugfahrten aus dem Kalender gilt der Weg, der schon fürs Zugfenster berechnet wurde. Holt der Zug auf, springt die Zeit beim nächsten Zeichnen zurück. Bei Ausfall, Teilausfall und Plan B erscheint die Zeile nicht (Einstellungen → Zug → „Geschenkte Minuten“).

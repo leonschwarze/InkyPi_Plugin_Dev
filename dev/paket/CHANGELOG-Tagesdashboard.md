@@ -28,6 +28,14 @@ Alle Änderungen am Tagesdashboard, neueste Version oben. Jede Version nennt ihr
 
 ---
 
+## [1.123] – Zugbilanz läuft auch ohne festen Zug
+### BUGFIX
+- Das stille Mitschreiben der Strecke lief nur mit eingerichtetem festen Zug; wer nur Kalenderfahrten nutzt, hatte nichts aufgezeichnet. Jetzt schreibt es den ganzen Tag auch ohne festen Zug mit.
+### FEATURE
+- Neuer Schalter „Strecke den ganzen Tag mitschreiben“ mit den Feldern „Von“ und „Nach“ (Einstellungen → Zug), voreingestellt Bonn Hbf → Düsseldorf Hbf. Ist ein fester Zug mit Bahnhof und Ausstieg eingerichtet, gilt dessen Strecke.
+### UPGRADE
+- cfgVersion 42. Einstellungen einmal neu speichern, damit Schalter und Strecke gespeichert sind; ohne Neuspeichern gelten die Voreinstellungen (an, Bonn Hbf → Düsseldorf Hbf). Danach `sudo systemctl restart inkypi.service`.
+
 ## [1.121] – Telemetrie in der Wartung
 ### FEATURE
 - Neue Seite „Telemetrie“: In der Wartung (Taste D) öffnet C sie (Tasten-Dienst ab 1.7). Alle Werte sind gemessen; was der Pi nicht verrät, fehlt.

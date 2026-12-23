@@ -5,7 +5,7 @@
      Checkboxen als "aus". Neue Checkboxen: cfgVersion erhöhen, data-since setzen, SINCE_VERSION im Python-Code.
      Seit 1.10 neu gegliederte Seite. Version 10 (1.11): neue Checkboxen radarEnabled und newsFrEnabled.
      Version 11 (1.12): Luftqualität (airEnabled, airGases). Version 15 (1.16): Pollenflug (pollenEnabled). -->
-<input type="hidden" name="cfgVersion" value="41" />
+<input type="hidden" name="cfgVersion" value="42" />
 
 <div class="st">
 
@@ -264,6 +264,14 @@
     <summary><span class="st-ftt"><span class="st-ft">Zug (Live-Daten der Bahn)</span><span class="st-fs"></span></span><span class="st-chev" aria-hidden="true">›</span></summary>
     <div class="st-body">
         <label class="st-check"><input type="checkbox" class="db-check" name="trainEnabled" value="true" data-default="false" data-since="2"><span>Zug im Zeitfenster über den Terminen einblenden</span></label>
+        <label class="st-check"><input type="checkbox" class="db-check" name="trainLogEnabled" value="true" data-default="true" data-since="42"><span>Strecke den ganzen Tag mitschreiben <span class="st-note">still im Hintergrund, ohne Anzeige: alle Züge zwischen den zwei Bahnhöfen mit Verspätung und Ursache, für spätere Auswertungen; unabhängig vom Zug oben, also auch bei reinen Kalenderfahrten</span></span></label>
+        <div class="st-sub" data-parent="trainLogEnabled">
+            <div class="st-pairs">
+                <label for="trainLogFrom">Von</label><input type="text" id="trainLogFrom" name="trainLogFrom" class="form-input" placeholder="Bonn Hbf" />
+                <label for="trainLogTo">Nach</label><input type="text" id="trainLogTo" name="trainLogTo" class="form-input" placeholder="Düsseldorf Hbf" />
+            </div>
+            <div class="st-hint">Gilt nur, wenn oben kein fester Zug mit Bahnhof und Ausstieg eingerichtet ist; sonst wird dessen Strecke mitgeschrieben.</div>
+        </div>
         <div class="st-sub" data-parent="trainEnabled">
             <div class="st-pairs">
                 <label for="trainStation">Bahnhof</label><input type="text" id="trainStation" name="trainStation" class="form-input" placeholder="Bonn Hbf" />
@@ -777,7 +785,7 @@
 (function () {
     const DEFAULTS = { switchHour: '20', sensitivity: 'empfindlich', calendarDays: '7',
         trainStation: 'Bonn Hbf', trainLine: 'RE 5', trainTime: '08:04', trainFrom: '06:30', trainTo: '08:15',
-        trainTarget: 'Düsseldorf Hbf',
+        trainTarget: 'Düsseldorf Hbf', trainLogFrom: 'Bonn Hbf', trainLogTo: 'Düsseldorf Hbf',
         quietMinutes: '15',
         reiseLead: '30', reiseBuffer: '5', planbRecoverMin: '20', planbRecoverDelay: '5',
         laundryFrom: '17:00', laundryTo: '23:00',
@@ -797,7 +805,7 @@
         liveWords: 'Ratssitzung', liveUrl: 'https://www.bonn.de/livestream' };
     // Standardwerte, die nur für Bonn stimmen (gleiche Regel wie ort.py: bis 15 km um die Stadtmitte). Anderswo
     // bleiben die Felder leer = Funktion aus, nie stillschweigend Bonn.
-    const BONN_ONLY = ['trainStation', 'trainLine', 'trainTarget', 'weiterStops', 'newsBonnUrl', 'airStation', 'ninaArs', 'liveUrl'];
+    const BONN_ONLY = ['trainStation', 'trainLine', 'trainTarget', 'trainLogFrom', 'trainLogTo', 'weiterStops', 'newsBonnUrl', 'airStation', 'ninaArs', 'liveUrl'];
     const nearBonn = (lat, lon) => {
         const a = Number(String(lat).replace(',', '.')), b = Number(String(lon).replace(',', '.'));
         if (!String(lat).trim() || !String(lon).trim() || !Number.isFinite(a) || !Number.isFinite(b)) return false;

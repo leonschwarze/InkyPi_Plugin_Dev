@@ -271,6 +271,8 @@ DEFAULTS = {
     "umschwungEnabled": "true",  # Wetterumschwung-Karte eine Stunde vorher (seit cfgVersion 38)
     "tripDry": "true",          # Trocken ankommen: Radar + Anfahrt, früher losgehen (seit cfgVersion 40)
     "trainGift": "true",        # Geschenkte Minuten: bei sicherer Zugverspätung später losgehen (seit cfgVersion 41)
+    "trainLogEnabled": "true",  # Zugbilanz: Strecke den ganzen Tag mitschreiben, auch ohne festen Zug (seit cfgVersion 42)
+    "trainLogFrom": "Bonn Hbf", "trainLogTo": "Düsseldorf Hbf",
     "verboseLog": "false",       # ausführliches Protokoll der Entscheidungen im Journal (seit cfgVersion 39)
     "iceEnabled": "true",
     "polarEnabled": "true",
@@ -329,8 +331,9 @@ SINCE_VERSION["kurzEnabled"] = 37
 SINCE_VERSION["umschwungEnabled"] = 38
 SINCE_VERSION["tripDry"] = 40
 SINCE_VERSION["trainGift"] = 41
+SINCE_VERSION["trainLogEnabled"] = 42
 SINCE_VERSION["reiseEnabled"] = 33
-CFG_VERSION = 41  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
+CFG_VERSION = 42  # muss zu cfgVersion in settings.html passen (dev/test_settings.py prüft das)
 WEEK_DAY = 6  # Wochenvorschau sonntags
 
 # Das Nachtbild wird einmal gezeichnet und bis zum Ende der Nacht wiederverwendet
@@ -434,7 +437,7 @@ class Tagesdashboard(BasePlugin):
         return datetime.now(tz)
 
     # Standardwerte, die nur für Bonn stimmen: anderswo gilt „leer = Funktion aus“, nie stillschweigend Bonn
-    BONN_ONLY = ("trainStation", "trainLine", "trainTarget", "newsBonnUrl", "weiterStops", "liveUrl", "airStation",
+    BONN_ONLY = ("trainStation", "trainLine", "trainTarget", "trainLogFrom", "trainLogTo", "newsBonnUrl", "weiterStops", "liveUrl", "airStation",
                  "ninaArs", "pollenRegion", "newsBonnFilter")
 
     def _opt(self, settings, key):
@@ -536,13 +539,20 @@ class Tagesdashboard(BasePlugin):
                                   _zug_laden)
             except Exception:  # Zusatz: nie das ganze Bild verlieren
                 logger.info("Zugbilanz: Hintergrundlauf nicht gestartet")
-        if train_cfg and train_cfg.get("station") and train_cfg.get("target"):
+        # Strecke zum Mitschreiben: der feste Zug, sonst (seit 1.123) die Strecke aus den Einstellungen – auch
+        # für alle, die nur Kalenderfahrten nutzen
+        log_cfg = train_cfg if (train_cfg and train_cfg.get("station") and train_cfg.get("target")) else None
+        if log_cfg is None and flag("trainLogEnabled"):
+            log_from, log_to = (opt("trainLogFrom") or "").strip(), (opt("trainLogTo") or "").strip()
+            if log_from and log_to:
+                log_cfg = {"station": log_from, "target": log_to, "cat": "", "num": ""}
+        if log_cfg:
             # Alle Züge Richtung Ausstieg den ganzen Tag mitschreiben, mit Ursachen (seit 1.120)
             try:
                 keys2 = {"client_id": device_config.load_env_key("DB_CLIENT_ID"),
                          "api_key": device_config.load_env_key("DB_API_KEY")}
 
-                def _tag_laden(cfg=train_cfg, keys=keys2, now=now):
+                def _tag_laden(cfg=log_cfg, keys=keys2, now=now):
                     status.sammeln()
                     return streckenlage.collect(requests.Session(), cfg, now + timedelta(minutes=45), now, tz, **keys)
 

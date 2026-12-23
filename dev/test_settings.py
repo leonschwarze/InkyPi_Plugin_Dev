@@ -492,6 +492,15 @@ DB_CASES.update({
     "v41 Geschenkte Minuten an": {**_V40, "cfgVersion": "41", "trainGift": "true"},
 })
 
+_V41 = {**_V40, "cfgVersion": "41", "trainGift": "true"}
+# 1.123: Strecke mitschreiben (cfgVersion 42) – bei v41 unbekannt, also Standard an; bei v42 abgewählt = aus
+DB_CASES.update({
+    "v41 Mitschreiben noch unbekannt": dict(_V41),
+    "v42 Mitschreiben aus": {**_V41, "cfgVersion": "42", "trainLogEnabled": None},
+    "v42 Mitschreiben an, eigene Strecke": {**_V41, "cfgVersion": "42", "trainLogEnabled": "true",
+                                           "trainLogFrom": "Köln Hbf", "trainLogTo": "Aachen Hbf"},
+})
+
 
 def clean(d):
     """None = Checkbox war nicht angehakt, d. h. der Schlüssel fehlt in den gespeicherten Daten."""
